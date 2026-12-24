@@ -4,114 +4,112 @@ import { GOOD_KEY, MODEL } from './support/ai';
 import { inEachSize, looksRightHere, makeSmallest } from './support/looks';
 import { expect, test } from './support/test';
 
-const LANGUAGES: Language[] = ['en-US', 'pt-BR'];
-const THEMES: Theme[] = ['light', 'dark'];
+/** Each language and each theme once: the colors do not change the size of the words. */
+const WINDOWS: { language: Language; theme: Theme }[] = [{ language: 'en-US', theme: 'light' }, { language: 'pt-BR', theme: 'dark' }];
 
-for (const language of LANGUAGES) {
-  for (const theme of THEMES) {
-    test(`every step in ${language}, ${theme}`, async ({ ai, desk, griddo, page }) => {
-      griddo.language = language;
-      await desk.settle({ language, theme });
-      await desk.giveKey(GOOD_KEY, MODEL);
-      const look = (where: string) => test.step(where, () => inEachSize(page, () => looksRightHere(page, where)));
+for (const { language, theme } of WINDOWS) {
+  test(`every step in ${language}, ${theme}`, async ({ ai, desk, griddo, page }) => {
+    griddo.language = language;
+    await desk.settle({ language, theme });
+    await desk.giveKey(GOOD_KEY, MODEL);
+    const look = (where: string) => test.step(where, () => inEachSize(page, () => looksRightHere(page, where)));
 
-      await desk.iphone({ connected: false });
-      await griddo.visit();
-      await expect(griddo.note('connect.w1')).toBeVisible();
-      await expect(page.locator('html')).toHaveAttribute('lang', language);
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await griddo.button('connect.help').click();
-      await look('no iPhone');
-      for (const step of ['copy', 'usage', 'clean', 'screens', 'write', 'copies'] as const) {
-        await griddo.go(step);
-        await look(`${step} without an iPhone`);
-      }
-      await griddo.go('connect');
-      await desk.iphone({ connected: true, readiness: 'locked' });
-      await expect(griddo.note('connect.w2')).toBeVisible();
-      await look('locked');
-      await desk.iphone({ readiness: 'ready' });
-      await griddo.titled('connect.done', { name: 'iPhone de teste' });
-      await look('connected');
+    await desk.iphone({ connected: false });
+    await griddo.visit();
+    await expect(griddo.note('connect.w1')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await griddo.button('connect.help').click();
+    await look('no iPhone');
+    for (const step of ['copy', 'usage', 'clean', 'screens', 'write', 'copies'] as const) {
+      await griddo.go(step);
+      await look(`${step} without an iPhone`);
+    }
+    await griddo.go('connect');
+    await desk.iphone({ connected: true, readiness: 'locked' });
+    await expect(griddo.note('connect.w2')).toBeVisible();
+    await look('locked');
+    await desk.iphone({ readiness: 'ready' });
+    await griddo.titled('connect.done', { name: 'iPhone de teste' });
+    await look('connected');
 
-      await griddo.go('copy');
-      await look('the copy');
-      await griddo.go('usage');
-      await look('the pictures of the usage');
-      await griddo.button('usage.byHand').click();
-      await look('the questions about the usage');
+    await griddo.go('copy');
+    await look('the copy');
+    await griddo.go('usage');
+    await look('the pictures of the usage');
+    await griddo.button('usage.byHand').click();
+    await look('the questions about the usage');
 
-      await griddo.go('clean');
-      await griddo.titled('clean.title', { n: 5, w: 3 });
-      await look('the cleanup');
-      await griddo.button('clean.cta', { n: 5 }).click();
-      await expect(griddo.dialog).toHaveAccessibleName(griddo.t('clean.dT', { n: 5 }));
-      await look('the last question of the cleanup');
-      await griddo.button('g.cancel').click();
+    await griddo.go('clean');
+    await griddo.titled('clean.title', { n: 5, w: 3 });
+    await look('the cleanup');
+    await griddo.button('clean.cta', { n: 5 }).click();
+    await expect(griddo.dialog).toHaveAccessibleName(griddo.t('clean.dT', { n: 5 }));
+    await look('the last question of the cleanup');
+    await griddo.button('g.cancel').click();
 
-      await griddo.go('screens');
-      await griddo.sheet.getByText(griddo.t('ai.byAiS')).click();
-      await griddo.button('ai.what').click();
-      await look('the screens');
-      await griddo.button('ai.sentAll').click();
-      await expect(griddo.dialog).toContainText(ai.address);
-      // Not in the smallest window, which has tests of its own below.
-      await looksRightHere(page, 'what is sent');
+    await griddo.go('screens');
+    await griddo.sheet.getByText(griddo.t('ai.byAiS')).click();
+    await griddo.button('ai.what').click();
+    await look('the screens');
+    await griddo.button('ai.sentAll').click();
+    await expect(griddo.dialog).toContainText(ai.address);
+    // Not in the smallest window, which has tests of its own below.
+    await looksRightHere(page, 'what is sent');
+    await griddo.press('Escape');
+    await expect(griddo.dialog).toBeHidden();
+    await griddo.button('g.change').click();
+    await expect(griddo.dialog).toHaveAccessibleName(griddo.t('key.title'));
+    await looksRightHere(page, 'the key');
+    await griddo.press('Escape');
+    await expect(griddo.dialog).toBeHidden();
+    await griddo.lookAt(3);
+    await griddo.folder('Utilitários').click();
+    await expect(griddo.inside('Calculadora')).toBeFocused();
+    await look('a folder');
+    await griddo.press('Escape');
+    await griddo.lookAt(4);
+    // The menu closes when the window changes its size.
+    await inEachSize(page, async () => {
+      await griddo.rightClick(griddo.app('Duolingo'));
+      await looksRightHere(page, 'the menu');
       await griddo.press('Escape');
-      await expect(griddo.dialog).toBeHidden();
-      await griddo.button('g.change').click();
-      await expect(griddo.dialog).toHaveAccessibleName(griddo.t('key.title'));
-      await looksRightHere(page, 'the key');
-      await griddo.press('Escape');
-      await expect(griddo.dialog).toBeHidden();
-      await griddo.lookAt(3);
-      await griddo.folder('Utilitários').click();
-      await expect(griddo.inside('Calculadora')).toBeFocused();
-      await look('a folder');
-      await griddo.press('Escape');
-      await griddo.lookAt(4);
-      // The menu closes when the window changes its size.
-      await inEachSize(page, async () => {
-        await griddo.rightClick(griddo.app('Duolingo'));
-        await looksRightHere(page, 'the menu');
-        await griddo.press('Escape');
-      });
-      await griddo.app('Duolingo').click();
-      await look('something picked');
-      await griddo.press('Escape');
-
-      const release = ai.hold();
-      await griddo.button('ai.go').click();
-      await griddo.titled('ai.thT');
-      await look('the AI at work');
-      release();
-      await griddo.titled('ai.pT');
-      await look('a suggestion');
-      await griddo.button('ai.use').click();
-
-      await griddo.review();
-      await look('the review');
-      await griddo.button('w.list').click();
-      await look('the review as a list');
-      await desk.iphone({ faults: ['locked'] });
-      await griddo.write();
-      await griddo.titled('w.fOther');
-      await look('a write that was refused');
-      await desk.iphone({ faults: ['resetsWidgets', 'renewsWidgets'] });
-      await griddo.button('w.fCta').click();
-      await griddo.titled('w.doneT');
-      await look('the result');
-
-      await griddo.go('copies');
-      await expect(griddo.button('cp.cta')).toBeEnabled();
-      await look('the copies');
-      await griddo.go('settings');
-      await griddo.button('st.adv').click();
-      await look('the settings');
-      await griddo.go('help');
-      await look('the help');
     });
-  }
+    await griddo.app('Duolingo').click();
+    await look('something picked');
+    await griddo.press('Escape');
+
+    const release = ai.hold();
+    await griddo.button('ai.go').click();
+    await griddo.titled('ai.thT');
+    await look('the AI at work');
+    release();
+    await griddo.titled('ai.pT');
+    await look('a suggestion');
+    await griddo.button('ai.use').click();
+
+    await griddo.review();
+    await look('the review');
+    await griddo.button('w.list').click();
+    await look('the review as a list');
+    await desk.iphone({ faults: ['locked'] });
+    await griddo.write();
+    await griddo.titled('w.fOther');
+    await look('a write that was refused');
+    await desk.iphone({ faults: ['resetsWidgets', 'renewsWidgets'] });
+    await griddo.button('w.fCta').click();
+    await griddo.titled('w.doneT');
+    await look('the result');
+
+    await griddo.go('copies');
+    await expect(griddo.button('cp.cta')).toBeEnabled();
+    await look('the copies');
+    await griddo.go('settings');
+    await griddo.button('st.adv').click();
+    await look('the settings');
+    await griddo.go('help');
+    await look('the help');
+  });
 }
 
 test.describe('in the smallest window, a dialog fits with its buttons', () => {

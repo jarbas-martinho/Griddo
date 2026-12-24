@@ -130,7 +130,7 @@ export class Griddo {
     const { x, y } = await this.#middleOf(what);
     await this.page.mouse.move(x, y);
     await this.page.mouse.down();
-    await this.page.mouse.move(x + 4, y + 8, { steps: 3 });
+    await this.page.mouse.move(x + 4, y + 8);
     await expect(this.ghost).toBeAttached();
     await expect(what).toHaveClass(/is-hole/);
   }
@@ -138,7 +138,7 @@ export class Griddo {
   /** Takes what is in the hand to a place, still without letting go. */
   async carryTo(what: Locator, part: Part = 'middle'): Promise<void> {
     const { x, y } = await this.#middleOf(what, part);
-    await this.page.mouse.move(x, y, { steps: 6 });
+    await this.page.mouse.move(x, y, { steps: 3 });
   }
 
   async letGo(): Promise<void> {
@@ -157,14 +157,15 @@ export class Griddo {
     for (const key of keys) await this.page.keyboard.press(key);
   }
 
-  /** Writes the drawing to the iPhone, from the last look at it to the answer. */
-  async write(): Promise<void> {
-    await this.button('w.cta').click();
-  }
+  // The last step.
 
   async review(): Promise<void> {
     await this.button('scr.next').click();
     await this.titled('w.title');
     await expect(this.button('w.cta')).toBeEnabled();
+  }
+
+  async write(): Promise<void> {
+    await this.button('w.cta').click();
   }
 }

@@ -117,6 +117,23 @@ test('the menu sends an app to another screen and to the dock', async ({ griddo 
   await expect(griddo.names('dock').last()).toHaveText('Mail');
 });
 
+test('a full screen refuses, and a new one takes the app', async ({ griddo }) => {
+  const second = await griddo.names(2).allTextContents();
+  await griddo.app('Waze').focus();
+  await griddo.press('ControlOrMeta+ArrowRight');
+  await griddo.said('fail.edit.screenTooFull');
+  await expect(griddo.names(2)).toHaveText(second);
+  await expect(griddo.app('Waze')).toBeFocused();
+
+  await griddo.press('Enter', 'End');
+  await expect(griddo.choice('scr.m.clean')).toBeFocused();
+  await griddo.press('ArrowUp');
+  await expect(griddo.choice('scr.m.newp')).toBeFocused();
+  await griddo.press('Enter');
+  await expect(griddo.names(6)).toHaveText(['Waze']);
+  await expect(griddo.app('Waze')).toBeFocused();
+});
+
 test('the search is a shortcut away, and Escape leaves it', async ({ griddo }) => {
   await griddo.press('ControlOrMeta+f');
   await expect(griddo.search).toBeFocused();

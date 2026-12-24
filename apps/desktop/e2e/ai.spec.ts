@@ -208,3 +208,26 @@ test('the pictures of the usage are read, checked and used in the cleanup', asyn
   await expect(page.getByRole('checkbox', { name: never })).toBeChecked();
   await expect(page.getByRole('row').filter({ hasText: never })).toContainText(griddo.t('d.never'));
 });
+
+test('a large picture is made smaller before it leaves', async ({ ai, desk, griddo, page }) => {
+  // `pictures.longestSide` of the settings is kept and shown, and no code of src/state/usage.ts or of crates/service uses it.
+  test.fail();
+  const { pictures } = await desk.call({ type: 'settings' });
+  await desk.settle({ pictures: { ...pictures, longestSide: 640 } });
+  await desk.giveKey(GOOD_KEY, MODEL);
+  ai.reply = () => ({ apps: [] });
+  await griddo.open();
+  await griddo.go('usage');
+  // The window gives its own picture, which is 1280 wide.
+  await page.locator('input[type=file]').setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: await page.screenshot() });
+  await griddo.button('usage.read', { n: 1 }).click();
+  await griddo.titled('usage.check');
+  const [sent = ''] = ai.chats.flatMap(({ body }) => (body ? picturesOf(body) : []));
+  const width = await page.evaluate(async (source) => {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    return image.naturalWidth;
+  }, sent);
+  expect(width).toBeLessThanOrEqual(640);
+});

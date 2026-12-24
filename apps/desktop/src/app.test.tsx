@@ -5,7 +5,7 @@ import { App } from './app';
 import { draftOf, FakeService, homeOf, installed, iphone, layoutOf, SETTINGS, settle } from './test/fake';
 import { say, toast } from './state/messages';
 import { go } from './state/navigation';
-import { arrive } from './state/phone';
+import { arrive, look as lookAtCable } from './state/phone';
 import { get, type Link, patch, set, type StepId } from './state/store';
 
 let service: FakeService;
@@ -96,6 +96,64 @@ describe('every step', () => {
     expect(app?.style.getPropertyValue('--rows')).toBe('6');
     await act(async () => { arrive(homeOf({ grid: { ...homeOf().grid, columns: 5, rows: 7, folderColumns: 4, folderRows: 2 } })); await settle(); });
     expect(['--cols', '--rows', '--folder-cols', '--folder-rows'].map((name) => app?.style.getPropertyValue(name))).toEqual(['5', '7', '4', '2']);
+  });
+});
+
+describe('an iPhone that is opened', () => {
+  const look = () => act(async () => { await lookAtCable(); await settle(); });
+  const replug = async () => {
+    service.answers.devices = [];
+    await look();
+    service.answers.devices = [iphone()];
+    await look();
+  };
+
+  beforeEach(() => {
+    let count = 0;
+    service.answers.devices = [iphone()];
+    service.answers.connect = homeOf();
+    service.answers.propose = () => {
+      count += 1;
+      return { fingerprint: `yes-${count}`, changes: [], widgets: [], comingBack: [], after: homeOf().now };
+    };
+  });
+
+  test.each<[StepId, () => HTMLElement]>([
+    ['copies', () => screen.getByRole('radio', { name: /Original/ })], ['copy', () => screen.getByText('/copies')],
+  ])('while the step "%s" waits for it brings the copies', async (id, shown) => {
+    render(<App />);
+    act(() => { go(id); });
+    expect(service.requests('backups')).toHaveLength(0);
+    await look();
+    expect(shown()).toBeVisible();
+    expect(service.requests('backups')).toHaveLength(1);
+  });
+
+  test('again has a new proposal in the review, because the one from before no longer counts', async () => {
+    render(<App />);
+    await look();
+    act(() => { go('write'); });
+    await act(settle);
+    expect(get().writing.proposal?.fingerprint).toBe('yes-1');
+    await replug();
+    expect(get().writing).toMatchObject({ state: 'review', proposal: { fingerprint: 'yes-2' } });
+  });
+
+  test('again leaves the result of a write alone', async () => {
+    render(<App />);
+    await look();
+    act(() => { set({ step: 'write' }); patch('writing', { state: 'failed' }); });
+    await replug();
+    expect(get().writing.state).toBe('failed');
+    expect(service.requests('propose')).toHaveLength(0);
+  });
+
+  test('again closes the question about the removal, whose list has to be made once more', async () => {
+    render(<App />);
+    await look();
+    act(() => { patch('clean', { queue: [installed('chess')] }); set({ step: 'clean', dialog: 'clean' }); });
+    await replug();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

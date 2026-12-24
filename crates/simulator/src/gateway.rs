@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use griddo_core::device::{
-    Connection, DetectedDevice, DeviceError, DeviceGateway, DeviceId, DeviceSession, Readiness,
+    DetectedDevice, DeviceError, DeviceGateway, DeviceId, DeviceSession, Readiness,
 };
 
 use crate::iphone::SimulatedIphone;
@@ -30,7 +30,7 @@ impl DeviceGateway for SimulatedGateway {
         Ok(connected
             .map(|iphone| DetectedDevice {
                 id: iphone.info().id.clone(),
-                connection: Connection::Simulated,
+                connection: iphone.info().connection,
                 readiness: iphone.readiness(),
                 name: Some(iphone.info().name.clone()),
             })

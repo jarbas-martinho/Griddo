@@ -7,7 +7,7 @@ use std::{collections::BTreeSet, sync::Arc, time::Duration};
 use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
     check::problems,
-    device::{DeviceError, DeviceGateway, DeviceId, DeviceSession, Readiness},
+    device::{Connection, DeviceError, DeviceGateway, DeviceId, DeviceSession, Readiness},
     item::{ItemId, ItemKind},
     layout::Layout,
     raw::RawIconState,
@@ -222,4 +222,20 @@ async fn is_found_and_opened_through_the_gateway() {
     );
     iphone.set_connected(false);
     assert!(gateway.devices().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn can_pass_for_an_iphone_on_a_real_cable() {
+    let iphone = SimulatedIphone::demo(Duration::ZERO).on_a_cable("SIMULATED-CABLE", "Cabo");
+    let gateway = SimulatedGateway::new([iphone.into_shared()]);
+
+    let devices = gateway.devices().await.unwrap();
+    let session = gateway.connect(&devices[0].id).await.unwrap();
+    let info = session.info().await.unwrap();
+
+    assert_eq!(devices[0].connection, Connection::Usb);
+    assert_eq!(devices[0].name.as_deref(), Some("Cabo"));
+    assert_eq!(info.connection, Connection::Usb);
+    assert_eq!(info.name, "Cabo");
+    assert_eq!(info.id, DeviceId::new("SIMULATED-CABLE"));
 }

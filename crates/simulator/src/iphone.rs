@@ -17,11 +17,13 @@ use griddo_core::{
     snapshot::Snapshot,
 };
 use plist::Value;
+use serde::Deserialize;
 
 use crate::{demo, icon, screens};
 
 /// Ways in which a real iPhone lets a write or a removal down.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Fault {
     /// The screen is locked, and the iPhone says so.
     Locked,
@@ -132,6 +134,14 @@ impl SimulatedIphone {
                 writes: 0,
             }),
         }
+    }
+
+    /// Makes it look like an iPhone on a real cable, to see the interface as it is with one.
+    pub fn on_a_cable(mut self, id: &str, name: &str) -> Self {
+        self.info.id = DeviceId::new(id);
+        self.info.connection = Connection::Usb;
+        self.info.name = name.to_owned();
+        self
     }
 
     pub fn into_shared(self) -> Arc<Self> {

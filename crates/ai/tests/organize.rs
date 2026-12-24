@@ -45,7 +45,7 @@ impl Home {
 
     /// Two apps in the dock, a widget and three apps on a screen, a folder on another.
     fn small() -> Self {
-        let xml = include_str!("data/small.plist");
+        let xml = include_str!("fixtures/small.plist");
         let screens = Plist::from_reader_xml(xml.as_bytes()).unwrap();
         let screens = RawIconState::from_value(screens).unwrap();
         Self {

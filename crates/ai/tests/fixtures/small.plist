@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array>
+  <array>
+    <dict><key>bundleIdentifier</key><string>com.apple.mobilephone</string><key>displayName</key><string>Telefone</string></dict>
+    <dict><key>bundleIdentifier</key><string>zap</string><key>displayName</key><string>Zap</string></dict>
+  </array>
+  <array>
+    <dict>
+      <key>containerBundleIdentifier</key><string>com.example.Calendário</string>
+      <key>displayIdentifier</key><string>W-1</string>
+      <key>elementType</key><string>widget</string>
+      <key>gridSize</key><string>small</string>
+      <key>iconType</key><string>custom</string>
+    </dict>
+    <dict><key>bundleIdentifier</key><string>com.apple.Maps</string><key>displayName</key><string>Mapas</string></dict>
+    <dict><key>bundleIdentifier</key><string>com.apple.mobileslideshow</string><key>displayName</key><string>Fotos</string></dict>
+    <dict><key>bundleIdentifier</key><string>game</string><key>displayName</key><string>Jogo</string></dict>
+  </array>
+  <array>
+    <dict>
+      <key>displayName</key><string>Bancos</string>
+      <key>listType</key><string>folder</string>
+      <key>iconLists</key>
+      <array>
+        <array>
+          <dict><key>bundleIdentifier</key><string>aurora</string><key>displayName</key><string>Aurora</string></dict>
+          <dict><key>bundleIdentifier</key><string>horizonte</string><key>displayName</key><string>Horizonte</string></dict>
+        </array>
+      </array>
+    </dict>
+    <dict><key>bundleIdentifier</key><string>agenda</string><key>displayName</key><string>Agenda</string></dict>
+  </array>
+</array>
+</plist>

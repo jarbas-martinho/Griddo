@@ -21,6 +21,9 @@ use crate::{config::UsbConfig, error::translate};
 /// at a time, so it never changes.
 const TAG: u32 = 1;
 
+/// Encryption from before iOS 5, which this build does not have.
+const LEGACY: bool = false;
+
 pub(crate) struct Link {
     pub(crate) id: DeviceId,
     pub(crate) connection: Connection,
@@ -86,7 +89,7 @@ impl Link {
     async fn look(&self, name: &mut Option<String>) -> Result<(), DeviceError> {
         let mut lockdown = self.call().await?;
         *name = Some(ask_text(&mut lockdown, "DeviceName").await?);
-        self.enter(&mut lockdown).await?;
+        self.enter(&mut lockdown, &self.keys().await?).await?;
         check_unlocked(&mut lockdown).await
     }
 
@@ -94,7 +97,7 @@ impl Link {
     pub(crate) async fn lockdown(&self) -> Result<LockdownClient, DeviceError> {
         within(self.config.request_timeout, async {
             let mut lockdown = self.call().await?;
-            self.enter(&mut lockdown).await?;
+            self.enter(&mut lockdown, &self.keys().await?).await?;
             Ok(lockdown)
         })
         .await
@@ -113,11 +116,14 @@ impl Link {
             let computer = usb.get_buid().await.map_err(translate)?;
             let host = Uuid::new_v4().to_string().to_uppercase();
             let mut lockdown = self.call().await?;
-            let record = lockdown
+            let keys = lockdown
                 .pair_once(host, computer, Some(&self.config.label))
                 .await
-                .and_then(PairingFile::serialize)
                 .map_err(translate)?;
+            // The app of Apple uses the same keys, so new ones only take their place after
+            // they have opened a conversation.
+            self.enter(&mut self.call().await?, &keys).await?;
+            let record = keys.serialize().map_err(translate)?;
             usb.save_pair_record(self.id.as_str(), record)
                 .await
                 .map_err(translate)
@@ -126,9 +132,21 @@ impl Link {
     }
 
     /// Opens one of the services of the iPhone.
+    ///
+    /// The library has its own way to do this, without making sure of which iPhone answers.
     pub(crate) async fn open<S: IdeviceService>(&self) -> Result<S, DeviceError> {
         within(self.config.request_timeout, async {
-            S::connect(&self.provider).await.map_err(translate)
+            let keys = self.keys().await?;
+            let mut lockdown = self.call().await?;
+            self.enter(&mut lockdown, &keys).await?;
+            let service = lockdown.start_service(S::service_name()).await;
+            let (port, is_secure) = service.map_err(translate)?;
+            let mut stream = self.provider.connect(port).await.map_err(translate)?;
+            if is_secure {
+                let secured = stream.start_session(&keys, LEGACY).await;
+                secured.map_err(translate)?;
+            }
+            S::from_stream(stream).await.map_err(translate)
         })
         .await
     }
@@ -139,17 +157,39 @@ impl Link {
             .map_err(translate)
     }
 
-    /// Shows the iPhone the keys that prove that it trusts this computer.
-    async fn enter(&self, lockdown: &mut LockdownClient) -> Result<(), DeviceError> {
-        let record = match self.provider.get_pairing_file().await {
-            Ok(record) => record,
-            Err(error @ IdeviceError::Socket(_)) => return Err(translate(error)),
-            // There is no record, or it cannot be read. Trusting again solves both.
-            Err(_) => return Err(DeviceError::NeedsTrust),
-        };
-        lockdown.start_session(&record).await.map_err(translate)?;
-        Ok(())
+    /// The keys that prove to the iPhone that it trusts this computer.
+    async fn keys(&self) -> Result<PairingFile, DeviceError> {
+        match self.provider.get_pairing_file().await {
+            Ok(keys) => Ok(keys),
+            Err(error @ IdeviceError::Socket(_)) => Err(translate(error)),
+            // There are none, or they cannot be read. Trusting again solves both.
+            Err(_) => Err(DeviceError::NeedsTrust),
+        }
     }
+
+    /// Shows the keys and makes sure that the chosen iPhone is the one that took them.
+    ///
+    /// The way to an iPhone is a number that the USB service gave it. When the service starts
+    /// again it counts from one, and the same number may lead to another iPhone.
+    async fn enter(
+        &self,
+        lockdown: &mut LockdownClient,
+        keys: &PairingFile,
+    ) -> Result<(), DeviceError> {
+        lockdown.start_session(keys).await.map_err(translate)?;
+        let id = ask_text(lockdown, "UniqueDeviceID").await?;
+        if is_the_same(&id, self.id.as_str()) {
+            Ok(())
+        } else {
+            Err(DeviceError::Disconnected)
+        }
+    }
+}
+
+/// Compares two identifiers of an iPhone. Not every USB service writes the hyphen.
+fn is_the_same(one: &str, other: &str) -> bool {
+    let plain = |id: &str| id.replace('-', "");
+    plain(one).eq_ignore_ascii_case(&plain(other))
 }
 
 /// Reads one of the texts that describe the iPhone.

@@ -18,6 +18,7 @@ use plist::{Date, Dictionary, Value};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::{TcpListener, TcpStream},
+    time::{sleep, timeout},
 };
 use tokio_rustls::{
     TlsAcceptor,
@@ -25,6 +26,9 @@ use tokio_rustls::{
 };
 
 pub const UDID: &str = "00008140-000A1B2C3D4E5F60";
+pub const ANOTHER_UDID: &str = "00008140-00060F5E4D3C2B1A";
+/// Names this computer in the pairing record that it starts with.
+const HOST_ON_RECORD: &str = "HOST-ON-RECORD";
 /// App Store genre of every made-up app.
 pub const PRODUCTIVITY: u32 = 6007;
 const LOCKDOWN_PORT: u16 = 62078;
@@ -70,13 +74,19 @@ pub enum WriteReply {
 #[derive(Debug)]
 pub struct Phone {
     pub name: String,
+    /// Who it says it is.
+    pub udid: String,
+    /// The identifier under which the USB service lists it.
+    pub listed_as: String,
     pub locked: bool,
     /// How the USB service sees it, in the order it lists them.
     pub connections: Vec<&'static str>,
     /// Whether this computer holds a pairing record.
     pub has_record: bool,
-    /// Whether the iPhone still accepts that record.
-    pub accepts_record: bool,
+    /// The computers whose keys it accepts.
+    pub trusted_hosts: Vec<String>,
+    /// Whether it says yes to new keys and then does not accept them.
+    pub forgets_new_keys: bool,
     /// What to answer instead of starting a session.
     pub refuses_session: Option<&'static str>,
     pub trust_answer: TrustAnswer,
@@ -88,6 +98,8 @@ pub struct Phone {
     pub write_reply: WriteReply,
     /// Requests that never get an answer.
     pub ignores: Vec<&'static str>,
+    /// A request that takes this long to get its answer.
+    pub slow_to: Option<(&'static str, Duration)>,
     /// Requests that make it close the connection, each one once.
     pub hangs_up_on: Vec<&'static str>,
     /// What to answer to a removal instead of doing it.
@@ -102,10 +114,13 @@ impl Default for Phone {
     fn default() -> Self {
         Self {
             name: "iPhone de Teste".into(),
+            udid: UDID.into(),
+            listed_as: UDID.into(),
             locked: false,
             connections: vec!["USB"],
             has_record: true,
-            accepts_record: true,
+            trusted_hosts: vec![HOST_ON_RECORD.into()],
+            forgets_new_keys: false,
             refuses_session: None,
             trust_answer: TrustAnswer::Waiting,
             screens: sample_screens(),
@@ -115,6 +130,7 @@ impl Default for Phone {
             wallpaper: Some(b"png of wallpaper".to_vec()),
             write_reply: WriteReply::Silence,
             ignores: Vec::new(),
+            slow_to: None,
             hangs_up_on: Vec::new(),
             refuses_removal: None,
             requests: Vec::new(),
@@ -177,6 +193,17 @@ impl FakeUsb {
             .iter()
             .filter(|seen| *seen == request)
             .count()
+    }
+
+    /// Waits until the iPhone gets a request.
+    pub async fn saw(&self, request: &str) {
+        let seen = async {
+            while self.count(request) == 0 {
+                sleep(Duration::from_millis(5)).await;
+            }
+        };
+        let seen = timeout(Duration::from_secs(3), seen).await;
+        seen.unwrap_or_else(|_| panic!("{request} never came"));
     }
 
     pub fn config(&self) -> UsbConfig {
@@ -332,7 +359,7 @@ fn credentials() -> (Vec<u8>, TlsAcceptor) {
         ("DeviceCertificate", certificate.clone()),
         ("EscrowBag", Value::Data(b"escrow".to_vec())),
         ("HostCertificate", certificate.clone()),
-        ("HostID", text("HOST-ON-RECORD")),
+        ("HostID", text(HOST_ON_RECORD)),
         ("HostPrivateKey", private_key.clone()),
         ("RootCertificate", certificate),
         ("RootPrivateKey", private_key),
@@ -377,7 +404,6 @@ async fn serve_usb(mut stream: TcpStream, world: Arc<World>) {
                 let mut phone = world.phone();
                 phone.requests.push(kind);
                 phone.has_record = true;
-                phone.accepts_record = true;
                 result(0)
             }
             "Connect" if world.phone().connections.is_empty() => result(2),
@@ -394,8 +420,8 @@ async fn serve_usb(mut stream: TcpStream, world: Arc<World>) {
 }
 
 fn device_list(world: &World) -> Value {
-    let devices = world
-        .phone()
+    let phone = world.phone();
+    let devices = phone
         .connections
         .iter()
         .enumerate()
@@ -404,7 +430,7 @@ fn device_list(world: &World) -> Value {
             let mut properties = dict([
                 ("ConnectionType", text(connection)),
                 ("DeviceID", id.clone()),
-                ("SerialNumber", text(UDID)),
+                ("SerialNumber", text(&phone.listed_as)),
             ]);
             if *connection == "Network" {
                 let family = if cfg!(target_os = "macos") {
@@ -476,15 +502,20 @@ async fn serve_port(mut stream: TcpStream, port: u16, world: Arc<World>) {
 
 /// Notes the request and says whether the conversation goes on.
 async fn takes(world: &World, request: &str) -> bool {
-    let (silent, hangs_up) = {
+    let (silent, delay, hangs_up) = {
         let mut phone = world.phone();
         phone.requests.push(request.to_owned());
         let silent = phone.ignores.contains(&request);
+        let delay = phone.slow_to.filter(|(name, _)| *name == request);
         let at = phone.hangs_up_on.iter().position(|name| *name == request);
-        (silent, at.map(|at| phone.hangs_up_on.remove(at)).is_some())
+        let hangs_up = at.map(|at| phone.hangs_up_on.remove(at)).is_some();
+        (silent, delay, hangs_up)
     };
     if silent {
         std::future::pending::<()>().await;
+    }
+    if let Some((_, delay)) = delay {
+        sleep(delay).await;
     }
     !hangs_up
 }
@@ -497,7 +528,10 @@ async fn lockdown(stream: &mut impl Wire, world: &World, secure: bool) -> bool {
             return false;
         }
         let failure = |error: &str| dict([("Request", text(&kind)), ("Error", text(error))]);
-        let refusal = world.phone().refuses_session;
+        let (refusal, trust_answer) = {
+            let phone = world.phone();
+            (phone.refuses_session, phone.trust_answer)
+        };
         let reply = match kind.as_str() {
             "GetValue" => {
                 let key = string(&request, "Key");
@@ -511,7 +545,7 @@ async fn lockdown(stream: &mut impl Wire, world: &World, secure: bool) -> bool {
                 }
             }
             "StartSession" if refusal.is_some() => failure(refusal.unwrap_or_default()),
-            "StartSession" if world.phone().accepts_record => {
+            "StartSession" if trusts(world, &request) => {
                 let reply = dict([
                     ("EnableSessionSSL", Value::Boolean(true)),
                     ("Request", text(&kind)),
@@ -534,20 +568,33 @@ async fn lockdown(stream: &mut impl Wire, world: &World, secure: bool) -> bool {
                     ("Request", text(&kind)),
                 ])
             }
-            "Pair" => match world.phone().trust_answer {
+            "Pair" => match trust_answer {
                 TrustAnswer::Waiting => failure("PairingDialogResponsePending"),
                 TrustAnswer::Refused => failure("UserDeniedPairing"),
                 TrustAnswer::Locked => failure("PasswordProtected"),
-                TrustAnswer::Accepted => dict([
-                    ("EscrowBag", Value::Data(b"new escrow".to_vec())),
-                    ("Request", text(&kind)),
-                ]),
+                TrustAnswer::Accepted => {
+                    let record = request.get("PairRecord").unwrap();
+                    let host = string(record.as_dictionary().unwrap(), "HostID");
+                    let mut phone = world.phone();
+                    if !phone.forgets_new_keys {
+                        phone.trusted_hosts.push(host);
+                    }
+                    dict([
+                        ("EscrowBag", Value::Data(b"new escrow".to_vec())),
+                        ("Request", text(&kind)),
+                    ])
+                }
             },
             other => panic!("lockdown does not know {other}"),
         };
         write(stream, &Value::Dictionary(reply)).await;
     }
     false
+}
+
+fn trusts(world: &World, request: &Dictionary) -> bool {
+    let host = string(request, "HostID");
+    world.phone().trusted_hosts.contains(&host)
 }
 
 fn lockdown_value(world: &World, key: &str, secure: bool) -> Result<Value, &'static str> {
@@ -558,7 +605,7 @@ fn lockdown_value(world: &World, key: &str, secure: bool) -> Result<Value, &'sta
         "ProductVersion" => Ok(text("27.3")),
         "DevicePublicKey" => Ok(Value::Data(DEVICE_PUBLIC_KEY.as_bytes().to_vec())),
         "WiFiAddress" => Ok(text("00:00:00:00:00:00")),
-        "UniqueDeviceID" => Ok(text(UDID)),
+        "UniqueDeviceID" => Ok(text(&phone.udid)),
         "PasswordProtected" if secure => Ok(Value::Boolean(phone.locked)),
         "PasswordProtected" => Err("GetProhibited"),
         other => panic!("nobody told the iPhone about the value {other}"),

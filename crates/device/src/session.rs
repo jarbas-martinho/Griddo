@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, sync::Arc};
 
 use async_trait::async_trait;
 use griddo_core::{
@@ -27,8 +27,9 @@ pub(crate) struct UsbSession {
     link: Link,
     screens: Service<SpringBoardServicesClient>,
     apps: Service<InstallationProxyClient>,
-    /// Held while something changes on the iPhone, so that it is one thing at a time.
-    changing: Mutex<()>,
+    /// Held while something changes on the iPhone, so that it is one thing at a time. Every
+    /// session of a gateway shares it.
+    changing: Arc<Mutex<()>>,
 }
 
 impl fmt::Debug for UsbSession {
@@ -41,12 +42,12 @@ impl fmt::Debug for UsbSession {
 }
 
 impl UsbSession {
-    pub(crate) fn new(link: Link) -> Self {
+    pub(crate) fn new(link: Link, changing: Arc<Mutex<()>>) -> Self {
         Self {
             link,
             screens: Service::new(),
             apps: Service::new(),
-            changing: Mutex::new(()),
+            changing,
         }
     }
 

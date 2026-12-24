@@ -6,7 +6,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::{FakeUsb, TrustAnswer, UDID, phone_id, quick_config};
+use common::{ANOTHER_UDID, FakeUsb, TrustAnswer, UDID, phone_id, quick_config};
 use griddo_core::device::{
     Connection, DetectedDevice, DeviceError, DeviceGateway, DeviceId, Readiness,
 };
@@ -93,7 +93,7 @@ async fn listing_never_makes_the_iphone_ask_for_trust() {
 
 #[tokio::test]
 async fn needs_trust_again_when_the_iphone_forgot_this_computer() {
-    let usb = FakeUsb::with(|phone| phone.accepts_record = false).await;
+    let usb = FakeUsb::with(|phone| phone.trusted_hosts.clear()).await;
 
     let devices = usb.gateway().devices().await.unwrap();
 
@@ -153,6 +153,17 @@ async fn connects_to_an_iphone_that_trusts_this_computer() {
 }
 
 #[tokio::test]
+async fn connects_when_the_usb_service_leaves_out_the_hyphen_of_the_identifier() {
+    let listed_as = UDID.replace('-', "");
+    let usb = FakeUsb::with(|phone| phone.listed_as = listed_as.clone()).await;
+
+    let session = usb.gateway().connect(&DeviceId::new(listed_as)).await;
+
+    let info = session.unwrap().info().await.unwrap();
+    assert_eq!(info.name, "iPhone de Teste");
+}
+
+#[tokio::test]
 async fn connecting_makes_the_iphone_ask_for_trust() {
     let usb = FakeUsb::with(|phone| phone.has_record = false).await;
 
@@ -178,12 +189,57 @@ async fn connects_after_the_person_taps_trust() {
 
 #[tokio::test]
 async fn asks_for_trust_again_when_the_iphone_forgot_this_computer() {
-    let usb = FakeUsb::with(|phone| phone.accepts_record = false).await;
+    let usb = FakeUsb::with(|phone| phone.trusted_hosts.clear()).await;
 
     let error = usb.gateway().connect(&phone_id()).await.unwrap_err();
 
     assert_eq!(error, DeviceError::NeedsTrust);
     assert_eq!(usb.count("Pair"), 1);
+}
+
+#[tokio::test]
+async fn replaces_the_keys_that_the_iphone_forgot() {
+    let usb = FakeUsb::with(|phone| {
+        phone.trusted_hosts.clear();
+        phone.trust_answer = TrustAnswer::Accepted;
+    })
+    .await;
+    let gateway = usb.gateway();
+
+    gateway.connect(&phone_id()).await.unwrap();
+    gateway.connect(&phone_id()).await.unwrap();
+
+    assert_eq!((usb.count("Pair"), usb.count("SavePairRecord")), (1, 1));
+}
+
+#[tokio::test]
+async fn keeps_the_old_keys_when_the_new_ones_do_not_work() {
+    let usb = FakeUsb::with(|phone| {
+        phone.trusted_hosts.clear();
+        phone.trust_answer = TrustAnswer::Accepted;
+        phone.forgets_new_keys = true;
+    })
+    .await;
+
+    let result = usb.gateway().connect(&phone_id()).await;
+
+    assert!(result.is_err());
+    assert_eq!((usb.count("Pair"), usb.count("SavePairRecord")), (1, 0));
+}
+
+#[tokio::test]
+async fn never_keeps_the_keys_of_one_iphone_as_if_they_were_of_another() {
+    let usb = FakeUsb::with(|phone| {
+        phone.udid = ANOTHER_UDID.into();
+        phone.has_record = false;
+        phone.trust_answer = TrustAnswer::Accepted;
+    })
+    .await;
+
+    let error = usb.gateway().connect(&phone_id()).await.unwrap_err();
+
+    assert_eq!(error, DeviceError::Disconnected);
+    assert_eq!(usb.count("SavePairRecord"), 0);
 }
 
 #[tokio::test]

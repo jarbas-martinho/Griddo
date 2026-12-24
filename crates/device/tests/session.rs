@@ -7,20 +7,22 @@ mod common;
 use std::{sync::Arc, time::Duration};
 
 use common::{
-    FakeUsb, PRODUCTIVITY, WriteReply, app_icon, offloaded_icon, phone_id, quick_config,
-    sample_screens, screens,
+    ANOTHER_UDID, FakeUsb, PRODUCTIVITY, WriteReply, app_icon, offloaded_icon, phone_id,
+    quick_config, sample_screens, screens,
 };
 use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
-    device::{Connection, DataSizes, DeviceError, DeviceInfo, DeviceSession, InstalledApp},
+    device::{
+        Connection, DataSizes, DeviceError, DeviceGateway, DeviceInfo, DeviceSession, InstalledApp,
+    },
     raw::RawIconState,
 };
+use griddo_device::{UsbConfig, UsbGateway};
 use plist::Value;
 use pretty_assertions::assert_eq;
-use tokio::time::timeout;
+use tokio::{task::JoinHandle, time::timeout};
 
 async fn session(usb: &FakeUsb) -> Arc<dyn DeviceSession> {
-    use griddo_core::device::DeviceGateway;
     usb.gateway().connect(&phone_id()).await.unwrap()
 }
 
@@ -200,6 +202,59 @@ async fn gives_up_on_a_silent_iphone_and_works_when_it_is_back() {
 
     assert_eq!(error, DeviceError::TimedOut(quick_config().request_timeout));
     assert_eq!(state.to_value(), sample_screens());
+}
+
+#[tokio::test]
+async fn an_answer_that_nobody_waits_for_is_not_taken_for_the_next_one() {
+    let usb = FakeUsb::start().await;
+    let session = session(&usb).await;
+    session.read_icon_state().await.unwrap();
+    usb.phone().slow_to = Some(("getIconPNGData", Duration::from_millis(100)));
+
+    tokio::select! {
+        _ = session.icon_png("com.example.notes") => panic!("the icon came too soon"),
+        () = usb.saw("getIconPNGData") => {}
+    }
+    let grid = session.grid().await.unwrap();
+
+    assert_eq!((grid.columns, grid.rows), (5, 7));
+}
+
+// ---------------------------------------------------------------- another iphone in its place
+
+#[tokio::test]
+async fn never_takes_another_iphone_for_the_chosen_one() {
+    let usb = FakeUsb::start().await;
+    let session = session(&usb).await;
+    session.read_icon_state().await.unwrap();
+    {
+        let mut phone = usb.phone();
+        phone.udid = ANOTHER_UDID.into();
+        // The connections to the first one ended with it.
+        phone.hangs_up_on = vec!["getIconState"];
+    }
+
+    let state = session.read_icon_state().await;
+
+    assert_eq!(state.unwrap_err(), DeviceError::Disconnected);
+    assert_eq!(session.apps().await, Err(DeviceError::Disconnected));
+    assert_eq!(session.info().await, Err(DeviceError::Disconnected));
+}
+
+#[tokio::test]
+async fn changes_nothing_on_an_iphone_that_took_the_place_of_the_chosen_one() {
+    let usb = FakeUsb::start().await;
+    let session = session(&usb).await;
+    usb.phone().udid = ANOTHER_UDID.into();
+
+    let write = session.write_icon_state(approved(rearranged())).await;
+    let removal = session
+        .remove_app(ApprovedRemoval::for_tests("com.example.game"))
+        .await;
+
+    assert_eq!(write, Err(DeviceError::Disconnected));
+    assert_eq!(removal, Err(DeviceError::Disconnected));
+    assert_eq!((usb.count("setIconState"), usb.count("Uninstall")), (0, 0));
 }
 
 // ---------------------------------------------------------------- writing
@@ -409,27 +464,68 @@ async fn never_removes_twice_on_its_own() {
     assert_eq!(usb.count("Uninstall"), 1);
 }
 
-#[tokio::test]
-async fn makes_one_change_at_a_time() {
-    let usb = FakeUsb::with(|phone| phone.ignores = vec!["Uninstall"]).await;
-    let session = session(&usb).await;
-    let removing = Arc::clone(&session);
+// ---------------------------------------------------------------- one change at a time
+
+/// Starts a removal that the iPhone never finishes.
+async fn endless_removal(
+    usb: &FakeUsb,
+    session: Arc<dyn DeviceSession>,
+) -> JoinHandle<Result<(), DeviceError>> {
+    usb.phone().ignores = vec!["Uninstall"];
     let removal = tokio::spawn(async move {
-        removing
-            .remove_app(ApprovedRemoval::for_tests("com.example.game"))
-            .await
+        let app = ApprovedRemoval::for_tests("com.example.game");
+        session.remove_app(app).await
     });
-    let started = async {
-        while usb.count("Uninstall") == 0 {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    };
-    timeout(Duration::from_secs(3), started).await.unwrap();
+    usb.saw("Uninstall").await;
+    removal
+}
+
+#[tokio::test]
+async fn a_write_waits_for_a_removal() {
+    let usb = FakeUsb::start().await;
+    let session = session(&usb).await;
+    let removal = endless_removal(&usb, Arc::clone(&session)).await;
 
     let write = session.write_icon_state(approved(rearranged()));
     let finished = timeout(Duration::from_secs(1), write).await;
 
-    assert!(finished.is_err(), "the write did not wait for the removal");
+    assert!(finished.is_err(), "the write did not wait");
+    assert_eq!(usb.count("setIconState"), 0);
+    removal.abort();
+}
+
+#[tokio::test]
+async fn a_removal_waits_for_a_write() {
+    let usb = FakeUsb::start().await;
+    let gateway = UsbGateway::new(UsbConfig {
+        write_reply_timeout: Duration::from_secs(5),
+        ..usb.config()
+    });
+    let session = gateway.connect(&phone_id()).await.unwrap();
+    let writing = Arc::clone(&session);
+    let write = tokio::spawn(async move { writing.write_icon_state(approved(rearranged())).await });
+    usb.saw("setIconState").await;
+
+    let removal = session.remove_app(ApprovedRemoval::for_tests("com.example.game"));
+    let finished = timeout(Duration::from_secs(1), removal).await;
+
+    assert!(finished.is_err(), "the removal did not wait");
+    assert_eq!(usb.count("Uninstall"), 0);
+    write.abort();
+}
+
+#[tokio::test]
+async fn connecting_twice_does_not_allow_two_changes_at_a_time() {
+    let usb = FakeUsb::start().await;
+    let gateway = usb.gateway();
+    let first = gateway.connect(&phone_id()).await.unwrap();
+    let second = gateway.connect(&phone_id()).await.unwrap();
+    let removal = endless_removal(&usb, first).await;
+
+    let write = second.write_icon_state(approved(rearranged()));
+    let finished = timeout(Duration::from_secs(1), write).await;
+
+    assert!(finished.is_err(), "the write did not wait");
     assert_eq!(usb.count("setIconState"), 0);
     removal.abort();
 }

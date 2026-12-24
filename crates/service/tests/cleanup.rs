@@ -153,9 +153,12 @@ async fn the_person_can_stop_between_two_removals() {
                 break;
             }
         }
+        let changing = desk.service.is_changing();
         desk.service.stop_removal().await.unwrap();
+        changing
     };
-    let (stopped, ()) = tokio::join!(removing, stopping);
+    let (stopped, changing) = tokio::join!(removing, stopping);
+    assert!(changing && !desk.service.is_changing());
     let next = desk.service.remove(plan(&[QR]).await).await.unwrap();
 
     let stopped = stopped.unwrap();

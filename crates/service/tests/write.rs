@@ -4,6 +4,8 @@
 
 mod common;
 
+use std::time::Duration;
+
 use common::{Desk, app, move_to_last_screen, screens_of};
 use griddo_core::{
     backup::BackupReason,
@@ -13,7 +15,7 @@ use griddo_core::{
     write::WriteStep,
 };
 use griddo_service::{Event, WriteOutcome};
-use griddo_simulator::Fault;
+use griddo_simulator::{Fault, SimulatedIphone};
 use pretty_assertions::assert_eq;
 
 const WAZE: &str = "com.waze.iphone";
@@ -122,6 +124,41 @@ async fn a_write_shows_what_the_iphone_has_now() {
     let expected = [WriteStep::Reading, WriteStep::Copying, WriteStep::Writing];
     assert_eq!(steps[..3], expected);
     assert_eq!(steps[3], WriteStep::Checking { read: 1 });
+}
+
+#[tokio::test(start_paused = true)]
+async fn tells_that_the_iphone_is_being_changed_until_the_write_ends() {
+    let desk = Desk::with([SimulatedIphone::demo(Duration::from_millis(1)).into_shared()]);
+    let home = desk.connect().await;
+    let edit = move_to_last_screen(&home, WAZE);
+    desk.service.edit(edit, false).await.unwrap();
+    let fingerprint = desk.service.propose().await.unwrap().fingerprint;
+    desk.service.write(String::new()).await.unwrap_err();
+    assert!(!desk.service.is_changing());
+
+    let mut events = desk.service.events();
+    let writing = desk.service.write(fingerprint);
+    let looking = async {
+        let first = events.recv().await.unwrap();
+        (first, desk.service.is_changing())
+    };
+    let (written, (first, during)) = tokio::join!(writing, looking);
+
+    written.unwrap();
+    let step = WriteStep::Reading;
+    assert_eq!((first, during), (Event::Write { step }, true));
+    assert!(!desk.service.is_changing());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_write_that_fails_ends_the_change_too() {
+    let desk = desk_with_a_change().await;
+    desk.iphone.add_fault(Fault::Locked);
+    let fingerprint = desk.service.propose().await.unwrap().fingerprint;
+
+    desk.service.write(fingerprint).await.unwrap_err();
+
+    assert!(!desk.service.is_changing());
 }
 
 #[tokio::test(start_paused = true)]

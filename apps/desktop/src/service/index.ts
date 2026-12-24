@@ -27,6 +27,10 @@ export async function ask<R extends ServiceRequest>(request: R): Promise<Replies
 /** Hears what is being done during a write or a removal. Returns what stops it. */
 export const listen = (handler: (event: ServiceEvent) => void): (() => void) => connected().listen(handler);
 
+/** Hears that the window did not close because the iPhone is being changed. Returns what stops it. */
+export const onCloseRefused = (handler: () => void): (() => void) =>
+  connected().onCloseRefused?.(handler) ?? (() => undefined);
+
 /** Opens the page where a provider gives keys. */
 export async function openKeyPage(provider: Provider): Promise<void> {
   try {

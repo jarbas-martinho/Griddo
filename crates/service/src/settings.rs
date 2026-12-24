@@ -176,7 +176,9 @@ impl SettingsFile {
         let path = self.folder.join("settings.json");
         let settings = match fs::read(&path) {
             Ok(content) => serde_json::from_slice(&content).unwrap_or_else(|error| {
-                tracing::warn!(%error, "the settings file is damaged");
+                // The message of the error may quote the file, which has apps of the person.
+                let (line, column) = (error.line(), error.column());
+                tracing::warn!(line, column, "the settings file is damaged");
                 let kept = fs::rename(&path, self.folder.join("settings.damaged.json"));
                 if let Err(error) = kept {
                     tracing::warn!(%error, "the damaged settings file could not be kept");

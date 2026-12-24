@@ -72,7 +72,7 @@ pub struct DetectedDevice {
     pub id: DeviceId,
     pub connection: Connection,
     pub readiness: Readiness,
-    /// Name given by the owner. Usually only known after "Trust".
+    /// Name given by the owner. An iPhone that does not answer has none.
     pub name: Option<String>,
 }
 
@@ -286,8 +286,8 @@ pub trait DeviceGateway: fmt::Debug + Send + Sync {
 
 /// An iPhone that trusts this computer.
 ///
-/// Implementations handle calls one at a time and never repeat a write or a removal on their
-/// own: when the connection drops in the middle, the core reads again and decides.
+/// Implementations never repeat a write or a removal on their own: when the connection drops in
+/// the middle, the core reads again and decides.
 #[async_trait]
 pub trait DeviceSession: fmt::Debug + Send + Sync {
     async fn info(&self) -> Result<DeviceInfo, DeviceError>;

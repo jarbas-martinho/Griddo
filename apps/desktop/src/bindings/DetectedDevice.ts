@@ -8,6 +8,6 @@ import type { Readiness } from "./Readiness";
  */
 export type DetectedDevice = { id: DeviceId, connection: Connection, readiness: Readiness, 
 /**
- * Name given by the owner. Usually only known after "Trust".
+ * Name given by the owner. An iPhone that does not answer has none.
  */
 name: string | null, };

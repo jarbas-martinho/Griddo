@@ -46,11 +46,10 @@ impl Link {
     /// Every iPhone that the USB service sees now, each one once.
     pub(crate) async fn all(config: &UsbConfig) -> Result<Vec<Self>, DeviceError> {
         let address = address(config)?;
-        let seen = within(config.request_timeout, async {
-            let mut usb = open_usb(&address).await?;
-            usb.get_devices().await.map_err(translate)
-        })
-        .await?;
+        let limit = config.request_timeout;
+        let mut usb = open_usb(&address, limit).await?;
+        let seen = async { usb.get_devices().await.map_err(translate) };
+        let seen = within(limit, seen).await?;
         let links = prefer_the_cable(seen).into_iter().map(|device| Self {
             id: DeviceId::new(device.udid.as_str()),
             connection: match device.connection_type {
@@ -112,7 +111,7 @@ impl Link {
     /// Makes the iPhone ask "Trust This Computer?" and keeps the keys once the answer is yes.
     pub(crate) async fn pair(&self) -> Result<(), DeviceError> {
         within(self.config.pairing_timeout, async {
-            let mut usb = open_usb(&self.provider.addr).await?;
+            let mut usb = open_usb(&self.provider.addr, self.config.request_timeout).await?;
             let computer = usb.get_buid().await.map_err(translate)?;
             let host = Uuid::new_v4().to_string().to_uppercase();
             let mut lockdown = self.call().await?;
@@ -249,13 +248,18 @@ fn address(config: &UsbConfig) -> Result<UsbmuxdAddr, DeviceError> {
     }
 }
 
-async fn open_usb(address: &UsbmuxdAddr) -> Result<UsbmuxdConnection, DeviceError> {
-    address.connect(TAG).await.map_err(|error| {
-        DeviceError::ServiceUnavailable(match error {
-            IdeviceError::Socket(error) => error.to_string(),
-            other => other.to_string(),
-        })
-    })
+async fn open_usb(
+    address: &UsbmuxdAddr,
+    limit: Duration,
+) -> Result<UsbmuxdConnection, DeviceError> {
+    let reason = match timeout(limit, address.connect(TAG)).await {
+        Ok(Ok(connection)) => return Ok(connection),
+        Ok(Err(IdeviceError::Socket(error))) => error.to_string(),
+        Ok(Err(other)) => other.to_string(),
+        // Windows insists for two seconds before it says that nobody listens.
+        Err(_) => "nobody answers".to_owned(),
+    };
+    Err(DeviceError::ServiceUnavailable(reason))
 }
 
 /// The service lists an iPhone twice when it is on the cable and on the same Wi-Fi.

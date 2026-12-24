@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { AiSuggestion } from '../service/types';
-import { AI, draftOf, fails, FakeService, homeOf, layoutOf, settle } from '../test/fake';
+import { AI, draftOf, fails, failure, FakeService, homeOf, layoutOf, settle } from '../test/fake';
 import { canEdit } from './draft';
 import { arrive } from './phone';
 import { get, patch, set } from './store';
@@ -103,7 +103,7 @@ describe('the AI', () => {
 
   test('can be told to stop while it thinks', async () => {
     let refuse: () => void = () => undefined;
-    service.answers.aiOrganize = () => new Promise((_, reject) => { refuse = () => { try { fails('ai.cancelled')(); } catch (error) { reject(error as Error); } }; });
+    service.answers.aiOrganize = () => new Promise((_, reject) => { refuse = () => { reject(failure('ai.cancelled')); }; });
     const asking = suggest();
     expect(get().suggestion.state).toBe('thinking');
     expect(canEdit(get())).toBe(false);

@@ -139,7 +139,9 @@ export interface Writing {
 export interface Copies {
   view: BackupsView | null;
   picked: string | null;
-  looks: Record<string, BackupLook>;
+  /** What each copy would give, or why it cannot be read. It is `null` while the answer is on its way. */
+  looks: Record<string, BackupLook | ServiceError | null>;
+  /** Why there is no list. */
   problem: ServiceError | null;
 }
 
@@ -149,7 +151,7 @@ export interface Toast {
   action: { label: string; run: () => void } | null;
 }
 
-export type DialogId = 'key' | 'clean' | 'restore' | 'sent';
+export type DialogId = 'key' | 'clean' | 'sent';
 
 /** Everything about one iPhone. It starts again when another one is opened. */
 export interface OneIphone {

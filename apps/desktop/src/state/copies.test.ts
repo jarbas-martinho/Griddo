@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { Backup, BackupsView, Restored } from '../service/types';
 import { COPY, draftOf, fails, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
-import { importCopy, openInDraft, openCopies, pickCopy, restoreCopy, saveCopy } from './copies';
+import { importCopy, lookAt, openInDraft, openCopies, pickCopy, restoreCopy, saveCopy } from './copies';
 import { go } from './navigation';
 import { arrive, see } from './phone';
 import { get, set } from './store';
@@ -25,7 +25,7 @@ describe('the list', () => {
   test('opens with the newest copy, and only looks into the one that is picked', async () => {
     await openCopies();
     expect(get().copies).toMatchObject({ view, picked: 'copy-2', problem: null });
-    expect(get().copies.looks['copy-2']?.gone).toEqual(['Old']);
+    expect(get().copies.looks['copy-2']).toMatchObject({ gone: ['Old'] });
     await pickCopy('copy-1');
     await pickCopy('copy-2');
     expect(service.requests('lookAtBackup').map(({ id }) => id)).toEqual(['copy-2', 'copy-1']);
@@ -38,13 +38,25 @@ describe('the list', () => {
     expect(service.requests('lookAtBackup').map(({ id }) => id)).toEqual(['copy-2', 'copy-2']);
   });
 
-  test('says why a copy cannot be looked at', async () => {
+  test('says why a copy cannot be looked at, and the others still can', async () => {
     service.answers.lookAtBackup = fails('backup.damaged');
     await openCopies();
-    expect(get().copies.problem?.code).toBe('backup.damaged');
+    expect(get().copies.looks['copy-2']).toMatchObject({ code: 'backup.damaged' });
     service.answers.lookAtBackup = { screens: viewOf(past), gone: [], added: [] };
     await pickCopy('copy-1');
-    expect(get().copies.problem).toBeNull();
+    expect(get().copies.looks['copy-1']).toMatchObject({ gone: [] });
+  });
+
+  test('asks once about a copy that is in sight and picked at the same time', async () => {
+    await Promise.all([lookAt('copy-1'), pickCopy('copy-1')]);
+    expect(service.requests('lookAtBackup')).toHaveLength(1);
+  });
+
+  test('drops what it finds out about the iPhone from before', async () => {
+    const asked = lookAt('copy-1');
+    see(homeOf());
+    await asked;
+    expect(get().copies.looks).toEqual({});
   });
 
   test('says why it could not be read', async () => {

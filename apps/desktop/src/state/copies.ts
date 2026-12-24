@@ -1,5 +1,5 @@
 import { ask, type ServiceError } from '../service';
-import type { Backup } from '../service/types';
+import type { Backup, BackupLook } from '../service/types';
 import { showDraft } from './draft';
 import { asSource, contentOf } from './files';
 import { complain, toast } from './messages';
@@ -7,16 +7,20 @@ import { go } from './navigation';
 import { get, patch, set, texts, WRITING, type Writing } from './store';
 import { stopThinking } from './suggest';
 
-/** Shows what a copy would give on the iPhone of now. */
+/** Finds out what a copy would give on the iPhone of now. */
+export async function lookAt(id: string): Promise<void> {
+  const isAsked = () => id in get().copies.looks;
+  const keep = (look: BackupLook | ServiceError | null) => { patch('copies', ({ looks }) => ({ looks: { ...looks, [id]: look } })); };
+  if (isAsked()) return;
+  keep(null);
+  const look = await ask({ type: 'lookAtBackup', id }).catch((problem: unknown) => problem as ServiceError);
+  // When the iPhone changed in the meantime, this is about how it was.
+  if (isAsked()) keep(look);
+}
+
 export async function pickCopy(id: string): Promise<void> {
-  patch('copies', { picked: id, problem: null });
-  if (id in get().copies.looks) return;
-  try {
-    const look = await ask({ type: 'lookAtBackup', id });
-    patch('copies', ({ looks }) => ({ looks: { ...looks, [id]: look } }));
-  } catch (problem) {
-    if (get().copies.picked === id) patch('copies', { problem: problem as ServiceError });
-  }
+  patch('copies', { picked: id });
+  await lookAt(id);
 }
 
 /** Reads the list of copies again and shows the one picked before, or the newest. */

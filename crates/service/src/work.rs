@@ -148,10 +148,18 @@ impl Work {
         }
     }
 
-    /// The apps that a write brings back to the last screen.
-    pub(crate) fn library(&self) -> Vec<AppName> {
+    fn library(&self) -> Vec<AppName> {
         let apps = self.draft.snapshot().only_in_library(&self.apps);
         apps.into_iter().map(AppName::from).collect()
+    }
+
+    /// What a write brings back to the screens, and how they should be after it.
+    pub(crate) fn after_a_write(&self) -> (Vec<ItemView>, ScreensView) {
+        let apps = self.draft.snapshot().only_in_library(&self.apps);
+        let coming_back: Vec<ItemView> = apps.into_iter().map(ItemView::from).collect();
+        let ids = coming_back.iter().map(|app| &app.id);
+        let layout = self.draft.after_a_write(ids);
+        (coming_back, self.screens(layout))
     }
 
     pub(crate) fn name_of(&self, item: &Item) -> String {

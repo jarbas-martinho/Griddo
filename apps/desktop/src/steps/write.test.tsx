@@ -1,0 +1,337 @@
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, test } from 'vitest';
+import type { Change, ItemView, ProposalView, Written } from '../service/types';
+import { COPY, draftOf, failure, fails, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
+import { restoreCopy } from '../state/copies';
+import { go } from '../state/navigation';
+import { arrive } from '../state/phone';
+import { get, patch, set } from '../state/store';
+import { listenToWork } from '../state/work';
+import { WriteStep } from './write';
+
+const NOW = layoutOf(['phone'], ['mail', 'maps', ['Play', 'chess', 'cards']], ['bank']);
+const NEXT = layoutOf(['phone'], ['maps', 'mail', ['Play', 'chess', 'cards'], 'bank']);
+const back = (name: string): ItemView => ({
+  id: `app:${name}`, kind: 'app', name: name.charAt(0).toUpperCase() + name.slice(1), size: 'icon', span: { columns: 1, rows: 1 }, icon: name, offloaded: false,
+});
+const proposalOf = (change: Partial<ProposalView> = {}): ProposalView => ({
+  fingerprint: 'yes-1', changes: [{ type: 'itemMoved', item: 'bank', from: { type: 'screen', screen: 1 }, to: { type: 'screen', screen: 0 } }],
+  widgets: [], comingBack: [], after: viewOf(NEXT), ...change,
+});
+const writtenOf = (change: Partial<Written> = {}): Written => ({
+  outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], backup: { ...COPY, id: 'copy-9' }, home: homeOf({}, NEXT), ...change,
+});
+
+let service: FakeService;
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const title = () => screen.getByRole('heading', { level: 1 });
+const changes = () => within(screen.getByRole('region', { name: 'O que muda' })).getAllByRole('listitem').map((line) => line.textContent);
+
+beforeEach(() => {
+  service = new FakeService({
+    devices: [], refresh: homeOf(), propose: proposalOf(), write: writtenOf(), saveBackup: COPY, undo: draftOf(NOW),
+    restore: { draft: draftOf(NEXT, { changed: true, canUndo: true }), gone: [], added: [] },
+    lookAtBackup: { screens: viewOf(NEXT), gone: [], added: [] },
+    edit: draftOf(NEXT, { changed: true, canUndo: true }),
+  });
+});
+
+async function show(home = homeOf({ draft: draftOf(NEXT, { changed: true, canUndo: true }) })) {
+  arrive(home);
+  go('write');
+  await settle();
+  render(<WriteStep />);
+}
+
+async function apply() {
+  await userEvent.click(button('Gravar no iPhone'));
+  await act(settle);
+}
+
+describe('the review', () => {
+  test('puts the screens of today beside the new ones', async () => {
+    await show();
+    expect(title()).toHaveTextContent('Confira antes de gravar');
+    expect(screen.getByRole('heading', { level: 2, name: 'Hoje no iPhone' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'Como vai ficar' })).toBeVisible();
+  });
+
+  test('tells everything that changes, and in the end that the empty spaces close', async () => {
+    const at = { type: 'screen', screen: 0 } as const;
+    const folder = 'new:1';
+    const all: Change[] = [
+      { type: 'itemMoved', item: 'bank', from: at, to: { type: 'dock' } },
+      { type: 'folderMoved', folder, name: 'Play', from: at, to: { type: 'screen', screen: 1 } },
+      { type: 'folderCreated', folder, name: 'Work', at },
+      { type: 'folderRemoved', folder, name: 'Old' }, { type: 'folderRemoved', folder, name: 'Older' },
+      { type: 'folderRenamed', folder, from: 'One', to: 'Two' },
+      { type: 'reordered', at }, { type: 'reordered', at: { type: 'dock' } }, { type: 'reordered', at: { type: 'folder', folder, name: 'Play' } },
+    ];
+    service.answers.propose = proposalOf({ changes: all });
+    await show();
+    expect(changes()).toEqual([
+      '2 ícones mudam de lugar', '1 pasta nova', '2 pastas saem', '1 pasta muda de nome', 'Ordem nova em: Tela 1, Barra de baixo, Play',
+      '1 tela a menos', 'Se há espaços vazios entre os ícones, eles se fecham',
+    ]);
+  });
+
+  test('counts a screen that opens for what comes back', async () => {
+    service.answers.propose = proposalOf({ comingBack: [back('wine')], after: viewOf(layoutOf(['phone'], ['mail'], ['bank'], ['app:wine'])) });
+    await show();
+    expect(changes()).toContain('1 tela a mais');
+  });
+
+  test('says which apps come back from the App Library', async () => {
+    service.answers.propose = proposalOf({ comingBack: [back('wine'), back('shoes')] });
+    await show();
+    const about = within(screen.getByRole('region', { name: '2 apps voltam da Biblioteca' }));
+    expect(about.getByTitle('Wine')).toBeVisible();
+    expect(about.getByText(/o iPhone põe todos no fim da última tela/)).toBeVisible();
+    expect(get().items['app:wine']?.name).toBe('Wine');
+  });
+
+  test('shows some of them when there are many', async () => {
+    service.answers.propose = proposalOf({ comingBack: Array.from({ length: 12 }, (_, n) => back(`app${n}`)) });
+    await show();
+    expect(screen.getByText('+3')).toBeVisible();
+  });
+
+  test('says what was checked', async () => {
+    await show();
+    const checks = within(screen.getByRole('region', { name: 'Conferido agora' }));
+    expect(checks.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
+      'Nenhum item sumiu', 'Nada repetido', 'Tudo cabe nas telas e na barra', 'Cópia das telas guardada',
+    ]);
+  });
+
+  test('warns about widgets when there are some', async () => {
+    service.answers.propose = proposalOf({ widgets: ['widget:1'] });
+    await show();
+    expect(screen.getByText(/Alguns widgets podem voltar vazios/)).toBeVisible();
+  });
+
+  test('has nothing about widgets without them', async () => {
+    await show();
+    expect(screen.queryByText(/widgets/)).toBeNull();
+  });
+
+  test('also shows the screens in words', async () => {
+    service.answers.propose = proposalOf({ comingBack: [back('wine')], after: viewOf(layoutOf(['phone'], ['maps', ['Play', 'chess', 'cards'], 'app:wine'])) });
+    await show();
+    await userEvent.click(button('Ver como lista'));
+    expect(screen.getByRole('heading', { level: 3, name: /Tela 1/ })).toHaveTextContent('3 de 24');
+    expect(screen.getAllByRole('listitem').map((line) => line.textContent)).toEqual(expect.arrayContaining(['Maps', 'PlayChess, Cards', 'Wine']));
+    await userEvent.click(button('Ver como telas'));
+    expect(screen.getByRole('heading', { level: 2, name: 'Como vai ficar' })).toBeVisible();
+  });
+
+  test('has nothing to write when nothing changed', async () => {
+    service.answers.propose = fails('write.nothingChanged');
+    await show(homeOf());
+    expect(changes()).toEqual(['Nada mudou ainda']);
+    expect(button('Gravar no iPhone')).toBeDisabled();
+    expect(screen.queryByRole('region', { name: 'Conferido agora' })).toBeNull();
+  });
+
+  test('says why the draft cannot be written', async () => {
+    service.answers.propose = fails('write.doesNotFit');
+    await show();
+    expect(screen.getByText('O desenho não cabe nas telas do iPhone. Volte e ajuste.')).toBeVisible();
+    expect(button('Gravar no iPhone')).toBeDisabled();
+  });
+
+  test('waits for a copy of the screens', async () => {
+    await show(homeOf({ copy: null }));
+    expect(button('Gravar no iPhone')).toBeDisabled();
+    expect(screen.getByText('Falta guardar a cópia das telas')).toBeVisible();
+    await userEvent.click(button('Guardar agora'));
+    await act(settle);
+    expect(button('Gravar no iPhone')).toBeEnabled();
+  });
+
+  test('goes back to the draft', async () => {
+    await show();
+    await userEvent.click(button('Continuar organizando'));
+    expect(get().step).toBe('screens');
+  });
+
+  test('waits for the cable', async () => {
+    await show();
+    act(() => { set({ link: { type: 'searching', problem: null } }); });
+    expect(button('Gravar no iPhone')).toBeDisabled();
+    expect(button('Conectar')).toBeVisible();
+  });
+
+  test('asks for the iPhone when there is none', () => {
+    set({ step: 'write' });
+    render(<WriteStep />);
+    expect(button('Conectar')).toBeVisible();
+    expect(button('Gravar no iPhone')).toBeDisabled();
+  });
+});
+
+describe('writing', () => {
+  test('tells where it is', async () => {
+    const stop = listenToWork();
+    service.answers.write = () => new Promise(() => undefined);
+    await show();
+    await userEvent.click(button('Gravar no iPhone'));
+    expect(title()).toHaveTextContent('Gravando no iPhone');
+    const now = () => screen.getAllByRole('listitem').find((line) => line.getAttribute('aria-current') === 'step')?.textContent;
+    expect(now()).toBe('Ler as telas de novo');
+    act(() => { service.tell({ type: 'write', step: { type: 'copying' } }); });
+    expect(now()).toBe('Conferir item por item e guardar uma cópia');
+    act(() => { service.tell({ type: 'write', step: { type: 'writing' } }); });
+    expect(now()).toBe('Gravar pelo cabo');
+    act(() => { service.tell({ type: 'write', step: { type: 'checking', read: 2 } }); });
+    expect(now()).toBe('Ler outra vez');
+    expect(screen.queryAllByRole('button', { name: /Gravar|Continuar|Concluir/ })).toEqual([]);
+    stop();
+  });
+
+  test('ends by asking the person to look at the iPhone', async () => {
+    await show();
+    await apply();
+    expect(title()).toHaveTextContent('Gravado e conferido');
+    expect(screen.getByRole('heading', { level: 2, name: 'Olhe no iPhone' })).toBeVisible();
+    await userEvent.click(button('Concluir'));
+    expect(get().step).toBe('screens');
+  });
+
+  test('can go back to the screens from before', async () => {
+    await show();
+    await apply();
+    service.answers.backups = { folder: '/copies', backups: [{ ...COPY, id: 'copy-10' }, { ...COPY, id: 'copy-9' }, COPY], unreadable: [] };
+    await userEvent.click(button('Restaurar as telas de antes'));
+    await act(settle);
+    expect(get().step).toBe('copies');
+    expect(get().copies.picked).toBe('copy-9');
+  });
+
+  test('says when there was nothing to write in the end', async () => {
+    await show();
+    act(() => { patch('writing', { state: 'done', result: null, written: true }); });
+    expect(title()).toHaveTextContent('O iPhone já está assim');
+    expect(screen.queryByRole('button', { name: 'Restaurar as telas de antes' })).toBeNull();
+  });
+});
+
+describe('the apps that came back', () => {
+  test('one can only be hidden on the iPhone', async () => {
+    service.answers.write = writtenOf({ cameBack: ['app:wine'] });
+    await show();
+    await apply();
+    expect(screen.getByText('1 app voltou da Biblioteca')).toBeVisible();
+    expect(screen.getByText('segure o ícone')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Juntar em uma pasta' })).toBeNull();
+  });
+
+  test('many can go to a folder, which is one more change for the person to check', async () => {
+    service.answers.write = writtenOf({ cameBack: ['app:wine', 'app:shoes'] });
+    await show();
+    await apply();
+    await userEvent.click(button('Juntar em uma pasta'));
+    await act(settle);
+    expect(service.requests('edit').map(({ edit }) => edit)).toEqual([{ type: 'createFolder', name: 'Biblioteca', items: ['app:wine', 'app:shoes'] }]);
+    expect(title()).toHaveTextContent('Confira antes de gravar');
+
+    service.answers.write = writtenOf();
+    await apply();
+    expect(screen.getByText('segure a pasta Biblioteca')).toBeVisible();
+  });
+});
+
+describe('a write that did not go well', () => {
+  test('because the iPhone did nothing can be tried again', async () => {
+    service.answers.write = writtenOf({ outcome: 'ignored', home: homeOf({ draft: draftOf(NEXT, { changed: true }) }) });
+    await show();
+    await apply();
+    expect(title()).toHaveTextContent('O iPhone não aceitou a mudança');
+    expect(screen.queryByText('Gravado e conferido')).toBeNull();
+    service.answers.write = writtenOf();
+    await userEvent.click(button('Ler e tentar de novo'));
+    await act(settle);
+    expect(title()).toHaveTextContent('Gravado e conferido');
+  });
+
+  test('because the iPhone did something else shows what is different', async () => {
+    service.answers.write = writtenOf({
+      outcome: 'different', missing: ['Weather'], unexpected: ['app:x'],
+      differences: [{ type: 'itemMoved', item: 'bank', from: { type: 'screen', screen: 0 }, to: { type: 'screen', screen: 1 } }],
+      home: homeOf({ draft: draftOf(NEXT, { changed: true }) }),
+    });
+    await show();
+    await apply();
+    expect(title()).toHaveTextContent('Gravado, com diferenças');
+    expect(screen.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
+      '1 item ficou fora do lugar do desenho', 'Fora das telas agora: Weather', '1 item apareceu sem estar no desenho',
+    ]);
+    await userEvent.click(button('Ver as diferenças'));
+    await act(settle);
+    expect(title()).toHaveTextContent('Confira antes de gravar');
+    expect(get().writing.state).toBe('review');
+  });
+
+  test('because the cable came loose reads the iPhone and goes on', async () => {
+    service.answers.write = fails('device.disconnected');
+    await show();
+    await apply();
+    expect(title()).toHaveTextContent('O cabo soltou no meio');
+    expect(screen.getByText('A cópia das telas está guardada.')).toBeVisible();
+    service.answers.write = writtenOf();
+    await userEvent.click(button('Ler e tentar de novo'));
+    await act(settle);
+    expect(service.requests('refresh')).toHaveLength(1);
+    expect(title()).toHaveTextContent('Gravado e conferido');
+  });
+
+  test('for another reason says which', async () => {
+    service.answers.write = fails('device.locked');
+    await show();
+    await apply();
+    expect(title()).toHaveTextContent('Não deu para gravar');
+    expect(screen.getByText('O iPhone está bloqueado. Desbloqueie, deixe a tela acesa e tente de novo.')).toBeVisible();
+    await userEvent.click(button('Continuar organizando'));
+    expect(get().step).toBe('screens');
+  });
+
+  test('that may have arrived is not told as a failure', async () => {
+    service.answers.write = () => { throw failure('write.unconfirmed'); };
+    await show();
+    await apply();
+    expect(title()).toHaveTextContent('Enviado, falta conferir');
+    service.answers.propose = fails('write.nothingChanged');
+    await userEvent.click(button('Ler e comparar'));
+    await act(settle);
+    expect(title()).toHaveTextContent('O iPhone já está assim');
+  });
+});
+
+describe('a copy', () => {
+  async function restore() {
+    arrive(homeOf());
+    go('copies');
+    await settle();
+    await restoreCopy('copy-1');
+    await settle();
+    render(<WriteStep />);
+  }
+
+  test('goes through the same review, with its own words', async () => {
+    await restore();
+    expect(title()).toHaveTextContent('Confira antes de restaurar');
+    await userEvent.click(button('Restaurar no iPhone'));
+    await act(settle);
+    expect(title()).toHaveTextContent('Telas restauradas');
+    expect(screen.queryByRole('button', { name: 'Restaurar as telas de antes' })).toBeNull();
+  });
+
+  test('leaves the draft as it was when the person gives up', async () => {
+    await restore();
+    await userEvent.click(button('Voltar às cópias'));
+    await act(settle);
+    expect(get().step).toBe('copies');
+    expect(service.requests('undo')).toHaveLength(1);
+  });
+});

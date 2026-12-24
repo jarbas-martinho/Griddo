@@ -130,6 +130,8 @@ export interface Writing {
   result: Written | null;
   /** Whether the screens show as a list. */
   list: boolean;
+  /** Whether what came back from the App Library is in a folder of the draft, on the way to be written. */
+  grouped: boolean;
   /** Whether something was written on this iPhone since it was opened. */
   written: boolean;
 }
@@ -193,7 +195,7 @@ const BOARD: Board = { view: 'draft', zoom: 1, find: '', folder: null, renaming:
 const USAGE: Usage = { state: 'start', pictures: [], read: null, problem: null, marks: {} };
 export const CLEAN: Clean = { off: [], added: [], sort: 'last', down: true, state: 'list', plan: null, queue: [], space: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
 export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', problem: null, summary: '', forgotten: [], before: null, sent: null };
-export const WRITING: Writing = { job: 'apply', undoable: false, state: 'review', proposal: null, step: null, problem: null, result: null, list: false, written: false };
+export const WRITING: Writing = { job: 'apply', undoable: false, state: 'review', proposal: null, step: null, problem: null, result: null, list: false, grouped: false, written: false };
 const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null };
 
 export const noIphone = (ai: AiView): OneIphone => ({

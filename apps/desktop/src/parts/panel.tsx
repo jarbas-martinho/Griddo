@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useId, useState } from 'react';
 import { cx } from './cx';
 import { Icon, type IconName } from './icon';
 
@@ -15,6 +15,12 @@ export const Note = ({ icon = 'info', tone = 'plain', title, children }: NotePro
     <div>{title && <strong>{title}</strong>}{children}</div>
   </div>
 );
+
+/** A part of a sheet, with a name of its own. */
+export function Section({ title, className, children }: { title: string; className?: string; children: ReactNode }) {
+  const id = useId();
+  return <section className={className} aria-labelledby={id}><h2 id={id} className="h-s">{title}</h2>{children}</section>;
+}
 
 /** Something that most people do not need to read. */
 export function Details({ title, children, startOpen = false }: { title: string; children: ReactNode; startOpen?: boolean }) {

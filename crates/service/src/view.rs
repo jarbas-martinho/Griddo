@@ -75,6 +75,21 @@ pub struct ItemView {
     pub offloaded: bool,
 }
 
+impl From<&InstalledApp> for ItemView {
+    /// An app that is only in the App Library, as it will be on a screen.
+    fn from(app: &InstalledApp) -> Self {
+        Self {
+            id: ItemId::of_app(&app.bundle_id),
+            kind: ItemKind::App,
+            name: app.name.clone(),
+            size: GridSize::Icon,
+            span: Some(Span::ICON),
+            icon: Some(app.bundle_id.clone()),
+            offloaded: app.offloaded,
+        }
+    }
+}
+
 /// The layout that the person is working on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -101,7 +116,9 @@ pub struct ProposalView {
     pub widgets: Vec<ItemId>,
     /// Apps that are only in the App Library and will get an icon on the last screen. Apps of
     /// iOS may do the same, and there is no way to know which.
-    pub coming_back: Vec<AppName>,
+    pub coming_back: Vec<ItemView>,
+    /// The screens as they should be in the end, with what comes back.
+    pub after: ScreensView,
 }
 
 /// What the iPhone did with the new screens.

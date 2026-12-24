@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { ProposalView, Written } from '../service/types';
-import { COPY, draftOf, fails, FakeService, homeOf, layoutOf, settle } from '../test/fake';
+import { COPY, draftOf, fails, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
 import { arrive } from './phone';
 import { get, set } from './store';
 import { listenToWork } from './work';
 import { groupCameBack, propose, retry, write } from './write';
 
-const proposal: ProposalView = { fingerprint: 'yes-1', changes: [{ type: 'reordered', at: { type: 'dock' } }], widgets: [], comingBack: [] };
+const proposal: ProposalView = { fingerprint: 'yes-1', changes: [{ type: 'reordered', at: { type: 'dock' } }], widgets: [], comingBack: [], after: viewOf(layoutOf([])) };
 const written = (change: Partial<Written> = {}): Written => ({
   outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], backup: COPY, home: homeOf(), ...change,
 });

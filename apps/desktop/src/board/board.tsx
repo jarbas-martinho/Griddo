@@ -7,6 +7,7 @@ import { canEdit, makeFolder, moveTo, shown } from '../state/draft';
 import { keyOf } from '../state/layout';
 import { toast } from '../state/messages';
 import { get, patch, texts, useApp, useTexts } from '../state/store';
+import { usedSpaces } from './as-text';
 import { useBox } from './box';
 import { boardUnit } from './fit';
 import { play } from './flip';
@@ -32,7 +33,7 @@ function Screen({ screens: { layout, cells }, screen, stop, editing }: ScreenPro
   const room = useApp(({ home }) => (home ? home.grid.columns * home.grid.rows : 0));
   const entries = layout.pages[screen] ?? [];
   const places = cells[screen] ?? [];
-  const used = places.reduce((sum, cell) => sum + (cell ? cell.span.columns * cell.span.rows : 0), 0);
+  const used = usedSpaces(places);
   const undrawn = places.filter((cell) => cell === null).length;
   const name = t('g.screen', { n: screen + 1 });
 

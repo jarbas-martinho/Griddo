@@ -82,6 +82,13 @@ export async function restoreCopy(id: string): Promise<void> {
   go('write');
 }
 
+/** Shows the copy with the screens from before the last write. */
+export function openCopyFromBefore(): void {
+  const before = get().writing.result?.backup.id;
+  if (before !== undefined) patch('copies', { picked: before });
+  go('copies');
+}
+
 /** Leaves the copy in the draft, for the person to go on from there. */
 export async function openInDraft(id: string): Promise<void> {
   if (await toDraft(id) !== null) go('screens');

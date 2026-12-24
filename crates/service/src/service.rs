@@ -318,11 +318,13 @@ impl Service {
     pub async fn propose(&self) -> Result<ProposalView, Failure> {
         let mut work = self.work().await?;
         let proposal = Proposal::new(&work.draft)?;
+        let (coming_back, after) = work.after_a_write();
         let view = ProposalView {
             fingerprint: proposal.fingerprint().to_owned(),
             changes: proposal.changes(),
             widgets: proposal.widgets().map(|item| item.id().clone()).collect(),
-            coming_back: work.library(),
+            coming_back,
+            after,
         };
         work.proposal = Some(proposal);
         Ok(view)

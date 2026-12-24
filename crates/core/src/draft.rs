@@ -5,6 +5,7 @@ use crate::{
     edit::{self, Edit, EditError},
     error::CoreError,
     grid::{Cell, GridSpec},
+    item::ItemId,
     layout::{Entry, Layout},
     repair::repair,
     snapshot::Snapshot,
@@ -120,12 +121,32 @@ impl Draft {
 
     /// The same for another layout with the items of this read.
     pub fn cells_of(&self, layout: &Layout) -> Vec<Vec<Option<Cell>>> {
-        let arrange = |page: &Vec<Entry>| {
-            let entries = page.iter();
-            self.grid
-                .arrange(entries.map(|entry| check::size_of(&self.snapshot, entry)))
-        };
-        layout.pages.iter().map(arrange).collect()
+        let pages = layout.pages.iter();
+        pages.map(|page| self.arrange(page)).collect()
+    }
+
+    fn arrange(&self, page: &[Entry]) -> Vec<Option<Cell>> {
+        let sizes = page
+            .iter()
+            .map(|entry| check::size_of(&self.snapshot, entry));
+        self.grid.arrange(sizes)
+    }
+
+    /// The draft as a write should leave it.
+    ///
+    /// The iPhone puts the apps that are only in the App Library at the end of the last screen.
+    /// When it is full, they go on to a new one.
+    pub fn after_a_write<'a>(&self, coming_back: impl IntoIterator<Item = &'a ItemId>) -> Layout {
+        let mut layout = self.layout.normalized();
+        for id in coming_back {
+            let mut last = layout.pages.pop().unwrap_or_default();
+            last.push(Entry::item(id.clone()));
+            let has_a_place = self.arrange(&last).last().is_some_and(Option::is_some);
+            let on_the_next = if has_a_place { None } else { last.pop() };
+            layout.pages.push(last);
+            layout.pages.extend(on_the_next.map(|entry| vec![entry]));
+        }
+        layout.normalized()
     }
 
     /// What has to be solved before the draft can be written.

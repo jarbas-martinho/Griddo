@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import { AI, COPY, draftOf, FakeService, homeOf, installed, layoutOf, settle } from '../test/fake';
+import { AI, COPY, draftOf, FakeService, homeOf, installed, layoutOf, settle, viewOf } from '../test/fake';
 import { go, isBusy, stepDone } from './navigation';
 import { arrive } from './phone';
 import { get, patch, set, STEPS } from './store';
@@ -7,7 +7,7 @@ import { get, patch, set, STEPS } from './store';
 let service: FakeService;
 
 beforeEach(async () => {
-  service = new FakeService({ propose: { fingerprint: 'yes-1', changes: [], widgets: [], comingBack: [] } });
+  service = new FakeService({ propose: { fingerprint: 'yes-1', changes: [], widgets: [], comingBack: [], after: viewOf(layoutOf([])) } });
   arrive(homeOf());
   await settle();
 });

@@ -22,6 +22,11 @@ impl ItemId {
         Self(id.into())
     }
 
+    /// The id that an installed app has once it is on a screen.
+    pub fn of_app(bundle_id: &str) -> Self {
+        Self(format!("app:{bundle_id}"))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }

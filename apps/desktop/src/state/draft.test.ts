@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { Edit } from '../service/types';
-import { draftOf, fails, FakeService, homeOf, installed, layoutOf, settle } from '../test/fake';
+import { draftOf, fails, FakeService, homeOf, installed, layoutOf, settle, viewOf } from '../test/fake';
 import { canEdit, dropOnto, edit, makeFolder, moveScreen, moveTo, nudge, redo, renameFolder, sortScreen, takeOut, undo, ungroup } from './draft';
 import { arrive } from './phone';
 import { get, patch, set } from './store';
@@ -180,7 +180,7 @@ test('undo and redo only ask when there is something to go back to', async () =>
 });
 
 test('a change takes back what was about to be written', async () => {
-  patch('writing', { proposal: { fingerprint: 'x', changes: [], widgets: [], comingBack: [] } });
+  patch('writing', { proposal: { fingerprint: 'x', changes: [], widgets: [], comingBack: [], after: viewOf(layoutOf([])) } });
   await edit({ type: 'moveScreen', from: 0, to: 1 });
   expect(get().writing.proposal).toBeNull();
 });

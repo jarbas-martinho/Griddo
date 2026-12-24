@@ -46,6 +46,7 @@ export type { Replies } from '../bindings/Replies';
 export type { Request as ServiceRequest } from '../bindings/Request';
 export type { Restored } from '../bindings/Restored';
 export type { ScreensView } from '../bindings/ScreensView';
+export type { Spot } from '../bindings/Spot';
 export type { Settings } from '../bindings/Settings';
 export type { Theme } from '../bindings/Theme';
 export type { Tokens } from '../bindings/Tokens';

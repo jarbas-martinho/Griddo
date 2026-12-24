@@ -8,7 +8,7 @@ import { get, type Link, noIphone, set, texts } from './store';
 const SEARCH_MS = 1500;
 const WATCH_MS = 5000;
 
-const byId = (items: ItemView[]): Record<string, ItemView> => Object.fromEntries(items.map((item) => [item.id, item]));
+export const byId = (items: ItemView[]): Record<string, ItemView> => Object.fromEntries(items.map((item) => [item.id, item]));
 
 /** Shows what was read from the iPhone. Another iPhone starts from nothing. */
 export function see(home: Home): void {

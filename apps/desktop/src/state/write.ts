@@ -1,15 +1,18 @@
 import { ask, type ServiceError } from '../service';
 import type { ProposalView } from '../service/types';
 import { edit } from './draft';
-import { see } from './phone';
-import { get, patch, texts, type Writing } from './store';
+import { byId, see } from './phone';
+import { get, patch, set, texts, type Writing } from './store';
 
 /** Checks the draft and says what it would change on the iPhone, for the person to say yes or no. */
 export async function propose(): Promise<void> {
   patch('writing', { state: 'checking', step: null, proposal: null, problem: null, result: null });
   let found: Partial<Writing>;
   try {
-    found = { proposal: await ask({ type: 'propose' }) };
+    const proposal = await ask({ type: 'propose' });
+    // What comes back is on no screen yet, and it has to be drawn.
+    set(({ items }) => ({ items: { ...byId(proposal.comingBack), ...items } }));
+    found = { proposal };
   } catch (error) {
     const problem = error as ServiceError;
     found = { problem: problem.code === 'write.nothingChanged' ? null : problem };
@@ -57,5 +60,7 @@ export async function retry(): Promise<void> {
 /** Puts in a folder the apps that came back from the App Library. It is one more change, which needs its own yes. */
 export async function groupCameBack(): Promise<void> {
   const items = get().writing.result?.cameBack ?? [];
-  if (items.length && await edit({ type: 'createFolder', name: texts().t('w.backF'), items })) await propose();
+  if (!items.length || !await edit({ type: 'createFolder', name: texts().t('w.backF'), items })) return;
+  patch('writing', { grouped: true });
+  await propose();
 }

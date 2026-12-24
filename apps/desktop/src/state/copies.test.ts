@@ -15,7 +15,7 @@ let service: FakeService;
 beforeEach(async () => {
   service = new FakeService({
     backups: view, lookAtBackup: { screens: viewOf(past), gone: ['Old'], added: [] }, restore: restored, undo: draftOf(homeOf().draft.layout),
-    propose: { fingerprint: 'yes-1', changes: [], widgets: [], comingBack: [] }, aiCancel: null,
+    propose: { fingerprint: 'yes-1', changes: [], widgets: [], comingBack: [], after: viewOf(layoutOf([])) }, aiCancel: null,
   });
   arrive(homeOf());
   await settle();

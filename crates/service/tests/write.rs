@@ -5,7 +5,7 @@
 mod common;
 
 use common::{Desk, app, move_to_last_screen, screens_of};
-use griddo_core::{backup::BackupReason, item::ItemId, write::WriteStep};
+use griddo_core::{backup::BackupReason, item::ItemId, layout::Entry, write::WriteStep};
 use griddo_service::{Event, WriteOutcome};
 use griddo_simulator::Fault;
 use pretty_assertions::assert_eq;
@@ -34,6 +34,45 @@ async fn a_proposal_tells_everything_before_the_person_decides() {
     names.sort_unstable();
     let expected = ["Clube de Vinhos", "Loja de Sapatos", "Quiz da Firma"];
     assert_eq!(names, expected);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_screens_of_a_proposal_are_what_the_iphone_shows_in_the_end() {
+    let desk = desk_with_a_change().await;
+    let proposal = desk.service.propose().await.unwrap();
+
+    let written = desk.service.write(proposal.fingerprint).await.unwrap();
+
+    let known = |id: &ItemId| proposal.coming_back.iter().any(|app| app.id == *id);
+    // An app of iOS comes back too, and nothing told about it before.
+    let surprises = written.came_back.into_iter().filter(|id| !known(id));
+    let surprises: Vec<Entry> = surprises.map(Entry::item).collect();
+    assert_eq!(surprises.len(), 1);
+    let mut now = written.home.now.layout;
+    let last = now.pages.last_mut().unwrap();
+    last.retain(|entry| !surprises.contains(entry));
+    assert_eq!(proposal.after.layout, now);
+}
+
+#[tokio::test]
+async fn what_comes_back_goes_on_to_a_new_screen_when_the_last_one_is_full() {
+    let desk = Desk::new();
+    for n in 0..30 {
+        let id = format!("com.example.extra{n}");
+        desk.iphone.add_to_library(&id, "Extra");
+    }
+    let home = desk.connect().await;
+    let edit = move_to_last_screen(&home, WAZE);
+    desk.service.edit(edit, false).await.unwrap();
+
+    let proposal = desk.service.propose().await.unwrap();
+
+    let after = proposal.after;
+    assert_eq!(proposal.coming_back.len(), 33);
+    assert!(after.layout.pages.len() > home.now.layout.pages.len());
+    assert!(after.cells.iter().flatten().all(Option::is_some));
+    let last = after.layout.pages.last().unwrap().last();
+    assert_eq!(last, Some(&Entry::item(app("com.example.extra29"))));
 }
 
 #[tokio::test]

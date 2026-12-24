@@ -57,15 +57,15 @@ async fn a_failure_has_a_code_for_the_interface() {
 }
 
 #[tokio::test]
-async fn icons_come_ready_to_be_shown() {
+async fn pictures_come_ready_to_be_shown() {
     let desk = Desk::new();
     desk.connect().await;
 
     let icon = request(json!({ "type": "icon", "identifier": "com.waze.iphone" }));
     let icon = desk.service.answer(icon).await.unwrap();
-    let wallpaper = desk.service.answer(plain("wallpaper")).await.unwrap();
+    let screen = desk.service.answer(plain("firstScreen")).await.unwrap();
 
-    for picture in [icon, wallpaper] {
+    for picture in [icon, screen] {
         let url = picture.as_str().unwrap();
         assert!(url.starts_with("data:image/png;base64,"));
     }

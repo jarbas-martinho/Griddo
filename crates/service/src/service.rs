@@ -241,9 +241,11 @@ impl Service {
         Ok(png_url(&icon))
     }
 
-    pub async fn wallpaper(&self) -> Result<Option<String>, Failure> {
-        let wallpaper = self.iphone()?.wallpaper_png().await?;
-        Ok(wallpaper.map(|png| png_url(&png)))
+    /// The first screen as the iPhone draws it now, for the person to compare. Not every iPhone
+    /// gives it.
+    pub async fn first_screen(&self) -> Result<Option<String>, Failure> {
+        let picture = self.iphone()?.first_screen_png().await?;
+        Ok(picture.map(|png| png_url(&png)))
     }
 
     /// Battery and storage, as they are now.

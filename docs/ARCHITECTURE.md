@@ -23,7 +23,7 @@ crates/simulator        iPhone simulado, para usar o app sem aparelho
 `crates/core/src/device.rs` define dois traits. `crates/device` e `crates/simulator` implementam os dois, e o app escolhe um deles ao abrir.
 
 - `DeviceGateway`: `devices()` lista os aparelhos que o computador vê e `connect()` abre a conexão.
-- `DeviceSession`: `info()`, `grid()`, `read_icon_state()`, `write_icon_state()`, `apps()`, `data_sizes()`, `remove_app()`, `icon_png()` e `wallpaper_png()`.
+- `DeviceSession`: `info()`, `grid()`, `read_icon_state()`, `write_icon_state()`, `apps()`, `data_sizes()`, `remove_app()`, `icon_png()`, `condition()` e `first_screen_png()`.
 
 O que cada lado garante:
 

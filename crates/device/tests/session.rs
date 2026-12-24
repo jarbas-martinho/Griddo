@@ -154,13 +154,6 @@ async fn says_when_an_app_has_no_icon() {
     assert_eq!(error.unwrap_err().code(), "device.unexpectedReply");
 }
 
-#[tokio::test]
-async fn does_not_take_a_picture_of_the_first_screen_for_the_wallpaper() {
-    let usb = FakeUsb::start().await;
-
-    assert_eq!(session(&usb).await.wallpaper_png().await, Ok(None));
-}
-
 // ---------------------------------------------------------------- the connection
 
 #[tokio::test]

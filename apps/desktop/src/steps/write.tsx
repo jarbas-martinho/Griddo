@@ -13,6 +13,7 @@ import { CableScene } from '../scene/cable';
 import type { PhoneState } from '../scene/phone';
 import type { Change, Home, ScreensView, Spot, Written, WriteStep as Step } from '../service/types';
 import { openCopyFromBefore, saveCopy } from '../state/copies';
+import { useFirstScreen } from '../state/first-screen';
 import { itemKey } from '../state/layout';
 import { go } from '../state/navigation';
 import { patch, useApp, useTexts } from '../state/store';
@@ -169,6 +170,23 @@ function CameBack({ n, grouped }: { n: number; grouped: boolean }) {
   );
 }
 
+/** The last check is by eye: the iPhone in the hand, and its first screen here when it gives a picture. */
+function LookAtIt() {
+  const { t } = useTexts();
+  const [picture, again] = useFirstScreen();
+  const how = <p className="small">{t('w.photoS')}</p>;
+  return (
+    <Section className="photo" title={t('w.photoT')}>
+      {picture ? (
+        <div className="first-screen">
+          <img src={picture} alt={t('w.shot')} />
+          <div>{how}<Button size="sm" aria-label={t('w.shotNewL')} onClick={again}>{t('w.shotNew')}</Button></div>
+        </div>
+      ) : how}
+    </Section>
+  );
+}
+
 /** What the iPhone did to the widgets that only the person can put right. */
 function Widgets({ reset }: { reset: string[] }) {
   const { t } = useTexts();
@@ -209,7 +227,7 @@ function Done({ result }: { result: Written | null }) {
         <Note icon="squares-four" title={t('w.adjT')}>{t('w.adjS', { a: result.adjusted.map((screen) => t('g.screen', { n: screen + 1 })).join(', ') })}</Note>
       )}
       <Widgets reset={result.reset} />
-      {!copy && <Section className="photo" title={t('w.photoT')}><p className="small">{t('w.photoS')}</p></Section>}
+      {!copy && <LookAtIt />}
     </Sheet>
   );
 }

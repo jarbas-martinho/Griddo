@@ -139,6 +139,11 @@
   scrollbar-width: thin;
 }
 
+/* ---------- the first screen, as the iPhone draws it ---------- */
+.first-screen { display: flex; gap: 16px; align-items: start; }
+.first-screen img { flex: none; width: 116px; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
+.first-screen > div { display: grid; gap: 12px; justify-items: start; }
+
 /* ---------- settings and help ---------- */
 .settings .h-s { margin-bottom: 4px; }
 .settings .details { border-bottom: 0; }

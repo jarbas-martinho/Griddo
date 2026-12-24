@@ -328,8 +328,11 @@ pub trait DeviceSession: fmt::Debug + Send + Sync {
         Ok(Condition::default())
     }
 
-    /// Home screen wallpaper as PNG, when the iPhone offers it.
-    async fn wallpaper_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {
+    /// The first screen as the iPhone draws it now, as PNG, when it can tell.
+    ///
+    /// It has names, badges and what the widgets say. It is only for the person to look at: never
+    /// save it, log it or send it to an AI.
+    async fn first_screen_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {
         Ok(None)
     }
 }

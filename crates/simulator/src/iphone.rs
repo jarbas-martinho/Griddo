@@ -19,7 +19,7 @@ use griddo_core::{
 use plist::Value;
 use serde::Deserialize;
 
-use crate::{demo, icon, screens};
+use crate::{demo, picture, screens};
 
 /// Ways in which a real iPhone lets a write or a removal down.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -392,11 +392,11 @@ impl DeviceSession for SimulatedIphone {
 
     async fn icon_png(&self, display_identifier: &str) -> Result<Vec<u8>, DeviceError> {
         drop(self.reach().await?);
-        icon::app(display_identifier)
+        picture::icon(display_identifier)
     }
 
-    async fn wallpaper_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {
-        drop(self.reach().await?);
-        icon::wallpaper(self.info.id.as_str()).map(Some)
+    async fn first_screen_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {
+        let screens = self.reach().await?.screens.clone();
+        picture::first_screen(&screens, &self.grid).map(Some)
     }
 }

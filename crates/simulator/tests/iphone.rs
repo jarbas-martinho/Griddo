@@ -84,8 +84,24 @@ async fn every_app_on_the_screens_is_installed_and_has_an_icon() {
     assert!(icon.starts_with(b"\x89PNG"));
     assert_eq!(icon, iphone.icon_png("notion.id").await.unwrap());
     assert_ne!(icon, iphone.icon_png("com.spotify.client").await.unwrap());
-    let wallpaper = iphone.wallpaper_png().await.unwrap().unwrap();
-    assert!(wallpaper.starts_with(b"\x89PNG"));
+}
+
+#[tokio::test]
+async fn a_picture_shows_the_first_screen_as_it_is_now() {
+    let iphone = settled().await;
+    let picture = async || iphone.first_screen_png().await.unwrap().unwrap();
+    let swapped = |list: usize| {
+        let mut lists = iphone.screens().to_value().into_array().unwrap();
+        lists[list].as_array_mut().unwrap().swap(2, 3);
+        RawIconState::from_value(Value::Array(lists)).unwrap()
+    };
+    let before = picture().await;
+    assert!(before.starts_with(b"\x89PNG"));
+
+    write(&iphone, swapped(2)).await.unwrap();
+    assert_eq!(picture().await, before);
+    write(&iphone, swapped(1)).await.unwrap();
+    assert_ne!(picture().await, before);
 }
 
 #[tokio::test]

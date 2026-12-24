@@ -78,6 +78,7 @@ const QUIET: Answers = {
   condition: { batteryPercent: null, totalBytes: null, freeBytes: null },
   guessWishes: { dock: [], daily: [], work: [] },
   cleanup: [],
+  firstScreen: null,
   backups: { folder: '/copies', backups: [COPY], unreadable: [] },
   measureData: {},
 };

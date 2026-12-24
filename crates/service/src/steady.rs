@@ -109,8 +109,8 @@ impl DeviceSession for Steady {
             .await
     }
 
-    async fn wallpaper_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {
-        self.read(|iphone| async move { iphone.wallpaper_png().await })
+    async fn first_screen_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {
+        self.read(|iphone| async move { iphone.first_screen_png().await })
             .await
     }
 }

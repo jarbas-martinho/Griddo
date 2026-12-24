@@ -5,8 +5,8 @@
 
 mod demo;
 mod gateway;
-mod icon;
 mod iphone;
+mod picture;
 mod screens;
 
 pub use gateway::SimulatedGateway;

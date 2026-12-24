@@ -76,7 +76,7 @@ requests! {
     Disconnect => disconnect -> ();
     Refresh => refresh -> Home;
     Icon { identifier: String } => icon -> String;
-    Wallpaper => wallpaper -> Option<String>;
+    FirstScreen => first_screen -> Option<String>;
     Condition => condition -> Condition;
 
     Preview { edit: Edit } => preview -> ScreensView;

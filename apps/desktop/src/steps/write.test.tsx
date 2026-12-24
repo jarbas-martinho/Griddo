@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { Change, ItemView, ProposalView, Written } from '../service/types';
@@ -197,6 +197,25 @@ describe('writing', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Olhe no iPhone' })).toBeVisible();
     await userEvent.click(button('Concluir'));
     expect(get().step).toBe('screens');
+  });
+
+  test('shows the first screen as the iPhone draws it, when it tells, and asks for it again', async () => {
+    const picture = () => screen.queryByRole('img', { name: 'A primeira tela, como o iPhone mostra agora' });
+    const png = (what: string) => `data:image/png;base64,${what}`;
+    await show();
+    await apply();
+    expect(picture()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Atualizar a imagem' })).toBeNull();
+    cleanup();
+
+    service.answers.firstScreen = png('AAAA');
+    render(<WriteStep />);
+    await act(settle);
+    expect(picture()).toHaveAttribute('src', png('AAAA'));
+    service.answers.firstScreen = png('BBBB');
+    await userEvent.click(button('Atualizar a imagem'));
+    await act(settle);
+    expect(picture()).toHaveAttribute('src', png('BBBB'));
   });
 
   test('can go back to the screens from before', async () => {

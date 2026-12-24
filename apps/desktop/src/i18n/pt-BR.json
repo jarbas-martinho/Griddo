@@ -532,7 +532,7 @@
   "usage.drop": "Tirar o print {a}",
   "usage.dropS": "PNG, JPEG ou WebP, até {n} por vez.",
   "usage.dropT": "Solte os prints aqui",
-  "usage.goes": "Os prints vão direto deste computador para {a}. Nada é enviado antes de você clicar em Ler.",
+  "usage.goes": "Os prints e os nomes dos apps instalados vão direto deste computador para {a}. Nada é enviado antes de você clicar em Ler.",
   "usage.got": "{a} de {b} apps com data",
   "usage.gotNone": "Três perguntas",
   "usage.gotNoneS": "As respostas entram na limpeza e na sugestão de organização.",

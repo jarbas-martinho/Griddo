@@ -532,7 +532,7 @@
   "usage.drop": "Remove screenshot {a}",
   "usage.dropS": "PNG, JPEG or WebP, up to {n} at a time.",
   "usage.dropT": "Drop the screenshots here",
-  "usage.goes": "The screenshots go straight from this computer to {a}. Nothing is sent before you click Read.",
+  "usage.goes": "The screenshots and the names of your installed apps go straight from this computer to {a}. Nothing is sent before you click Read.",
   "usage.got": "{a} of {b} apps dated",
   "usage.gotNone": "Three questions",
   "usage.gotNoneS": "The answers go into the cleanup and into the suggested layout.",

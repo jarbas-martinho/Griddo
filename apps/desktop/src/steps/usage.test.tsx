@@ -56,7 +56,7 @@ describe('before the pictures', () => {
 
   test('says who gets them', async () => {
     const { unmount } = await show();
-    expect(screen.getByText(/Os prints vão direto deste computador para One/)).toBeVisible();
+    expect(screen.getByText(/Os prints e os nomes dos apps instalados vão direto deste computador para One/)).toBeVisible();
     unmount();
     set({ ai: { ...READY, provider: 'here' } });
     render(<UsageStep />);

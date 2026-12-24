@@ -22,6 +22,8 @@ export function showDraft(next: DraftView, motion?: Motion): void {
   if (!home) return;
   const now = shown(get());
   if (now) capture(now.layout, motion);
+  // Its "undo" would take back this change, and not the one that it tells about.
+  closeToast();
   set((state) => ({
     home: { ...home, draft: next },
     board: { ...state.board, picked: [], menu: null, drag: null },
@@ -207,7 +209,6 @@ export async function sortScreen(screen: number): Promise<void> {
 async function travel(type: 'undo' | 'redo' | 'reset', motion?: Motion): Promise<void> {
   try {
     const next = await inTurn(() => ask({ type }));
-    closeToast();
     showDraft(next, motion);
     const { folder } = get().board;
     if (folder && !foldersOf(next.layout).some(({ id }) => id === folder)) patch('board', { folder: null, renaming: false });

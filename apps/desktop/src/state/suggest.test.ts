@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import type { AiSuggestion, ProposalView } from '../service/types';
 import { AI, COPY, draftOf, fails, failure, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
 import { canEdit } from './draft';
+import { toast } from './messages';
 import { go } from './navigation';
 import { arrive } from './phone';
 import { get, patch, set } from './store';
@@ -53,6 +54,12 @@ describe('a suggestion', () => {
     get().toast?.action?.run();
     await settle();
     expect(service.requests('undo')).toHaveLength(1);
+  });
+
+  test('takes away the message of the last change, which would undo the suggestion', async () => {
+    toast('Mail moved', { label: 'Desfazer', run: () => undefined });
+    await suggest();
+    expect(get().toast).toBeNull();
   });
 
   test('that is dropped leaves the draft as it was', async () => {

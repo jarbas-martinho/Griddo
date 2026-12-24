@@ -35,6 +35,12 @@ describe('a change', () => {
     expect(order).toEqual(['starts moveScreen', 'ends moveScreen', 'starts dissolveFolder', 'ends dissolveFolder']);
   });
 
+  test('without words of its own takes away the message of the one before, which would undo something else', async () => {
+    await edit({ type: 'moveScreen', from: 0, to: 1 }, 'Screen moved');
+    await edit({ type: 'renameFolder', folder: 'Play#1', name: 'Games' });
+    expect(get().toast).toBeNull();
+  });
+
   test('that does not fit offers to make room', async () => {
     service.answers.edit = ({ makeRoom }) => (makeRoom ? draftOf(after) : fails('edit.screenTooFull')());
     await moveTo(['item:mail'], 1);

@@ -7,6 +7,11 @@ export interface Bridge {
   listen: (handler: (event: ServiceEvent) => void) => () => void;
   openKeyPage: (provider: Provider) => Promise<void>;
   openCopiesFolder: () => Promise<void>;
+  /**
+   * Hears that the person tried to close the window and it stayed, because the iPhone is being changed.
+   * Returns what stops it. A browser does not have it.
+   */
+  onCloseRefused?: (handler: () => void) => () => void;
 }
 
 /** Why something could not be done. The code picks the text that the person reads. */

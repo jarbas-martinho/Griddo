@@ -12,11 +12,11 @@ use thiserror::Error;
 /// Name of the program in the password manager of the system.
 const PROGRAM: &str = "Griddo";
 
-/// A place for keys, one for each AI provider.
+/// A place for keys, by the names that [`griddo_ai::AiSettings::key_name`] gives them.
 pub trait Vault: fmt::Debug + Send + Sync {
-    fn get(&self, provider: &str) -> Result<Option<ApiKey>, VaultError>;
-    fn set(&self, provider: &str, key: &ApiKey) -> Result<(), VaultError>;
-    fn forget(&self, provider: &str) -> Result<(), VaultError>;
+    fn get(&self, name: &str) -> Result<Option<ApiKey>, VaultError>;
+    fn set(&self, name: &str, key: &ApiKey) -> Result<(), VaultError>;
+    fn forget(&self, name: &str) -> Result<(), VaultError>;
 }
 
 /// The password manager of the system did not answer. On Linux it may not even exist.
@@ -51,26 +51,26 @@ impl From<keyring::Error> for VaultError {
 pub struct SystemVault;
 
 impl SystemVault {
-    fn entry(provider: &str) -> Result<keyring::Entry, VaultError> {
-        Ok(keyring::Entry::new(PROGRAM, &format!("ai:{provider}"))?)
+    fn entry(name: &str) -> Result<keyring::Entry, VaultError> {
+        Ok(keyring::Entry::new(PROGRAM, &format!("ai:{name}"))?)
     }
 }
 
 impl Vault for SystemVault {
-    fn get(&self, provider: &str) -> Result<Option<ApiKey>, VaultError> {
-        match Self::entry(provider)?.get_password() {
+    fn get(&self, name: &str) -> Result<Option<ApiKey>, VaultError> {
+        match Self::entry(name)?.get_password() {
             Ok(key) => Ok(ApiKey::new(&key)),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(error) => Err(error.into()),
         }
     }
 
-    fn set(&self, provider: &str, key: &ApiKey) -> Result<(), VaultError> {
-        Ok(Self::entry(provider)?.set_password(key.reveal())?)
+    fn set(&self, name: &str, key: &ApiKey) -> Result<(), VaultError> {
+        Ok(Self::entry(name)?.set_password(key.reveal())?)
     }
 
-    fn forget(&self, provider: &str) -> Result<(), VaultError> {
-        match Self::entry(provider)?.delete_credential() {
+    fn forget(&self, name: &str) -> Result<(), VaultError> {
+        match Self::entry(name)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(error) => Err(error.into()),
         }
@@ -88,17 +88,17 @@ impl MemoryVault {
 }
 
 impl Vault for MemoryVault {
-    fn get(&self, provider: &str) -> Result<Option<ApiKey>, VaultError> {
-        Ok(self.keys().get(provider).cloned())
+    fn get(&self, name: &str) -> Result<Option<ApiKey>, VaultError> {
+        Ok(self.keys().get(name).cloned())
     }
 
-    fn set(&self, provider: &str, key: &ApiKey) -> Result<(), VaultError> {
-        self.keys().insert(provider.to_owned(), key.clone());
+    fn set(&self, name: &str, key: &ApiKey) -> Result<(), VaultError> {
+        self.keys().insert(name.to_owned(), key.clone());
         Ok(())
     }
 
-    fn forget(&self, provider: &str) -> Result<(), VaultError> {
-        self.keys().remove(provider);
+    fn forget(&self, name: &str) -> Result<(), VaultError> {
+        self.keys().remove(name);
         Ok(())
     }
 }

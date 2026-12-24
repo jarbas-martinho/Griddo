@@ -160,6 +160,43 @@ async fn an_ai_on_the_computer_needs_no_password_manager() {
 }
 
 #[tokio::test]
+async fn the_key_of_an_address_never_goes_to_another() {
+    let model = json!({ "data": [{ "id": "model-1" }] });
+    let mut servers = Vec::new();
+    for _ in 0..2 {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/models"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&model))
+            .mount(&server)
+            .await;
+        servers.push(server);
+    }
+    let desk = Desk::new();
+    let go_to = async |server: &MockServer| {
+        let settings = settings_for(server.uri());
+        desk.service.save_settings(settings).await.unwrap();
+        desk.service.ai_models().await.unwrap();
+        let requests = server.received_requests().await.unwrap();
+        let key = requests.last().unwrap().headers.get("authorization");
+        let has_key = desk.service.ai().await.unwrap().has_key;
+        (has_key, key.map(|key| key.to_str().unwrap().to_owned()))
+    };
+    let bearer = Some(format!("Bearer {KEY}"));
+
+    for keep in [true, false] {
+        go_to(&servers[0]).await;
+        set_key(&desk.service, "other", KEY, keep).await;
+        assert_eq!(go_to(&servers[0]).await, (true, bearer.clone()));
+        assert_eq!(go_to(&servers[1]).await, (false, None));
+        // The key is still there for the address that it was given for, until it is forgotten there.
+        assert_eq!(go_to(&servers[0]).await, (true, bearer.clone()));
+        desk.service.forget_ai_key("other".into()).await.unwrap();
+        assert_eq!(go_to(&servers[0]).await, (false, None));
+    }
+}
+
+#[tokio::test]
 async fn refuses_a_key_for_a_provider_that_does_not_exist() {
     let desk = Desk::new();
 

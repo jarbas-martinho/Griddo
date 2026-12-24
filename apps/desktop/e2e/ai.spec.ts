@@ -10,7 +10,8 @@ const byAi = (griddo: Griddo) => griddo.page.getByRole('radio', { name: new RegE
 /** Goes to the screens with the AI chosen. */
 async function withAi(griddo: Griddo): Promise<void> {
   await griddo.arrange();
-  await byAi(griddo).check({ force: true });
+  await griddo.sheet.getByText(griddo.t('ai.byAiS')).click();
+  await expect(byAi(griddo)).toBeChecked();
 }
 
 test('a wrong key is refused, and a good one opens the models', async ({ ai, griddo }) => {
@@ -123,7 +124,7 @@ test('what is shown is what is sent: names, and no identifier or date', async ({
 test('with the rules, nothing is sent', async ({ ai, desk, griddo }) => {
   await desk.giveKey(GOOD_KEY, MODEL);
   await griddo.arrange();
-  await griddo.page.getByRole('radio', { name: new RegExp(griddo.t('ai.byRules')) }).check({ force: true });
+  await griddo.sheet.getByText(griddo.t('ai.byRulesS')).click();
   await griddo.button('ai.what').click();
   await expect(griddo.note('ai.sentRules')).toBeVisible();
   await griddo.button('ai.go').click();

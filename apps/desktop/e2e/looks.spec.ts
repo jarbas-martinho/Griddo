@@ -1,0 +1,215 @@
+import type { Locator } from '@playwright/test';
+import type { Language, Theme } from '../src/service/types';
+import { GOOD_KEY, MODEL } from './support/ai';
+import { inEachSize, looksRightHere, makeSmallest } from './support/looks';
+import { expect, test } from './support/test';
+
+const LANGUAGES: Language[] = ['en-US', 'pt-BR'];
+const THEMES: Theme[] = ['light', 'dark'];
+
+for (const language of LANGUAGES) {
+  for (const theme of THEMES) {
+    test(`every step in ${language}, ${theme}`, async ({ ai, desk, griddo, page }) => {
+      griddo.language = language;
+      await desk.settle({ language, theme });
+      await desk.giveKey(GOOD_KEY, MODEL);
+      const look = (where: string) => test.step(where, () => inEachSize(page, () => looksRightHere(page, where)));
+
+      await desk.iphone({ connected: false });
+      await griddo.visit();
+      await expect(griddo.note('connect.w1')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await griddo.button('connect.help').click();
+      await look('no iPhone');
+      for (const step of ['copy', 'usage', 'clean', 'screens', 'write', 'copies'] as const) {
+        await griddo.go(step);
+        await look(`${step} without an iPhone`);
+      }
+      await griddo.go('connect');
+      await desk.iphone({ connected: true, readiness: 'locked' });
+      await expect(griddo.note('connect.w2')).toBeVisible();
+      await look('locked');
+      await desk.iphone({ readiness: 'ready' });
+      await griddo.titled('connect.done', { name: 'iPhone de teste' });
+      await look('connected');
+
+      await griddo.go('copy');
+      await look('the copy');
+      await griddo.go('usage');
+      await look('the pictures of the usage');
+      await griddo.button('usage.byHand').click();
+      await look('the questions about the usage');
+
+      await griddo.go('clean');
+      await griddo.titled('clean.title', { n: 5, w: 3 });
+      await look('the cleanup');
+      await griddo.button('clean.cta', { n: 5 }).click();
+      await expect(griddo.dialog).toHaveAccessibleName(griddo.t('clean.dT', { n: 5 }));
+      await look('the last question of the cleanup');
+      await griddo.button('g.cancel').click();
+
+      await griddo.go('screens');
+      await griddo.sheet.getByText(griddo.t('ai.byAiS')).click();
+      await griddo.button('ai.what').click();
+      await look('the screens');
+      await griddo.button('ai.sentAll').click();
+      await expect(griddo.dialog).toContainText(ai.address);
+      // Not in the smallest window, which has tests of its own below.
+      await looksRightHere(page, 'what is sent');
+      await griddo.press('Escape');
+      await expect(griddo.dialog).toBeHidden();
+      await griddo.button('g.change').click();
+      await expect(griddo.dialog).toHaveAccessibleName(griddo.t('key.title'));
+      await looksRightHere(page, 'the key');
+      await griddo.press('Escape');
+      await expect(griddo.dialog).toBeHidden();
+      await griddo.lookAt(3);
+      await griddo.folder('Utilitários').click();
+      await expect(griddo.inside('Calculadora')).toBeFocused();
+      await look('a folder');
+      await griddo.press('Escape');
+      await griddo.lookAt(4);
+      // The menu closes when the window changes its size.
+      await inEachSize(page, async () => {
+        await griddo.rightClick(griddo.app('Duolingo'));
+        await looksRightHere(page, 'the menu');
+        await griddo.press('Escape');
+      });
+      await griddo.app('Duolingo').click();
+      await look('something picked');
+      await griddo.press('Escape');
+
+      const release = ai.hold();
+      await griddo.button('ai.go').click();
+      await griddo.titled('ai.thT');
+      await look('the AI at work');
+      release();
+      await griddo.titled('ai.pT');
+      await look('a suggestion');
+      await griddo.button('ai.use').click();
+
+      await griddo.review();
+      await look('the review');
+      await griddo.button('w.list').click();
+      await look('the review as a list');
+      await desk.iphone({ faults: ['locked'] });
+      await griddo.write();
+      await griddo.titled('w.fOther');
+      await look('a write that was refused');
+      await desk.iphone({ faults: ['resetsWidgets', 'renewsWidgets'] });
+      await griddo.button('w.fCta').click();
+      await griddo.titled('w.doneT');
+      await look('the result');
+
+      await griddo.go('copies');
+      await expect(griddo.button('cp.cta')).toBeEnabled();
+      await look('the copies');
+      await griddo.go('settings');
+      await griddo.button('st.adv').click();
+      await look('the settings');
+      await griddo.go('help');
+      await look('the help');
+    });
+  }
+}
+
+test.describe('in the smallest window, a dialog fits with its buttons', () => {
+  // The row of `.scrim` in src/styles/app.css grows with what is in it, so the `100%` of `.dialog` is not the one of the window.
+  test.fail();
+
+  test.beforeEach(async ({ ai, desk, griddo, page }) => {
+    await desk.giveKey(GOOD_KEY, MODEL);
+    await griddo.arrange();
+    await griddo.sheet.getByText(griddo.t('ai.byAiS')).click();
+    await expect(griddo.sheet).toContainText(new URL(ai.address).host);
+    await makeSmallest(page);
+  });
+
+  /** Once it has arrived: on its way in it is smaller. */
+  const fits = async (dialog: Locator) => {
+    await dialog.evaluate((element) => Promise.all(element.getAnimations().map(({ finished }) => finished)));
+    await expect(dialog).toBeInViewport({ ratio: 1, timeout: 1_000 });
+  };
+
+  test('what is sent', async ({ griddo }) => {
+    await griddo.button('ai.what').click();
+    await griddo.button('ai.sentAll').click();
+    await fits(griddo.dialog);
+  });
+
+  test('the key', async ({ griddo }) => {
+    await griddo.button('g.change').click();
+    await fits(griddo.dialog);
+  });
+});
+
+test('in the smallest window, the steps and the iPhone keep their names', async ({ griddo, page }) => {
+  // The rules of src/styles/app.css for up to 1080 px take the words away with `display: none`, also from screen readers.
+  test.fail();
+  await griddo.open();
+  await makeSmallest(page);
+  await expect(griddo.steps.locator('.step-t').first()).toBeHidden();
+  const quick = expect.configure({ timeout: 500 });
+  await quick(griddo.steps.getByRole('button', { name: griddo.t('nav.connect') })).toHaveCount(1);
+  await quick(griddo.steps.getByRole('button', { name: 'iPhone de teste' })).toHaveCount(1);
+});
+
+test('the first time, it speaks the language of the system', async ({ browser, desk }) => {
+  const context = await browser.newContext({ locale: 'pt-PT' });
+  const page = await context.newPage();
+  await page.goto(`/?desk=${desk.name}`);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+  await context.close();
+});
+
+test('what is chosen in the settings changes the window and stays', async ({ desk, griddo, page }) => {
+  await griddo.open();
+  await griddo.go('settings');
+  await page.getByRole('radio', { name: griddo.t('st.look.dark') }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('radio', { name: 'Português' }).click();
+  griddo.language = 'pt-BR';
+  await griddo.titled('st.title');
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+  await griddo.titled('connect.done', { name: 'iPhone de teste' });
+  expect(await desk.call({ type: 'settings' })).toMatchObject({ language: 'pt-BR', theme: 'dark' });
+});
+
+test.describe('movement', () => {
+  /** How many times something was made to move since the page opened. */
+  const moves = 'griddoMoves';
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript((name) => {
+      const all = window as unknown as Record<string, number>;
+      all[name] = 0;
+      const animate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as Element['animate'];
+      Object.defineProperty(Element.prototype, 'animate', {
+        value(this: Element, ...given: Parameters<Element['animate']>) {
+          all[name] = (all[name] ?? 0) + 1;
+          return Reflect.apply(animate, this, given);
+        },
+      });
+    }, moves);
+  });
+
+  for (const { who, less } of [{ who: 'nobody', less: false }, { who: 'the system', less: true }, { who: 'the person', less: true }]) {
+    test(`${less ? 'less' : 'usual'}, as ${who} asked`, async ({ desk, griddo, page }) => {
+      if (who === 'the system') await page.emulateMedia({ reducedMotion: 'reduce' });
+      if (who === 'the person') await desk.settle({ reduceMotion: true });
+      await griddo.arrange();
+      await griddo.app('Mail').focus();
+      await griddo.press('ControlOrMeta+ArrowRight');
+      await expect(griddo.names(1).nth(3)).toHaveText('Mail');
+      await griddo.button('ai.go').click();
+      await griddo.titled('ai.pT');
+      const count = await page.evaluate((name) => (window as unknown as Record<string, number>)[name] ?? 0, moves);
+      if (less) expect(count).toBe(0);
+      else expect(count).toBeGreaterThan(0);
+    });
+  }
+});

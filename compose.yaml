@@ -1,0 +1,80 @@
+# The interface in a browser, with made-up iPhones, without Rust or Node on the computer:
+#
+#   docker compose up --build            http://127.0.0.1:5173
+#   docker compose up --build --watch    the same, and rebuilds when something outside src changes
+#
+# The program that people install does not run here: it needs the window and the USB cable.
+
+name: griddo
+
+services:
+  service:
+    build:
+      context: .
+      target: service
+    init: true
+    environment:
+      # Close to what a real iPhone takes, in milliseconds.
+      GRIDDO_DEV_DELAY_MS: ${GRIDDO_DEV_DELAY_MS:-60}
+    ports:
+      - "127.0.0.1:4870:4870"
+    read_only: true
+    # The copies of the home screens live here and go away with the container.
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      # The image has no curl. Bash can tell whether somebody listens.
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/4870"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    develop:
+      watch:
+        - { action: rebuild, path: crates }
+        - { action: rebuild, path: Cargo.lock }
+
+  interface:
+    build:
+      context: .
+      target: interface
+    init: true
+    depends_on:
+      service:
+        condition: service_healthy
+    environment:
+      GRIDDO_DEV_SERVICE: http://service:4870
+      # Docker Desktop does not tell the container that a file of Windows changed, so Vite looks.
+      # On Linux, "CHOKIDAR_USEPOLLING=false docker compose up" spares a bit of processor.
+      CHOKIDAR_USEPOLLING: ${CHOKIDAR_USEPOLLING:-true}
+      CHOKIDAR_INTERVAL: "300"
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      # Only the sources: node_modules is the one of the image, whatever the computer has.
+      - type: bind
+        source: ./apps/desktop/src
+        target: /griddo/apps/desktop/src
+        read_only: true
+        bind:
+          create_host_path: false
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5173/').then((page) => process.exit(page.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    develop:
+      watch:
+        - { action: rebuild, path: apps/desktop/package-lock.json }
+        - { action: rebuild, path: apps/desktop/index.html }
+        - { action: rebuild, path: apps/desktop/vite.config.ts }

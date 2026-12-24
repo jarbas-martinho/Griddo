@@ -2,6 +2,8 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod common;
+
 use std::{
     sync::{Arc, Mutex, mpsc},
     thread,
@@ -9,89 +11,31 @@ use std::{
 };
 
 use griddo_app::news;
-use griddo_service::{Computer, MemoryVault, Service};
-use griddo_simulator::{SimulatedGateway, SimulatedIphone};
+use griddo_service::Service;
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
-use tauri::{
-    App, Listener, Manager, WebviewWindow, WebviewWindowBuilder,
-    ipc::{CallbackFn, InvokeBody},
-    test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder},
-    webview::InvokeRequest,
-};
-use tempfile::TempDir;
+use tauri::{Listener, Manager, WebviewWindow, WebviewWindowBuilder, test::MockRuntime};
 use tokio::sync::broadcast;
 
-const HOME: &str = if cfg!(windows) {
-    "http://tauri.localhost"
-} else {
-    "tauri://localhost"
-};
+use common::{HOME, Program, invoke};
 
-/// The program with a made-up iPhone on the cable, which takes this long for each answer.
-struct Program {
-    app: App<MockRuntime>,
-    folder: TempDir,
-}
-
-impl Program {
-    fn new(delay: Duration) -> Self {
-        let folder = tempfile::tempdir().unwrap();
-        let app = griddo_app::builder(mock_builder());
-        let app = app.build(griddo_app::context()).unwrap();
-        let iphones = [SimulatedIphone::demo(delay).into_shared()];
-        let gateway = Arc::new(SimulatedGateway::new(iphones));
-        let computer = Computer {
-            folder: folder.path().to_owned(),
-            cable: Box::new(move |_| gateway.clone()),
-            vault: Arc::new(MemoryVault::default()),
-        };
-        griddo_app::start(&app, computer).unwrap();
-        Self { app, folder }
-    }
-
-    fn window(&self) -> WebviewWindow<MockRuntime> {
-        self.app.get_webview_window("main").unwrap()
-    }
-
-    fn call(&self, request: Value) -> Result<Value, Value> {
-        invoke(&self.window(), HOME, "call", json!({ "request": request }))
-    }
-
-    /// Opens the iPhone and changes the draft. Gives the fingerprint to write it.
-    fn proposal(&self) -> Value {
-        let id = "SIMULATED-DEMO";
-        let home = self.call(json!({ "type": "connect", "id": id })).unwrap();
-        let first = home["draft"]["layout"]["pages"][0][0].clone();
-        let last = home["draft"]["layout"]["pages"].as_array().unwrap().len() - 1;
-        let edit = json!({
-            "type": "move",
-            "picked": [{ "type": first["type"], "id": first["id"] }],
-            "to": { "type": "screen", "screen": last, "index": 0 },
-        });
-        let edit = json!({ "type": "edit", "edit": edit, "makeRoom": true });
-        self.call(edit).unwrap();
-        let proposal = self.call(json!({ "type": "propose" })).unwrap();
-        proposal["fingerprint"].clone()
-    }
-}
-
-fn invoke(
-    window: &WebviewWindow<MockRuntime>,
-    from: &str,
-    command: &str,
-    content: Value,
-) -> Result<Value, Value> {
-    let request = InvokeRequest {
-        cmd: command.into(),
-        callback: CallbackFn(0),
-        error: CallbackFn(1),
-        url: from.parse().unwrap(),
-        body: InvokeBody::Json(content),
-        headers: Default::default(),
-        invoke_key: INVOKE_KEY.into(),
-    };
-    get_ipc_response(window, request).map(|reply| reply.deserialize().unwrap())
+/// Opens the iPhone and changes the draft. Gives the fingerprint to write it.
+fn proposal(program: &Program) -> Value {
+    let id = "SIMULATED-DEMO";
+    let home = program
+        .call(json!({ "type": "connect", "id": id }))
+        .unwrap();
+    let first = home["draft"]["layout"]["pages"][0][0].clone();
+    let last = home["draft"]["layout"]["pages"].as_array().unwrap().len() - 1;
+    let edit = json!({
+        "type": "move",
+        "picked": [{ "type": first["type"], "id": first["id"] }],
+        "to": { "type": "screen", "screen": last, "index": 0 },
+    });
+    let edit = json!({ "type": "edit", "edit": edit, "makeRoom": true });
+    program.call(edit).unwrap();
+    let proposal = program.call(json!({ "type": "propose" })).unwrap();
+    proposal["fingerprint"].clone()
 }
 
 /// Waits a little for something that happens in another thread.
@@ -179,7 +123,7 @@ fn what_is_outside_the_capability_is_refused() {
 #[test]
 fn icons_and_news_come_while_the_iphone_is_changed() {
     let program = Program::new(Duration::from_millis(20));
-    let fingerprint = program.proposal();
+    let fingerprint = proposal(&program);
     let heard = Arc::new(Mutex::new(Vec::new()));
     let hearing = heard.clone();
     program.window().listen(news::EVENT, move |event| {

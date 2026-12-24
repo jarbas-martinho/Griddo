@@ -66,6 +66,7 @@ pub fn start<R: Runtime>(app: &App<R>, computer: Computer) -> tauri::Result<()> 
     let app = app.handle();
     let service = Arc::new(Service::new(computer));
     app.manage(service.clone());
+    app.manage(commands::LastSearch::default());
     let settings = chosen(&service);
 
     let page = app.clone();

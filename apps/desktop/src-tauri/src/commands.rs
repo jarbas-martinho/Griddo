@@ -2,27 +2,51 @@
 //!
 //! Everything runs outside the main thread, which only takes care of the window.
 
-use std::{fmt, fs, sync::Arc};
+use std::{
+    fmt, fs,
+    sync::{Arc, Mutex, PoisonError},
+};
 
 use griddo_service::{Failure, Request, Service};
 use serde_json::Value;
 use tauri::{AppHandle, Runtime, State};
+
+/// How the last search for iPhones ended: the code of the failure, or `None` when it went well. The
+/// page searches all the time, so the log only gets what is different from the time before.
+#[derive(Debug, Default)]
+pub(crate) struct LastSearch(Mutex<Option<Option<String>>>);
+
+impl LastSearch {
+    fn is_the_same(&self, answer: &Result<Value, Failure>) -> bool {
+        let code = answer.as_ref().err().map(|failure| failure.code.clone());
+        let mut last = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        last.replace(code.clone()) == Some(code)
+    }
+}
 
 /// Answers a request of the service.
 #[tauri::command]
 pub(crate) async fn call<R: Runtime>(
     app: AppHandle<R>,
     service: State<'_, Arc<Service>>,
+    last_search: State<'_, LastSearch>,
     request: Request,
 ) -> Result<Value, Failure> {
     let name = format!("{request:?}");
+    let searches = matches!(request, Request::Devices);
     let changes_settings = matches!(request, Request::SaveSettings { .. });
     let answer = service.answer(request).await;
+    if changes_settings && answer.is_ok() {
+        crate::follow(&app, &service.settings().await?);
+    }
+    if searches && last_search.is_the_same(&answer) {
+        return answer;
+    }
     match &answer {
-        Ok(_) if changes_settings => crate::follow(&app, &service.settings().await?),
-        Ok(_) => {}
         // The rest of the failure may name apps and folders.
         Err(Failure { code, .. }) => tracing::info!(request = name, code, "not answered"),
+        Ok(_) if searches => tracing::info!(request = name, "answered"),
+        Ok(_) => {}
     }
     answer
 }

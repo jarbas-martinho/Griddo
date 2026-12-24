@@ -91,7 +91,7 @@ describe('before a restore', () => {
     expect(list('Volta')).toEqual(['A ordem dos ícones, pastas e widgets em cada tela']);
     expect(list('Não volta')).toEqual([
       '2 apps já removidos e os dados deles: Old game, Radio',
-      'Um app que estava só na Biblioteca continua nas telas: Bank',
+      'Um app que não está nesta cópia fica nas telas: Bank',
       'A configuração de alguns widgets, que podem voltar vazios',
       'Espaços vazios entre os ícones, que a cópia não guarda',
     ]);

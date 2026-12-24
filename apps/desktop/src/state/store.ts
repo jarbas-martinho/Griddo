@@ -123,13 +123,19 @@ export interface Writing {
   job: 'apply' | 'restore';
   /** Whether the copy put one more step in the draft, to be undone if the person gives up. */
   undoable: boolean;
+  /** Whether the copy takes the place of changes that were in the draft and never got to the iPhone. */
+  replaces: boolean;
   state: 'checking' | 'review' | 'running' | 'done' | 'failed';
   /** What would be written. Without one after the check, there is nothing to write or there is a problem. */
   proposal: ProposalView | null;
   step: WriteStep | null;
   problem: ServiceError | null;
-  /** `null` in the end means that the iPhone already had the screens. */
+  /** `null` in the end means that the iPhone already had the screens, or that they arrived without an answer. */
   result: Written | null;
+  /** What reading the iPhone told about screens that were sent and got no answer. */
+  arrived: 'all' | 'part' | 'none' | null;
+  /** The copy with the screens from before the write. */
+  before: string | null;
   /** Whether the screens show as a list. */
   list: boolean;
   /** Whether what came back from the App Library is in a folder of the draft, on the way to be written. */
@@ -200,7 +206,7 @@ const BOARD: Board = { view: 'draft', zoom: 1, find: '', folder: null, renaming:
 const USAGE: Usage = { state: 'start', pictures: [], adding: false, read: null, problem: null, marks: {} };
 export const CLEAN: Clean = { off: [], added: [], sort: 'last', down: true, state: 'list', plan: null, queue: [], space: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
 export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', problem: null, summary: '', forgotten: [], before: null, sent: null };
-export const WRITING: Writing = { job: 'apply', undoable: false, state: 'review', proposal: null, step: null, problem: null, result: null, list: false, grouped: false, written: false };
+export const WRITING: Writing = { job: 'apply', undoable: false, replaces: false, state: 'review', proposal: null, step: null, problem: null, result: null, arrived: null, before: null, list: false, grouped: false, written: false };
 const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null, saving: false };
 
 export const noIphone = (ai: AiView): OneIphone => ({

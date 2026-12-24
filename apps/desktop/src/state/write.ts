@@ -2,27 +2,37 @@ import { ask, type ServiceError } from '../service';
 import type { ProposalView } from '../service/types';
 import { resumeMeasuring } from './apps';
 import { edit, inTurn } from './draft';
+import { complain } from './messages';
 import { byId, see } from './phone';
 import { get, patch, set, texts, type Writing } from './store';
 
+/** The iPhone stopped answering while the new screens were on their way, and they may have arrived. */
+const UNSURE = 'write.unconfirmed';
+/** After these, the iPhone has to be found on the cable again. */
+const CUT = ['device.disconnected', UNSURE];
+
 let questions = 0;
 
-/** Checks the draft and says what it would change on the iPhone, for the person to say yes or no. */
-export async function propose(): Promise<void> {
-  questions += 1;
-  const mine = questions;
-  patch('writing', { state: 'checking', step: null, proposal: null, problem: null, result: null });
-  let found: Partial<Writing>;
+/** What the draft would change on the iPhone, or why it cannot be written. Without either, both are the same. */
+async function compare(): Promise<Pick<Writing, 'proposal' | 'problem'>> {
   try {
     // A change that is still on its way is part of the draft too.
     const proposal = await inTurn(() => ask({ type: 'propose' }));
     // What comes back is on no screen yet, and it has to be drawn.
     set(({ items }) => ({ items: { ...byId(proposal.comingBack), ...items } }));
-    found = { proposal };
+    return { proposal, problem: null };
   } catch (error) {
     const problem = error as ServiceError;
-    found = { problem: problem.code === 'write.nothingChanged' ? null : problem };
+    return { proposal: null, problem: problem.code === 'write.nothingChanged' ? null : problem };
   }
+}
+
+/** Checks the draft and says what it would change on the iPhone, for the person to say yes or no. */
+export async function propose(): Promise<void> {
+  questions += 1;
+  const mine = questions;
+  patch('writing', { state: 'checking', step: null, proposal: null, problem: null, result: null, arrived: null });
+  const found = await compare();
   if (mine === questions && get().writing.state === 'checking') patch('writing', { ...found, state: 'review' });
 }
 
@@ -32,15 +42,23 @@ export async function reviewAgain(): Promise<void> {
   if (step === 'write' && (state === 'review' || state === 'checking')) await propose();
 }
 
+/** Tells what got in the way. Who watches the cable looks for the iPhone again when it was the connection. */
+function stopped(problem: ServiceError): void {
+  patch('writing', { state: 'failed', step: null, problem });
+  if (CUT.includes(problem.code)) set({ link: { type: 'searching', problem: null } });
+  else resumeMeasuring();
+}
+
 async function send({ fingerprint }: ProposalView): Promise<void> {
-  patch('writing', { state: 'running', step: null, problem: null, result: null });
+  patch('writing', { state: 'running', step: null, problem: null, result: null, arrived: null, before: get().home?.copy?.id ?? null });
   try {
     const result = await ask({ type: 'write', fingerprint });
     see(result.home);
-    patch('writing', ({ written }): Partial<Writing> => ({ state: 'done', step: null, result, written: written || result.outcome === 'done' }));
+    patch('writing', ({ written }): Partial<Writing> => ({
+      state: 'done', step: null, result, before: result.backup.id, written: written || result.outcome === 'done',
+    }));
   } catch (problem) {
-    patch('writing', { state: 'failed', step: null, problem: problem as ServiceError });
-    resumeMeasuring();
+    stopped(problem as ServiceError);
   }
 }
 
@@ -54,29 +72,41 @@ export async function write(): Promise<void> {
 }
 
 /**
- * Reads the iPhone after a failure. When the change is still the same that the person said yes to, it goes again.
- * Otherwise, it is up to the person.
+ * Reads the iPhone after a failure. When nothing had been sent and the change is still the same that the person said yes
+ * to, it goes again. Screens that may have arrived never go a second time by themselves: this only looks for them, and
+ * what is left to write waits for another yes.
  */
 export async function retry(): Promise<void> {
-  const approved = get().writing.proposal;
+  const { proposal: approved, problem: before, result } = get().writing;
+  const unsure = before?.code === UNSURE;
   patch('writing', { state: 'running', step: { type: 'reading' }, problem: null });
   try {
     see(await ask({ type: 'refresh' }));
-  } catch (problem) {
-    patch('writing', { state: 'failed', step: null, problem: problem as ServiceError });
-    resumeMeasuring();
+  } catch (error) {
+    stopped(unsure ? before : error as ServiceError);
+    if (unsure) complain(error as ServiceError);
     return;
   }
-  await propose();
-  const { proposal, problem } = get().writing;
-  if (problem) return;
-  if (!proposal) patch('writing', { state: 'done', written: true });
-  else if (proposal.fingerprint === approved?.fingerprint) await send(proposal);
+  const { proposal, problem } = await compare();
+  const same = proposal !== null && proposal.fingerprint === approved?.fingerprint;
+  if (same && !unsure) {
+    await send(proposal);
+  } else if (proposal ?? problem) {
+    const arrived = !unsure || problem ? null : same ? 'none' : 'part';
+    patch('writing', { state: 'review', step: null, proposal, problem, result: null, arrived });
+  } else {
+    // The iPhone may also take longer to show the new screens than Griddo waits for them.
+    patch('writing', { state: 'done', step: null, proposal: approved, result: null, arrived: unsure || result ? 'all' : null, written: true });
+  }
 }
+
+/** The apps that a write took out of the App Library: the ones that the iPhone told, or the ones that had to come. */
+export const cameBack = ({ result, arrived, proposal }: Writing): string[] =>
+  result?.cameBack ?? (arrived === 'all' ? (proposal?.comingBack ?? []).map(({ id }) => id) : []);
 
 /** Puts in a folder the apps that came back from the App Library. It is one more change, which needs its own yes. */
 export async function groupCameBack(): Promise<void> {
-  const items = get().writing.result?.cameBack ?? [];
+  const items = cameBack(get().writing);
   if (!items.length || !await edit({ type: 'createFolder', name: texts().t('w.backF'), items })) return;
   patch('writing', { grouped: true });
   await propose();

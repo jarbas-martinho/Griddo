@@ -10,14 +10,14 @@ import { cx } from '../parts/cx';
 import { Icon, type IconName } from '../parts/icon';
 import { Note, PathLine, Section, Sheet } from '../parts/panel';
 import { CableScene } from '../scene/cable';
-import type { PhoneState } from '../scene/phone';
+import { type Moment, sceneOf } from '../scene/link';
 import type { Change, Home, ScreensView, Spot, Written, WriteStep as Step } from '../service/types';
 import { openCopyFromBefore, saveCopy } from '../state/copies';
 import { useFirstScreen } from '../state/first-screen';
 import { itemKey } from '../state/layout';
 import { go } from '../state/navigation';
-import { patch, useApp, useTexts } from '../state/store';
-import { groupCameBack, retry, write } from '../state/write';
+import { type Link, patch, useApp, useTexts } from '../state/store';
+import { cameBack, groupCameBack, retry, write } from '../state/write';
 import { NeedIphone } from './need-iphone';
 
 /** The largest icon of the small screens, and what is around them in the two halves of the stage. */
@@ -99,7 +99,7 @@ function Review() {
   const { t } = texts;
   const home = useApp((state) => state.home);
   const open = useApp(({ link }) => link.type === 'open');
-  const { job, state, proposal, problem } = useApp(({ writing }) => writing);
+  const { job, replaces, state, proposal, problem, arrived } = useApp(({ writing }) => writing);
   const copy = job === 'restore';
   const coming = proposal?.comingBack ?? [];
   const n = coming.length;
@@ -119,6 +119,9 @@ function Review() {
       >
         {!open && <NeedIphone />}
         {problem && <Note icon="warning" tone="danger">{texts.failure(problem)}</Note>}
+        {(arrived === 'none' || arrived === 'part') && <Note icon="warning" tone="warn">{t(arrived === 'none' ? 'w.sentNone' : 'w.sentPart')}</Note>}
+        {proposal && copy && replaces && <Note icon="warning" tone="warn">{t('cp.draft')}</Note>}
+        {proposal && proposal.widgets.length > 0 && <Note icon="squares-four">{t('w.widget')}</Note>}
         {home && !problem && (
           <Section title={t('w.changes')}>
             {proposal
@@ -136,7 +139,6 @@ function Review() {
           </Section>
         )}
         {home && proposal && <Checked saved={home.copy !== null} />}
-        {proposal && proposal.widgets.length > 0 && <Note icon="squares-four">{t('w.widget')}</Note>}
       </Sheet>
     </>
   );
@@ -161,8 +163,10 @@ function Progress({ at }: { at: number }) {
 }
 
 /** What came back from the App Library, and the way to hide it again, which is only on the iPhone. */
-function CameBack({ n, grouped }: { n: number; grouped: boolean }) {
+function CameBack() {
   const { t } = useTexts();
+  const grouped = useApp(({ writing }) => writing.grouped);
+  const n = useApp(({ writing }) => cameBack(writing).length);
   return (
     <>
       {grouped && <Note icon="stack">{t('w.hideFS')} <PathLine text={t('w.hideF')} /></Note>}
@@ -194,10 +198,11 @@ function LookAtIt() {
 }
 
 /** What the iPhone did to the widgets that only the person can put right. */
-function Widgets({ reset }: { reset: string[] }) {
+function Widgets() {
   const { t } = useTexts();
   const items = useApp((state) => state.items);
   const some = useApp(({ writing }) => Boolean(writing.proposal?.widgets.length));
+  const reset = useApp(({ writing }) => writing.result)?.reset ?? [];
   if (!reset.length) return some && <Note icon="squares-four">{t('w.widget')}</Note>;
   const names = reset.map((id) => items[id]?.name ?? '').filter(Boolean);
   return (
@@ -207,91 +212,130 @@ function Widgets({ reset }: { reset: string[] }) {
   );
 }
 
-const again = (text: string) => <Button kind="cable" size="lg" icon="usb" onClick={() => void retry()}>{text}</Button>;
+/** What the iPhone did by itself while it took the screens. */
+function Aftermath() {
+  const { t } = useTexts();
+  const adjusted = useApp(({ writing }) => writing.result)?.adjusted ?? [];
+  return (
+    <>
+      <CameBack />
+      {adjusted.length > 0 && (
+        <Note icon="squares-four" title={t('w.adjT')}>{t('w.adjS', { a: adjusted.map((screen) => t('g.screen', { n: screen + 1 })).join(', ') })}</Note>
+      )}
+      <Widgets />
+    </>
+  );
+}
+
+/** The way back to the screens from before. A copy that was restored is already one. */
+function Undo() {
+  const { t } = useTexts();
+  const { job, before } = useApp(({ writing }) => writing);
+  if (job === 'restore' || before === null) return null;
+  return <Button kind="ghost" size="lg" icon="arrow-counter-clockwise" onClick={openCopyFromBefore}>{t('w.undo')}</Button>;
+}
+
 const finish = (text: string, kind: 'ink' | 'ghost' = 'ink') => (
   <Button kind={kind} size="lg" icon={kind === 'ink' ? 'check' : undefined} onClick={() => { go('screens'); }}>{text}</Button>
 );
 
-function Done({ result }: { result: Written | null }) {
+function Done() {
   const { t } = useTexts();
-  const { job, grouped } = useApp(({ writing }) => writing);
-  if (!result) return <Sheet label={t('nav.write')} title={t('w.sameT')} lead={t('w.sameS')} foot={finish(t('w.finish'))} />;
+  const { job, result, arrived } = useApp(({ writing }) => writing);
+  if (!result && arrived === null) return <Sheet label={t('nav.write')} title={t('w.sameT')} lead={t('w.sameS')} foot={finish(t('w.finish'))} />;
   const copy = job === 'restore';
   return (
-    <Sheet
-      label={t('nav.write')} title={t(copy ? 'cp.rDone' : 'w.doneT')} lead={t(copy ? 'cp.rDoneS' : 'w.doneS')}
-      foot={(
-        <>
-          {finish(t('w.finish'))}
-          {!copy && <Button kind="ghost" size="lg" icon="arrow-counter-clockwise" onClick={openCopyFromBefore}>{t('w.undo')}</Button>}
-        </>
-      )}
-    >
+    <Sheet label={t('nav.write')} title={t(copy ? 'cp.rDone' : 'w.doneT')} lead={t(copy ? 'cp.rDoneS' : 'w.doneS')} foot={<>{finish(t('w.finish'))}<Undo /></>}>
       <Progress at={STEPS.length} />
-      <CameBack n={result.cameBack.length} grouped={grouped} />
-      {result.adjusted.length > 0 && (
-        <Note icon="squares-four" title={t('w.adjT')}>{t('w.adjS', { a: result.adjusted.map((screen) => t('g.screen', { n: screen + 1 })).join(', ') })}</Note>
-      )}
-      <Widgets reset={result.reset} />
+      <Aftermath />
       {!copy && <LookAtIt />}
     </Sheet>
   );
 }
 
 /** The iPhone took the screens and arranged some of it in its own way. */
-function Different({ result: { differences, missing, unexpected, reset } }: { result: Written }) {
+function Different({ result: { differences, missing, unexpected } }: { result: Written }) {
   const { t } = useTexts();
   return (
     <Sheet
       label={t('nav.write')} title={t('w.difT')} lead={t('w.difS')}
-      foot={<><Button kind="ink" size="lg" icon="arrows-left-right" onClick={() => { go('write'); }}>{t('w.difCta')}</Button>{finish(t('w.finish'), 'ghost')}</>}
+      foot={(
+        <>
+          <Button kind="ink" size="lg" icon="arrows-left-right" onClick={() => { go('write'); }}>{t('w.difCta')}</Button>
+          <Undo />
+          {finish(t('w.finish'), 'ghost')}
+        </>
+      )}
     >
       <ul className="deltas">
         {differences.length > 0 && <li><Icon name="swap" size={17} /><span>{t('w.difMoved', { n: differences.length })}</span></li>}
         {missing.length > 0 && <li><Icon name="minus-circle" size={17} /><span>{t('w.difGone', { a: missing.join(', ') })}</span></li>}
         {unexpected.length > 0 && <li><Icon name="plus" size={17} /><span>{t('w.difNew', { n: unexpected.length })}</span></li>}
       </ul>
-      <Widgets reset={reset} />
+      <Aftermath />
     </Sheet>
   );
 }
 
-/** What went wrong, in the words that fit it. Without words of its own, the reason goes in the lead. */
-const FAILED: Partial<Record<string, { title: TextKey; lead?: TextKey; next: TextKey }>> = {
-  'device.disconnected': { title: 'w.fT', lead: 'w.fS', next: 'w.fCta' },
-  'write.unconfirmed': { title: 'w.sentT', next: 'w.sentCta' },
+interface Trouble {
+  title: TextKey;
+  /** Without words of its own, what went wrong is told as it came. */
+  lead?: TextKey;
+  /** What to do while the iPhone is away and when it is back, if the connection was what fell. */
+  cut?: { away: TextKey; back: TextKey };
+  next: TextKey;
+}
+
+const FAILED: Partial<Record<string, Trouble>> = {
+  'device.disconnected': { title: 'w.fT', cut: { away: 'w.fS', back: 'w.fBack' }, next: 'w.fCta' },
+  'write.unconfirmed': { title: 'w.sentT', lead: 'fail.write.unconfirmed', cut: { away: 'w.sentS', back: 'w.sentBack' }, next: 'w.sentCta' },
 };
+const IGNORED: Trouble = { title: 'w.ignT', lead: 'w.ignS', next: 'w.fCta' };
+const OTHER: Trouble = { title: 'w.fOther', next: 'w.fCta' };
+
+/** What is missing when the cable is back and the iPhone cannot be read yet. Anything else is up to the first step. */
+const ALMOST: Partial<Record<Link['type'], TextKey>> = { locked: 'connect.w2', opening: 'connect.reading' };
 
 function Failed({ ignored }: { ignored: boolean }) {
   const { t, failure } = useTexts();
   const saved = useApp(({ home }) => Boolean(home?.copy));
-  const problem = useApp(({ writing }) => writing.problem);
-  const copy = useApp(({ writing }) => writing.job === 'restore');
-  const about = ignored ? { title: 'w.ignT', lead: 'w.ignS', next: 'w.fCta' } as const : FAILED[problem?.code ?? ''] ?? { title: 'w.fOther', next: 'w.fCta' } as const;
+  const link = useApp((state) => state.link.type);
+  const { job, problem } = useApp(({ writing }) => writing);
+  const copy = job === 'restore';
+  const { title, lead, cut, next } = ignored ? IGNORED : FAILED[problem?.code ?? ''] ?? OTHER;
+  const open = link === 'open';
+  const almost = ALMOST[link];
+  const now = cut && (open ? t(cut.back) : link === 'searching' ? t(cut.away) : almost && `${t(almost)}.`);
+  const why = lead ? t(lead) : !cut && problem ? failure(problem) : '';
   return (
     <Sheet
-      label={t('nav.write')} title={t(about.title)} lead={about.lead ? t(about.lead) : problem && failure(problem)}
-      foot={<>{again(t(about.next))}<Button kind="ghost" size="lg" onClick={() => { go(copy ? 'copies' : 'screens'); }}>{t(copy ? 'cp.back' : 'w.back')}</Button></>}
+      label={t('nav.write')} title={t(title)} lead={[why, now].filter(Boolean).join(' ')}
+      foot={(
+        <>
+          <Button kind="cable" size="lg" icon="usb" disabled={!open} onClick={() => void retry()}>{t(next)}</Button>
+          <Button kind="ghost" size="lg" onClick={() => { go(copy ? 'copies' : 'screens'); }}>{t(copy ? 'cp.back' : 'w.back')}</Button>
+        </>
+      )}
     >
+      {!open && !now && <NeedIphone />}
       {saved && <Note icon="shield-check" tone="ok">{t('w.fSafe')}</Note>}
     </Sheet>
   );
 }
 
-/** How the scene shows each thing that may stop a write. */
-const STOPPED: Partial<Record<string, { done: 0 | 1; phone: PhoneState }>> = {
-  'device.disconnected': { done: 0, phone: 'off' }, 'write.unconfirmed': { done: 0, phone: 'off' }, 'device.locked': { done: 1, phone: 'locked' },
-};
+const AT_WORK: Moment = { done: 3, phone: 'on' };
+const LOCKED: Moment = { done: 1, phone: 'locked' };
 
 /** From the yes on: the cable at work and what came of it. */
 function Work() {
   const { t } = useTexts();
   const now = useApp(({ home }) => home?.now ?? null);
-  const { job, state, step, proposal, problem, result } = useApp(({ writing }) => writing);
+  const link = useApp((state) => state.link);
+  const { job, state, step, proposal, problem, result, arrived } = useApp(({ writing }) => writing);
   const at = step ? AT[step.type] : 0;
   const running = state === 'running';
-  const arriving = running ? at >= AT.writing : state === 'done' && result?.outcome === 'done';
-  const { done, phone } = (state === 'failed' && STOPPED[problem?.code ?? '']) || { done: 3, phone: 'on' } as const;
+  const arriving = running ? at >= AT.writing : state === 'done' && (result?.outcome === 'done' || arrived === 'all');
+  const { done, phone } = running ? AT_WORK : link.type === 'open' && problem?.code === 'device.locked' ? LOCKED : sceneOf(link);
   return (
     <>
       <main className="stage">
@@ -299,7 +343,7 @@ function Work() {
       </main>
       {running && <Sheet label={t('nav.write')} title={t(job === 'restore' ? 'cp.rT' : 'w.runT')} lead={t('w.runS')}><Progress at={at} /></Sheet>}
       {state === 'failed' && <Failed ignored={false} />}
-      {state === 'done' && (result?.outcome === 'different' ? <Different result={result} /> : result?.outcome === 'ignored' ? <Failed ignored /> : <Done result={result} />)}
+      {state === 'done' && (result?.outcome === 'different' ? <Different result={result} /> : result?.outcome === 'ignored' ? <Failed ignored /> : <Done />)}
     </>
   );
 }

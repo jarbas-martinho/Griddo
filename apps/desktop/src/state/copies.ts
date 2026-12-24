@@ -70,15 +70,16 @@ export async function importCopy(file: File): Promise<void> {
   }
 }
 
-/** Takes a copy to the draft. Returns whether the draft changed, or `null` when it could not be done. */
-async function toDraft(id: string): Promise<boolean | null> {
+/** Takes a copy to the draft. Returns what it did to the draft, or `null` when it could not be done. */
+async function toDraft(id: string): Promise<Pick<Writing, 'undoable' | 'replaces'> | null> {
   stopThinking();
-  const before = get().home?.draft.layout;
+  const before = get().home?.draft;
   try {
     const { draft } = await ask({ type: 'restore', id });
     patch('suggestion', { state: 'idle', before: null });
     showDraft(draft, { big: true });
-    return JSON.stringify(before) !== JSON.stringify(draft.layout);
+    const undoable = JSON.stringify(before?.layout) !== JSON.stringify(draft.layout);
+    return { undoable, replaces: undoable && (before?.changed ?? false) };
   } catch (problem) {
     complain(problem as ServiceError);
     return null;
@@ -87,16 +88,16 @@ async function toDraft(id: string): Promise<boolean | null> {
 
 /** Takes a copy to the review, which is the only way to the iPhone. */
 export async function restoreCopy(id: string): Promise<void> {
-  const changed = await toDraft(id);
-  if (changed === null) return;
-  patch('writing', ({ written }): Partial<Writing> => ({ ...WRITING, written, job: 'restore', undoable: changed }));
+  const done = await toDraft(id);
+  if (!done) return;
+  patch('writing', ({ written }): Partial<Writing> => ({ ...WRITING, ...done, written, job: 'restore' }));
   go('write');
 }
 
 /** Shows the copy with the screens from before the last write. */
 export function openCopyFromBefore(): void {
-  const before = get().writing.result?.backup.id;
-  if (before !== undefined) patch('copies', { picked: before });
+  const { before } = get().writing;
+  if (before !== null) patch('copies', { picked: before });
   go('copies');
 }
 

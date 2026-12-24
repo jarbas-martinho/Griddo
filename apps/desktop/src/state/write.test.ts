@@ -6,7 +6,7 @@ import { go } from './navigation';
 import { arrive } from './phone';
 import { get, set } from './store';
 import { listenToWork } from './work';
-import { groupCameBack, propose, retry, write } from './write';
+import { cameBack, groupCameBack, propose, retry, write } from './write';
 
 const proposal: ProposalView = { fingerprint: 'yes-1', changes: [{ type: 'reordered', at: { type: 'dock' } }], widgets: [], comingBack: [], after: viewOf(layoutOf([])) };
 const written = (change: Partial<Written> = {}): Written => ({
@@ -116,8 +116,8 @@ describe('after a failure', () => {
     service.answers.write = written();
   });
 
-  test('says why', () => {
-    expect(get().writing).toMatchObject({ state: 'failed', written: false, problem: { code: 'device.disconnected' } });
+  test('says why, and the iPhone has to be found on the cable again', () => {
+    expect(get()).toMatchObject({ link: { type: 'searching' }, writing: { state: 'failed', written: false, problem: { code: 'device.disconnected' } } });
   });
 
   test('reads the iPhone again and sends the same change', async () => {
@@ -138,7 +138,7 @@ describe('after a failure', () => {
     service.answers.propose = fails('write.nothingChanged');
     await retry();
     expect(service.requests('write')).toHaveLength(1);
-    expect(get().writing).toMatchObject({ state: 'done', written: true, result: null });
+    expect(get().writing).toMatchObject({ state: 'done', written: true, result: null, arrived: null });
   });
 
   test('keeps saying why while the iPhone cannot be read', async () => {
@@ -146,6 +146,77 @@ describe('after a failure', () => {
     await retry();
     expect(get().writing).toMatchObject({ state: 'failed', problem: { code: 'device.locked' } });
   });
+});
+
+describe('after the iPhone stopped answering with the screens on their way', () => {
+  beforeEach(async () => {
+    service.answers.write = fails('write.unconfirmed');
+    await propose();
+    await write();
+    service.answers.write = written();
+  });
+
+  test('looks for it on the cable', () => {
+    expect(get()).toMatchObject({ link: { type: 'searching' }, writing: { state: 'failed', written: false, before: COPY.id } });
+  });
+
+  test('never sends them again without another yes, also when nothing had arrived', async () => {
+    await retry();
+    expect(service.requests('refresh')).toHaveLength(1);
+    expect(service.requests('write')).toHaveLength(1);
+    expect(get().writing).toMatchObject({ state: 'review', proposal: { fingerprint: 'yes-1' }, arrived: 'none', written: false });
+    await write();
+    expect(service.requests('write')).toHaveLength(2);
+    expect(get().writing).toMatchObject({ state: 'done', arrived: null, result: { outcome: 'done' } });
+  });
+
+  test('tells that only part of them arrived', async () => {
+    service.answers.propose = { ...proposal, fingerprint: 'yes-2' };
+    await retry();
+    expect(service.requests('write')).toHaveLength(1);
+    expect(get().writing).toMatchObject({ state: 'review', proposal: { fingerprint: 'yes-2' }, arrived: 'part' });
+  });
+
+  test('tells that they arrived, and still knows the way back', async () => {
+    service.answers.propose = fails('write.nothingChanged');
+    await retry();
+    expect(get().writing).toMatchObject({ state: 'done', written: true, arrived: 'all', proposal, before: COPY.id });
+  });
+
+  test('knows no more while the iPhone cannot be read, and says why', async () => {
+    service.answers.refresh = fails('device.locked');
+    await retry();
+    expect(get()).toMatchObject({ link: { type: 'searching' }, writing: { state: 'failed', problem: { code: 'write.unconfirmed' } } });
+    expect(get().toast?.text).toMatch(/O iPhone está bloqueado/);
+  });
+
+  test('says why the draft no longer can be written', async () => {
+    service.answers.propose = fails('write.doesNotFit');
+    await retry();
+    expect(get().writing).toMatchObject({ state: 'review', problem: { code: 'write.doesNotFit' }, arrived: null });
+  });
+});
+
+test('screens that the iPhone took too long to show were written too', async () => {
+  service.answers.write = written({ outcome: 'ignored' });
+  await propose();
+  await write();
+  service.answers.propose = fails('write.nothingChanged');
+  await retry();
+  expect(get().writing).toMatchObject({ state: 'done', written: true, arrived: 'all' });
+});
+
+test('without an answer, the apps that came back are the ones that had to come', async () => {
+  const [wine] = homeOf({}, layoutOf(['wine'])).items;
+  if (!wine) throw new Error('there is no app');
+  service.answers.propose = { ...proposal, comingBack: [wine] };
+  service.answers.write = fails('write.unconfirmed');
+  await propose();
+  await write();
+  expect(cameBack(get().writing)).toEqual([]);
+  service.answers.propose = fails('write.nothingChanged');
+  await retry();
+  expect(cameBack(get().writing)).toEqual(['wine']);
 });
 
 test('the apps that came back can go to a folder, which waits for another yes', async () => {

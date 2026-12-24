@@ -71,6 +71,8 @@ export interface Usage {
   /** `check` waits for the person to look at what the AI read, and `answers` is for the questions. */
   state: 'start' | 'pictures' | 'reading' | 'check' | 'answers';
   pictures: Picture[];
+  /** Whether more of them are on the way to the table. */
+  adding: boolean;
   read: Reading | null;
   problem: ServiceError | null;
   /** Answers given by hand to "Do you still use it?". */
@@ -195,7 +197,7 @@ export interface State extends OneIphone {
 export type Boot = Pick<State, 'about' | 'settings' | 'ai'>;
 
 const BOARD: Board = { view: 'draft', zoom: 1, find: '', folder: null, renaming: false, picked: [], menu: null, drag: null, focus: null };
-const USAGE: Usage = { state: 'start', pictures: [], read: null, problem: null, marks: {} };
+const USAGE: Usage = { state: 'start', pictures: [], adding: false, read: null, problem: null, marks: {} };
 export const CLEAN: Clean = { off: [], added: [], sort: 'last', down: true, state: 'list', plan: null, queue: [], space: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
 export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', problem: null, summary: '', forgotten: [], before: null, sent: null };
 export const WRITING: Writing = { job: 'apply', undoable: false, state: 'review', proposal: null, step: null, problem: null, result: null, list: false, grouped: false, written: false };

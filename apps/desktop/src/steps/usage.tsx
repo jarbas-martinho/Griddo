@@ -97,6 +97,7 @@ function WhoReads() {
 function Start() {
   const { t } = useTexts();
   const missing = useApp(({ home }) => home === null);
+  const adding = useApp(({ usage }) => usage.adding);
   const most = useApp(({ settings }) => settings.pictures.most);
   const skip = <Button kind="ghost" size="lg" onClick={() => { go('screens'); }}>{t('usage.skip')}</Button>;
   return (
@@ -107,7 +108,7 @@ function Start() {
           <h2>{t('usage.dropT')}</h2>
           <p>{t('usage.dropS', { n: most })}</p>
           <div className="row">
-            <FileButton kind="ink" icon="images" disabled={missing}>{t('usage.pick')}</FileButton>
+            <FileButton kind="ink" icon="images" disabled={missing || adding}>{t('usage.pick')}</FileButton>
             <Button icon="hand-tap" disabled={missing} onClick={answerByHand}>{t('usage.byHand')}</Button>
           </div>
         </DropArea>
@@ -125,7 +126,7 @@ function Start() {
 function Pictures() {
   const texts = useTexts();
   const { t } = texts;
-  const { pictures, state, problem } = useApp(({ usage }) => usage);
+  const { pictures, adding, state, problem } = useApp(({ usage }) => usage);
   const most = useApp(({ settings }) => settings.pictures.most);
   const ai = useApp((all) => all.ai);
   const choices = useApp(({ settings }) => settings.ai);
@@ -135,7 +136,7 @@ function Pictures() {
     ? <Button size="lg" onClick={stopReading}><span className="spin" />{t('g.cancel')}</Button>
     : (
       <>
-        <Button kind="ink" size="lg" icon="sparkle" onClick={() => void readPictures()}>{t('usage.read', { n })}</Button>
+        <Button kind="ink" size="lg" icon="sparkle" disabled={adding} onClick={() => void readPictures()}>{t('usage.read', { n })}</Button>
         <Button kind="ghost" onClick={answerByHand}>{t('usage.byHand')}</Button>
       </>
     );

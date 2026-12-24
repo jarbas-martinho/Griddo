@@ -3,9 +3,13 @@ import type { UsageReading } from '../service/types';
 import { AI, fails, FakeService, homeOf, installed, settle } from '../test/fake';
 import { arrive } from './phone';
 import { get, patch, set } from './store';
+import { redraw } from './redraw';
 import { addPictures, answerByHand, correct, mark, protect, readPictures, removePicture, undated, acceptReading } from './usage';
 
-const picture = (name: string, type = 'image/png') => new File([new Uint8Array([1, 2, 3])], name, { type });
+vi.mock('./redraw');
+
+/** What the file holds is not what goes on: that is what was drawn, which here is always the same. */
+const picture = (name: string, type = 'image/png') => new File([new Uint8Array([9, 9, 9])], name, { type });
 const reading: UsageReading = {
   apps: [
     { bundleId: 'com.example.mail', name: 'Mail', lastUse: { type: 'on', date: '2026-12-20' } },
@@ -16,6 +20,7 @@ const reading: UsageReading = {
 let service: FakeService;
 
 beforeEach(async () => {
+  vi.mocked(redraw).mockReset().mockImplementation(({ type }) => Promise.resolve(`data:${type};base64,AQID`));
   service = new FakeService({ cleanup: [installed('mail'), installed('maps'), installed('chess')], aiReadUsage: reading });
   arrive(homeOf());
   await settle();
@@ -43,6 +48,50 @@ describe('the pictures', () => {
     await addPictures([picture('one.png'), picture('two.png'), picture('three.png')]);
     expect(get().usage.pictures.map(({ name }) => name)).toEqual(['one.png', 'two.png']);
     expect(get().toast?.text).toContain('2');
+  });
+
+  test('are drawn again, no larger than the person wants', async () => {
+    set((state) => ({ settings: { ...state.settings, pictures: { longestSide: 800, most: 10 } } }));
+    const one = picture('one.png');
+    await addPictures([one]);
+    expect(redraw).toHaveBeenCalledExactlyOnceWith(one, 800);
+    await readPictures();
+    expect(service.requests('aiReadUsage')[0]?.files).toEqual(['AQID']);
+  });
+
+  test('that cannot be drawn say so', async () => {
+    vi.mocked(redraw).mockRejectedValueOnce(new Error('not a picture'));
+    await addPictures([picture('one.png')]);
+    expect(get().usage).toMatchObject({ state: 'start', pictures: [], adding: false });
+    expect(get().toast?.text).toBe('Não foi possível abrir um dos arquivos. Escolha de novo.');
+  });
+
+  test('that are still being drawn are waited for, and count for how many there may be', async () => {
+    set((state) => ({ settings: { ...state.settings, pictures: { longestSide: 1600, most: 2 } } }));
+    const drawn: (() => void)[] = [];
+    vi.mocked(redraw).mockImplementation(() => new Promise((resolve) => { drawn.push(() => { resolve('data:image/png;base64,AQID'); }); }));
+    const adding = [addPictures([picture('one.png')]), addPictures([picture('two.png'), picture('three.png')])];
+    await settle();
+    expect(get().usage.adding).toBe(true);
+    await readPictures();
+    expect(service.requests('aiReadUsage')).toEqual([]);
+    drawn[0]?.();
+    await settle();
+    drawn[1]?.();
+    await Promise.all(adding);
+    expect(get().usage).toMatchObject({ state: 'pictures', adding: false });
+    expect(get().usage.pictures.map(({ name }) => name)).toEqual(['one.png', 'two.png']);
+  });
+
+  test('do not bring back who went on without them', async () => {
+    let drawn: () => void = () => undefined;
+    vi.mocked(redraw).mockImplementation(() => new Promise((resolve) => { drawn = () => { resolve('data:image/png;base64,AQID'); }; }));
+    const adding = addPictures([picture('one.png')]);
+    await settle();
+    answerByHand();
+    drawn();
+    await adding;
+    expect(get().usage.state).toBe('answers');
   });
 
   test('ask for a key first when there is none', async () => {

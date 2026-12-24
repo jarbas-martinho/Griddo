@@ -4,8 +4,8 @@ use crate::{
     check::{self, Problem},
     edit::{self, Edit, EditError},
     error::CoreError,
-    grid::GridSpec,
-    layout::Layout,
+    grid::{Cell, GridSpec},
+    layout::{Entry, Layout},
     snapshot::Snapshot,
 };
 
@@ -87,6 +87,16 @@ impl Draft {
     /// Whether writing the draft would change anything on the iPhone.
     pub fn is_changed(&self) -> bool {
         self.layout != self.snapshot.layout().normalized()
+    }
+
+    /// Where each entry of each screen goes, in the same order. `None` for what does not fit.
+    pub fn cells(&self) -> Vec<Vec<Option<Cell>>> {
+        let arrange = |page: &Vec<Entry>| {
+            let entries = page.iter();
+            self.grid
+                .arrange(entries.map(|entry| check::size_of(&self.snapshot, entry)))
+        };
+        self.layout.pages.iter().map(arrange).collect()
     }
 
     /// What has to be solved before the draft can be written.

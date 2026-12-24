@@ -46,7 +46,7 @@ pub fn carry_over(
         .filter(|id| !known.contains(id))
         .cloned()
         .collect();
-    let layout = with_ids(layout, |id| matches.get(id).cloned());
+    let layout = on_read(layout, &matches, to);
     Ok(Carried {
         layout: repair(&layout, to, grid, folder_name)?,
         gone,
@@ -78,6 +78,45 @@ pub fn match_items(from: &Snapshot, to: &Snapshot) -> BTreeMap<ItemId, ItemId> {
         }
     }
     matches
+}
+
+/// The same layout with the ids that its items and folders have in another read.
+pub(crate) fn on_read(
+    layout: &Layout,
+    matches: &BTreeMap<ItemId, ItemId>,
+    read: &Snapshot,
+) -> Layout {
+    let mut layout = with_ids(layout, |id| matches.get(id).cloned());
+    let mut free: Vec<&Folder> = read.layout().folders().collect();
+    let mut strangers = Vec::new();
+    for entry in layout.lists_mut().flatten() {
+        if let Entry::Folder(folder) = entry {
+            match free.iter().position(|other| other.id == folder.id) {
+                Some(index) => drop(free.remove(index)),
+                None => strangers.push(folder),
+            }
+        }
+    }
+    // The iPhone does not keep the ids of folders, so what they hold and their names help.
+    let clues: [fn(&Folder, &Folder) -> bool; 2] =
+        [have_most_in_common, |one, other| one.name == other.name];
+    for is_same in clues {
+        strangers.retain_mut(|folder| {
+            let same = free.iter().position(|other| is_same(folder, other));
+            if let Some(index) = same {
+                folder.id = free.remove(index).id.clone();
+            }
+            same.is_none()
+        });
+    }
+    layout
+}
+
+/// Whether most of what is in each folder is in the other. Only one folder can pass this.
+fn have_most_in_common(one: &Folder, other: &Folder) -> bool {
+    let [one, other] = [one, other].map(|folder| folder.pages.iter().flatten());
+    let is_common = |id: &&ItemId| other.clone().any(|other| other == *id);
+    one.clone().filter(is_common).count() * 2 > one.count().max(other.clone().count())
 }
 
 /// The same layout with other ids. Items without one are left out.

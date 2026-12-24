@@ -13,7 +13,7 @@ use time::OffsetDateTime;
 use crate::{
     approval::ApprovedWrite,
     backup::{Backup, BackupError, BackupReason, BackupStore},
-    carry::{match_items, with_ids},
+    carry::{match_items, on_read},
     check::{Problem, problems},
     compare::{Change, Outcome, changes, outcome},
     device::{DeviceError, DeviceSession},
@@ -254,7 +254,7 @@ fn on_this_read(proposal: &Proposal, now: &Snapshot) -> Result<Layout, WriteErro
     if counts != [matches.len(); 2] {
         return Err(WriteError::IphoneChanged);
     }
-    let layout = with_ids(&proposal.layout, |id| matches.get(id).cloned());
+    let layout = on_read(&proposal.layout, &matches, now);
     now.check_items(&layout)?;
     let problems = problems(now, &layout, &proposal.grid);
     if problems.is_empty() {

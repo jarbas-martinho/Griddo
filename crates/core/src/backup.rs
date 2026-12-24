@@ -68,6 +68,8 @@ impl TryFrom<String> for BackupId {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum BackupReason {
+    /// The iPhone was opened, before any change.
+    Opened,
     /// The person asked for it.
     Asked,
     BeforeWrite,

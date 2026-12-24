@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{app, folder, sample, state, widget};
+use common::{app, folder, sample, state, text, widget};
 use griddo_core::{
     carry::carry_over,
     compare::{Change, Spot, changes, outcome},
@@ -100,6 +100,89 @@ fn a_widget_that_no_longer_exists_is_reported_and_not_created() {
 
     assert_eq!(restored.gone, [id("widget:W")]);
     assert_eq!(restored.layout, *now.layout());
+}
+
+/// A folder as the iPhones that give them an identifier send it.
+fn folder_with_id(id: &str, name: &str, apps: &[&str]) -> plist::Value {
+    let apps = apps.iter().map(|name| app(name, name)).collect();
+    let mut folder = folder(name, vec![apps]);
+    let fields = folder.as_dictionary_mut().unwrap();
+    fields.insert("displayIdentifier".into(), text(id));
+    folder
+}
+
+fn folder_ids(layout: &Layout) -> Vec<&str> {
+    let folders = layout.folders();
+    folders.map(|folder| folder.id.as_str()).collect()
+}
+
+#[test]
+fn a_folder_with_a_new_id_is_still_the_same_folder() {
+    let backup = Snapshot::from_raw(&state(vec![
+        vec![],
+        vec![
+            folder_with_id("old-1", "Jogos", &["a", "b", "c"]),
+            folder_with_id("old-2", "Jogos", &["d", "e"]),
+        ],
+    ]));
+    let now = Snapshot::from_raw(&state(vec![
+        vec![],
+        vec![
+            folder_with_id("new-1", "Jogos", &["d", "e"]),
+            folder_with_id("new-2", "Jogos", &["a", "b", "c"]),
+        ],
+    ]));
+
+    let restored = restore(&backup, &now).layout;
+
+    assert_eq!(folder_ids(&restored), ["folder:new-2", "folder:new-1"]);
+    let at = Spot::Screen { screen: 0 };
+    assert_eq!(changes(now.layout(), &restored), [Change::Reordered { at }]);
+}
+
+#[test]
+fn a_folder_that_kept_only_its_name_is_still_the_same_folder() {
+    let backup = Snapshot::from_raw(&state(vec![
+        vec![],
+        vec![folder_with_id("old", "Jogos", &["a", "b", "c"])],
+    ]));
+    let now = Snapshot::from_raw(&state(vec![
+        vec![],
+        vec![
+            app("a", "a"),
+            app("b", "b"),
+            folder_with_id("new", "Jogos", &["c", "x", "y", "z"]),
+        ],
+    ]));
+
+    let restored = restore(&backup, &now).layout;
+
+    assert_eq!(folder_ids(&restored), ["folder:new"]);
+}
+
+#[test]
+fn a_folder_created_in_griddo_is_recognized_after_the_write() {
+    let before = Snapshot::from_raw(&state(vec![
+        vec![],
+        vec![app("a", "A"), app("b", "B"), app("c", "C")],
+    ]));
+    let asked = Layout {
+        dock: Vec::new(),
+        pages: vec![vec![
+            entry("app:c"),
+            Entry::Folder(Folder {
+                id: FolderId::new("new:1"),
+                name: "Nova".into(),
+                pages: vec![vec![id("app:a"), id("app:b")]],
+            }),
+        ]],
+    };
+    let after = Snapshot::from_raw(&before.compose(&asked).unwrap());
+
+    let grid = GridSpec::default();
+    let carried = carry_over(&asked, &before, &after, &grid, "Pasta").unwrap();
+
+    assert_eq!(carried.layout, *after.layout());
 }
 
 #[test]

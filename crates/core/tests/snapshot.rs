@@ -44,6 +44,17 @@ fn tells_apps_web_clips_widgets_and_stacks_apart() {
 }
 
 #[test]
+fn only_apps_and_web_clips_have_an_icon_to_ask_for() {
+    let snapshot = Snapshot::from_raw(&sample());
+    let icon = |id: &str| snapshot.item(&ItemId::new(id)).unwrap().icon_identifier();
+
+    let mail = "com.apple.mobilemail";
+    assert_eq!(icon("app:com.apple.mobilemail"), Some(mail));
+    assert_eq!(icon("clip:C-1"), Some("C-1"));
+    assert_eq!(icon("widget:W-1"), None);
+}
+
+#[test]
 fn an_offloaded_app_comes_without_a_bundle_id_and_is_still_an_app() {
     let offloaded = dict([
         ("displayIdentifier", text("com.example.notes")),

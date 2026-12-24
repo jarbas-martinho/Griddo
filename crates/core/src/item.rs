@@ -224,6 +224,16 @@ impl Item {
         }
     }
 
+    /// What to ask the iPhone for to get the icon. Only apps and web clips have one.
+    pub fn icon_identifier(&self) -> Option<&str> {
+        match self.kind {
+            ItemKind::App | ItemKind::WebClip => {
+                text(self.raw.as_dictionary()?, "displayIdentifier").or(self.bundle_id())
+            }
+            ItemKind::Widget | ItemKind::WidgetStack | ItemKind::Unknown => None,
+        }
+    }
+
     /// Apps that this item needs: itself for an app, the owners for widgets.
     pub fn owners(&self) -> &[String] {
         &self.owners

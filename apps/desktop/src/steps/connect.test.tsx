@@ -66,7 +66,7 @@ describe('an iPhone that has to do its part', () => {
     expect(service.requests('connect')).toHaveLength(0);
     await userEvent.click(button('Conectar'));
     await settle();
-    expect(screen.getByText('Toque em Confiar no iPhone e digite o código')).toBeVisible();
+    expect(screen.getByText('No iPhone, toque em Confiar e digite o código')).toBeVisible();
     await userEvent.click(button('Já toquei em Confiar'));
     expect(service.requests('connect')).toHaveLength(2);
   });

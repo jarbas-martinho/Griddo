@@ -28,7 +28,7 @@ export function CleanDialog() {
         </>
       )}
     >
-      <p className="lead">{t('clean.dS')}</p>
+      <p className="lead">{t('clean.dS', { n })}</p>
       <div className="dlg-apps">
         {apps.map(({ bundleId, name, offloaded: away }) => <span key={bundleId}><AppIcon id={bundleId} />{name}{away && <CloudMark />}</span>)}
       </div>

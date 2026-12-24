@@ -263,12 +263,12 @@ function List() {
       <Paper locked={false}>
         <div className="table">
           {apps.length > 0 && <Table apps={apps} locked={false} />}
-          {!apps.length && !idle && <div className="empty"><Icon name="check" size={40} /><p>{t('clean.none', { w })}</p></div>}
+          {!apps.length && !idle && <div className="empty"><Icon name="check" size={40} /><p>{t('clean.none')}</p></div>}
           <Protected />
         </div>
       </Paper>
       <Sheet
-        label={t('nav.clean')} title={apps.length ? t('clean.title', { n: apps.length, w }) : t('clean.none', { w })} lead={t(apps.length ? 'clean.sub' : 'clean.noneS')}
+        label={t('nav.clean')} title={apps.length ? t('clean.title', { n: apps.length, w }) : t('clean.none')} lead={t(apps.length ? 'clean.sub' : 'clean.noneS')}
         foot={!apps.length ? next(t('clean.next')) : (
           <>
             {leaving.length > 0 && (

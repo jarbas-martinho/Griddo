@@ -30,7 +30,7 @@ describe('the side column', () => {
 
   test('marks what is done', async () => {
     await show();
-    expect(step(/Cópia/)).toHaveAccessibleName('Cópia, feita');
+    expect(step(/Cópia/)).toHaveAccessibleName('Cópia, etapa feita');
     expect(step(/Gravar/)).toHaveAccessibleName('Gravar');
   });
 

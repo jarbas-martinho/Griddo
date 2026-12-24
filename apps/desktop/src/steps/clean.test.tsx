@@ -131,7 +131,7 @@ describe('without a list', () => {
 
   test('says that nothing is idle', async () => {
     await show(APPS.map((app) => ({ ...app, suggestion: null, idle: null })));
-    expect(title()).toHaveTextContent('Nada parado há mais de 3 semanas');
+    expect(title()).toHaveTextContent('Nada para remover agora');
     await userEvent.click(button('Organizar as telas'));
     expect(get().step).toBe('screens');
   });
@@ -179,8 +179,8 @@ describe('the question', () => {
     await show();
     await userEvent.click(button('Incluir Bank na lista de remoção'));
     const dialog = await open();
-    expect(dialog.getByText(/Um destes é protegido e foi incluído por você: Bank/)).toBeVisible();
-    expect(dialog.getByText(/Um destes está descarregado/)).toBeVisible();
+    expect(dialog.getByText(/Um app é protegido e foi incluído por você: Bank/)).toBeVisible();
+    expect(dialog.getByText(/Um app está descarregado/)).toBeVisible();
     expect(dialog.getByText('Você ainda não confirmou que tem um backup completo.')).toBeVisible();
     act(() => { set({ fullBackup: true }); });
     expect(dialog.queryByText('Você ainda não confirmou que tem um backup completo.')).toBeNull();

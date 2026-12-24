@@ -212,7 +212,7 @@ function StillUsed({ apps }: { apps: CleanupApp[] }) {
   const left = apps.filter(({ bundleId }) => !(bundleId in marks)).length;
   return (
     <section className="paper answers">
-      <div className="miss-top"><b>{left ? t('usage.missT', { n: left }) : t('usage.missDone')}</b><span>{t('usage.missS')}</span></div>
+      <div className="miss-top"><b>{left ? t('usage.missT', { n: left }) : t('usage.missDone')}</b><span>{t(left ? 'usage.missS' : 'usage.missOk')}</span></div>
       <div className="answer-list">
         {apps.map(({ bundleId, name }) => (
           <div key={bundleId} className="miss-row" role="group" aria-label={name}>

@@ -64,7 +64,7 @@ describe('a suggestion', () => {
     keepSuggestion();
     expect(get().suggestion.state).toBe('idle');
     expect(canEdit(get())).toBe(true);
-    expect(get().toast).toMatchObject({ text: 'Sugestão aplicada', action: { label: 'Desfazer' } });
+    expect(get().toast).toMatchObject({ text: 'A sugestão virou o seu desenho', action: { label: 'Desfazer' } });
     get().toast?.action?.run();
     await settle();
     expect(service.requests('undo')).toHaveLength(1);

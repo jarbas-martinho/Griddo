@@ -78,7 +78,7 @@ describe('before the pictures', () => {
     unmount();
     patch('usage', { state: 'start' });
     render(<UsageStep />);
-    await userEvent.click(button('Pular esta etapa'));
+    await userEvent.click(button('Pular e ir para as telas'));
     expect(get().step).toBe('screens');
   });
 

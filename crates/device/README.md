@@ -1,0 +1,84 @@
+# griddo-device
+
+Conversa com o iPhone pelo cabo USB. É o único crate do Griddo que sabe alcançar um aparelho real: implementa o contrato de `griddo_core::device` sobre a biblioteca [`idevice`](https://github.com/jkcoxson/idevice) (licença MIT) e só transporta dados. As regras sobre o que pode ser gravado ou removido ficam no núcleo, que entrega a este crate uma `ApprovedWrite` ou uma `ApprovedRemoval`.
+
+```rust
+use griddo_core::device::DeviceGateway;
+use griddo_device::{UsbConfig, UsbGateway};
+
+let gateway = UsbGateway::new(UsbConfig::default());
+for device in gateway.devices().await? {
+    println!("{:?}", device.readiness);
+}
+```
+
+## O que o computador precisa ter
+
+| Sistema | Serviço que fala com o iPhone |
+|---|---|
+| Windows | App Dispositivos Apple, da Microsoft Store, aberto ao menos uma vez |
+| Linux | `usbmuxd` |
+| macOS | Nada, já vem com o sistema |
+
+Sem o serviço, `devices()` devolve `DeviceError::ServiceUnavailable`. Em muitas distribuições Linux o `usbmuxd` só é iniciado quando um iPhone é conectado, então lá esse erro também pode querer dizer que falta plugar o cabo.
+
+`UsbConfig` guarda o endereço do serviço, o nome com que o Griddo se apresenta ao iPhone e os limites de tempo. Sem endereço na configuração, vale a variável `USBMUXD_SOCKET_ADDRESS` e, na falta dela, o endereço comum do sistema.
+
+## Como ele se comporta
+
+- **Procurar não incomoda.** `devices()` não faz o iPhone perguntar nada. Quem mostra "Confiar neste computador?" é `connect()`, que devolve `NeedsTrust` até a pessoa responder. Cada chamada cria chaves novas, por isso repita só depois de uma ação dela.
+- **Um registro por iPhone.** O mesmo aparelho aparece no serviço pelo cabo e pelo Wi-Fi. Vale o cabo.
+- **Toda espera tem limite.** A biblioteca não tem limites de tempo, este crate põe um em cada pedido.
+- **Uma conexão por serviço.** Ela fica aberta entre pedidos, que esperam a vez. Se o iPhone a fechou, a leitura é refeita uma vez em outra.
+- **Gravação e remoção nunca se repetem sozinhas.** Se a conexão cair no meio, o erro sobe e quem decide é o núcleo, depois de ler de novo. As duas também nunca acontecem ao mesmo tempo.
+- **Tela bloqueada não recebe gravação.** O crate confere antes e devolve `Locked` sem enviar nada.
+- **`apps()` traz só o que a pessoa instalou**, inclusive os apps que o iOS descarregou. O que está nas telas e não vem na lista é do próprio iOS.
+
+## O que o iPhone faz e não avisa
+
+Observado no iOS 27.3.
+
+- **Gravar traz apps de volta para as telas.** Os apps que estão só na Biblioteca de Apps não aparecem na leitura. Ao receber telas novas, o iPhone põe no fim da última todo app que elas não citam, e gravar o estado anterior não os tira de lá. Só a pessoa consegue, no próprio iPhone. Vale avisar antes de gravar e não tratar esses ícones como falha na conferência.
+- **Sucesso ao gravar só diz que o iPhone recebeu.** A resposta pode ser vazia ou nem vir. Há relatos de que ele ignora em silêncio o pedido quando a tela está bloqueada ou quando uma data traz frações de segundo. É preciso ler de novo para saber.
+- **Só o formato 2 serve.** Nos outros valores de `formatVersion` a leitura vem sem as pastas.
+- **Medir os dados dos apps é lento.** Uma centena de apps leva cerca de 30 segundos, e alguns gastam 5 segundos para não responder. Por isso `data_sizes()` recebe um grupo pequeno por vez.
+- **`iTunesMetadata` traz dados da conta Apple.** O núcleo lê só os números de gênero. O dicionário inteiro nunca vai para log nem para mensagem de erro.
+
+Ordem de grandeza dos tempos, em um iPhone com mais de 200 apps, pelo cabo, no Windows 11:
+
+| Pedido | Tempo |
+|---|---|
+| Encontrar o iPhone e conectar | 60 ms |
+| Ler as telas | 15 ms |
+| Listar os apps | 0,3 s |
+| Medir os dados de dez apps | de 0,3 a 5 s |
+| Ler cem ícones | 1 s |
+
+## Registro em log
+
+O app precisa limitar o alvo `idevice` ao nível `warn`. Em `debug`, a biblioteca escreve as mensagens inteiras, com as chaves de pareamento e o identificador do iPhone. Este crate não registra nada, e o `Debug` dos seus tipos mostra só o fim do identificador.
+
+## Testes
+
+Os testes comuns rodam sem iPhone. Eles usam um aparelho de mentira (`tests/common`) que fala o protocolo real por TCP e TLS, com conteúdo fictício, e a biblioteca roda como rodaria com o cabo.
+
+```text
+cargo test -p griddo-device
+```
+
+Há também um teste que só lê um iPhone de verdade. Ele precisa do aparelho no cabo, desbloqueado e confiando no computador, e mostra apenas tempos e quantidades:
+
+```text
+cargo test -p griddo-device --test real_iphone -- --ignored --nocapture
+```
+
+Nunca inclua no repositório dados de um aparelho real, como backup, lista de apps ou identificador.
+
+## Limites conhecidos
+
+- A API da `idevice` ainda muda, por isso a versão é exata (`=0.1.68`) e nenhum tipo dela sai deste crate.
+- A biblioteca não confere o certificado do iPhone ao abrir a conexão segura.
+- Ao parear, a versão 0.1.68 cria certificados que valem por milhares de anos, em vez de cerca de dez. A correção já está na versão em desenvolvimento.
+- Um verificador de dependências aponta dois avisos, ambos trazidos pela `idevice`: `rsa` 0.9 (RUSTSEC-2023-0071) e `chrono` (sem manutenção). Aqui o `rsa` só cria e assina as chaves do pareamento, no próprio computador, e o ataque do aviso depende de alguém medir à distância o tempo das operações com a chave.
+- O pareamento feito pelo próprio Griddo e a remoção de apps só foram testados com o aparelho de mentira.
+- Widgets, pilhas de widgets e telas ocultas ainda não foram vistos em um aparelho real.

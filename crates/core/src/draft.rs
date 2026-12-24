@@ -1,0 +1,103 @@
+//! The layout that a person is working on, before anything goes to the iPhone.
+
+use crate::{
+    check::{self, Problem},
+    edit::{self, Edit, EditError},
+    error::CoreError,
+    grid::GridSpec,
+    layout::Layout,
+    snapshot::Snapshot,
+};
+
+/// A layout that starts as the iPhone showed it and changes one step at a time.
+#[derive(Clone, Debug)]
+pub struct Draft {
+    snapshot: Snapshot,
+    grid: GridSpec,
+    layout: Layout,
+    undone: Vec<Layout>,
+    past: Vec<Layout>,
+}
+
+impl Draft {
+    pub fn new(snapshot: Snapshot, grid: GridSpec) -> Self {
+        Self {
+            layout: snapshot.layout().normalized(),
+            snapshot,
+            grid,
+            undone: Vec::new(),
+            past: Vec::new(),
+        }
+    }
+
+    pub fn snapshot(&self) -> &Snapshot {
+        &self.snapshot
+    }
+
+    pub fn grid(&self) -> &GridSpec {
+        &self.grid
+    }
+
+    pub fn layout(&self) -> &Layout {
+        &self.layout
+    }
+
+    /// Makes one change. When it is refused, the draft stays as it was.
+    pub fn apply(&mut self, edit: &Edit) -> Result<(), EditError> {
+        let layout = edit::apply(edit, &self.layout, &self.snapshot, &self.grid)?;
+        self.step_to(layout);
+        Ok(())
+    }
+
+    /// Replaces the whole layout in one step, such as with a suggestion or a backup.
+    pub fn replace(&mut self, layout: &Layout) -> Result<(), CoreError> {
+        self.snapshot.check_items(layout)?;
+        self.step_to(layout.normalized());
+        Ok(())
+    }
+
+    /// Goes one step back. Returns whether there was one.
+    pub fn undo(&mut self) -> bool {
+        let Some(previous) = self.past.pop() else {
+            return false;
+        };
+        let current = std::mem::replace(&mut self.layout, previous);
+        self.undone.push(current);
+        true
+    }
+
+    /// Repeats a step that was undone. Returns whether there was one.
+    pub fn redo(&mut self) -> bool {
+        let Some(next) = self.undone.pop() else {
+            return false;
+        };
+        let current = std::mem::replace(&mut self.layout, next);
+        self.past.push(current);
+        true
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.past.is_empty()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.undone.is_empty()
+    }
+
+    /// Whether writing the draft would change anything on the iPhone.
+    pub fn is_changed(&self) -> bool {
+        self.layout != self.snapshot.layout().normalized()
+    }
+
+    /// What has to be solved before the draft can be written.
+    pub fn problems(&self) -> Vec<Problem> {
+        check::problems(&self.snapshot, &self.layout, &self.grid)
+    }
+
+    fn step_to(&mut self, layout: Layout) {
+        if layout != self.layout {
+            self.past.push(std::mem::replace(&mut self.layout, layout));
+            self.undone.clear();
+        }
+    }
+}

@@ -121,8 +121,7 @@ fn check_screen(
     grid: &GridSpec,
     problems: &mut Vec<Problem>,
 ) {
-    let mut before = snapshot.layout().pages.iter();
-    if before.any(|page| only_lost_entries(page, entries)) {
+    if was_a_screen(snapshot, entries) {
         return;
     }
     let sizes: Vec<&GridSize> = entries
@@ -170,12 +169,8 @@ fn check_folder(
     grid: &GridSpec,
     problems: &mut Vec<Problem>,
 ) {
-    let original = snapshot
-        .layout()
-        .folders()
-        .find(|original| original.id == folder.id);
-    if folder.name.trim().is_empty() && original.is_none_or(|original| original.name != folder.name)
-    {
+    let original = original_folder(snapshot, folder);
+    if lacks_name(snapshot, folder) {
         problems.push(Problem::FolderWithoutName {
             folder: folder.id.clone(),
         });
@@ -211,6 +206,23 @@ fn check_folder(
     }
 }
 
+fn original_folder<'a>(snapshot: &'a Snapshot, folder: &Folder) -> Option<&'a Folder> {
+    let mut folders = snapshot.layout().folders();
+    folders.find(|original| original.id == folder.id)
+}
+
+/// Whether the folder needs a name. One that came nameless from the iPhone can stay that way.
+pub(crate) fn lacks_name(snapshot: &Snapshot, folder: &Folder) -> bool {
+    let is_original = |original: &Folder| original.name == folder.name;
+    folder.name.trim().is_empty() && !original_folder(snapshot, folder).is_some_and(is_original)
+}
+
+/// Whether the entries were together on a screen of the iPhone, in this order.
+pub(crate) fn was_a_screen(snapshot: &Snapshot, entries: &[Entry]) -> bool {
+    let mut pages = snapshot.layout().pages.iter();
+    pages.any(|page| only_lost_entries(page, entries))
+}
+
 fn single_item(entry: &Entry) -> Option<&ItemId> {
     match entry {
         Entry::Item { id } => Some(id),
@@ -219,7 +231,7 @@ fn single_item(entry: &Entry) -> Option<&ItemId> {
 }
 
 /// Folders take one place, like any app.
-fn size_of<'a>(snapshot: &'a Snapshot, entry: &Entry) -> &'a GridSize {
+pub(crate) fn size_of<'a>(snapshot: &'a Snapshot, entry: &Entry) -> &'a GridSize {
     single_item(entry)
         .and_then(|id| snapshot.item(id))
         .map_or(&GridSize::Icon, |item| item.size())
@@ -241,7 +253,7 @@ fn widgets_in<'a>(
 /// Whether `after` is `before` with some entries taken out and the rest in the same order.
 ///
 /// A folder counts as the same entry whatever is inside it, since it takes one place.
-fn only_lost_entries(before: &[Entry], after: &[Entry]) -> bool {
+pub(crate) fn only_lost_entries(before: &[Entry], after: &[Entry]) -> bool {
     let key = |entry: &Entry| match entry {
         Entry::Item { id } => (id.as_str().to_owned(), false),
         Entry::Folder(folder) => (folder.id.as_str().to_owned(), true),

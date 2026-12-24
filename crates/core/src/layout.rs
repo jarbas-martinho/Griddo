@@ -1,6 +1,6 @@
 //! An arrangement of items, with no knowledge of what each item is.
 
-use std::fmt;
+use std::{fmt, iter};
 
 use serde::{Deserialize, Serialize};
 
@@ -53,7 +53,7 @@ impl Entry {
     }
 
     /// Items in this entry: itself, or everything inside the folder.
-    pub fn item_ids(&self) -> impl Iterator<Item = &ItemId> {
+    pub fn item_ids(&self) -> impl Iterator<Item = &ItemId> + Clone {
         let (single, folder) = match self {
             Self::Item { id } => (Some(id), None),
             Self::Folder(folder) => (None, Some(folder)),
@@ -92,6 +92,11 @@ impl Layout {
             Entry::Folder(folder) => Some(folder),
             Entry::Item { .. } => None,
         })
+    }
+
+    /// The dock and then each screen.
+    pub(crate) fn lists_mut(&mut self) -> impl Iterator<Item = &mut Vec<Entry>> {
+        iter::once(&mut self.dock).chain(&mut self.pages)
     }
 
     /// The same layout without empty screens, empty folders and empty folder pages, which

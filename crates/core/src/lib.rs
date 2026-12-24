@@ -5,13 +5,19 @@
 //! crate as an [`approval::ApprovedWrite`] or an [`approval::ApprovedRemoval`].
 
 pub mod approval;
+pub mod backup;
+pub mod carry;
 pub mod check;
+pub mod compare;
 pub mod device;
+pub mod draft;
+pub mod edit;
 pub mod error;
 pub mod grid;
 pub mod item;
 pub mod layout;
 pub mod raw;
+pub mod repair;
 pub mod snapshot;
 
 pub use error::CoreError;

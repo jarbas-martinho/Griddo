@@ -1,0 +1,284 @@
+//! What changed between two layouts.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    carry::{match_items, with_ids},
+    item::ItemId,
+    layout::{Entry, Folder, FolderId, Layout},
+    snapshot::Snapshot,
+};
+
+/// Where something is, without its position there.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub enum Spot {
+    Dock,
+    /// Counted from zero.
+    Screen {
+        screen: usize,
+    },
+    Folder {
+        folder: FolderId,
+        name: String,
+    },
+}
+
+/// One difference between two layouts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub enum Change {
+    ItemMoved {
+        item: ItemId,
+        from: Spot,
+        to: Spot,
+    },
+    FolderCreated {
+        folder: FolderId,
+        name: String,
+        at: Spot,
+    },
+    FolderRemoved {
+        folder: FolderId,
+        name: String,
+    },
+    FolderRenamed {
+        folder: FolderId,
+        from: String,
+        to: String,
+    },
+    FolderMoved {
+        folder: FolderId,
+        name: String,
+        from: Spot,
+        to: Spot,
+    },
+    /// What was already there changed places among itself.
+    Reordered {
+        at: Spot,
+    },
+}
+
+/// Lists the differences between two layouts of the same items, in the order of the screens.
+///
+/// An empty list means that they are the same. Items that are in only one of the two are not
+/// listed.
+pub fn changes(before: &Layout, after: &Layout) -> Vec<Change> {
+    let before = Placed::new(before);
+    let after = Placed::new(after);
+    let mut changes = Vec::new();
+    for (key, to) in &after.order {
+        let from = before.spots.get(key);
+        match (key, from) {
+            (Key::Item(item), Some(from)) if !same_spot(from, to) => {
+                changes.push(Change::ItemMoved {
+                    item: item.clone(),
+                    from: from.clone(),
+                    to: to.clone(),
+                });
+            }
+            (Key::Item(_), _) => {}
+            (Key::Folder(folder), None) => changes.push(Change::FolderCreated {
+                folder: folder.clone(),
+                name: after.name(folder),
+                at: to.clone(),
+            }),
+            (Key::Folder(folder), Some(from)) => {
+                let (old, new) = (before.name(folder), after.name(folder));
+                if from != to {
+                    changes.push(Change::FolderMoved {
+                        folder: folder.clone(),
+                        name: new.clone(),
+                        from: from.clone(),
+                        to: to.clone(),
+                    });
+                }
+                if old != new {
+                    changes.push(Change::FolderRenamed {
+                        folder: folder.clone(),
+                        from: old,
+                        to: new,
+                    });
+                }
+            }
+        }
+    }
+    for (key, _) in &before.order {
+        if let Key::Folder(folder) = key
+            && !after.spots.contains_key(key)
+        {
+            changes.push(Change::FolderRemoved {
+                folder: folder.clone(),
+                name: before.name(folder),
+            });
+        }
+    }
+    changes.extend(
+        after
+            .lists
+            .iter()
+            .filter(|(at, list)| {
+                let mut old = before.lists.iter();
+                old.any(|(spot, old)| same_spot(spot, at) && was_reordered(old, list))
+            })
+            .map(|(at, _)| Change::Reordered { at: at.clone() }),
+    );
+    changes
+}
+
+/// Whether the iPhone did what it was asked to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Outcome {
+    /// Differences from what was asked for to what is there.
+    pub differences: Vec<Change>,
+    /// Items that were on the screens before and are not there now, by their old ids.
+    pub missing: Vec<ItemId>,
+    /// Items that appeared, by their new ids.
+    pub unexpected: Vec<ItemId>,
+}
+
+impl Outcome {
+    pub fn is_as_asked(&self) -> bool {
+        self.differences.is_empty() && self.missing.is_empty() && self.unexpected.is_empty()
+    }
+}
+
+/// Compares the layout that was sent, made of the items of `before`, with a later read.
+///
+/// The iPhone may renew the ids of widgets, and it does not keep the ids of folders, so those
+/// do not count as a difference.
+pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
+    let matches = match_items(after, before);
+    let known: BTreeSet<&ItemId> = matches.values().collect();
+    let found = with_ids(after.layout(), |id| matches.get(id).cloned());
+    Outcome {
+        differences: changes(&folders_by_name(asked), &folders_by_name(&found)),
+        missing: before
+            .layout()
+            .item_ids()
+            .filter(|id| !known.contains(id))
+            .cloned()
+            .collect(),
+        unexpected: after
+            .layout()
+            .item_ids()
+            .filter(|id| !matches.contains_key(id))
+            .cloned()
+            .collect(),
+    }
+}
+
+/// The same layout with folder ids made of the names, the only thing that survives a write.
+fn folders_by_name(layout: &Layout) -> Layout {
+    let mut repeats: HashMap<String, usize> = HashMap::new();
+    let mut layout = layout.normalized();
+    for entry in layout.lists_mut().flatten() {
+        if let Entry::Folder(folder) = entry {
+            let count = repeats.entry(folder.name.clone()).or_default();
+            *count += 1;
+            folder.id = FolderId::new(format!("{}#{count}", folder.name));
+        }
+    }
+    layout
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Key {
+    Item(ItemId),
+    Folder(FolderId),
+}
+
+/// The same information as a layout, by thing instead of by place.
+struct Placed {
+    order: Vec<(Key, Spot)>,
+    spots: BTreeMap<Key, Spot>,
+    /// What is in each spot. `None` ends a folder page, so that another division into pages
+    /// counts as another order.
+    lists: Vec<(Spot, Vec<Option<Key>>)>,
+    names: BTreeMap<FolderId, String>,
+}
+
+impl Placed {
+    fn new(layout: &Layout) -> Self {
+        let layout = layout.normalized();
+        let mut placed = Self {
+            order: Vec::new(),
+            spots: BTreeMap::new(),
+            lists: Vec::new(),
+            names: BTreeMap::new(),
+        };
+        placed.add_entries(Spot::Dock, &layout.dock);
+        for (screen, entries) in layout.pages.iter().enumerate() {
+            placed.add_entries(Spot::Screen { screen }, entries);
+        }
+        placed.spots = placed.order.iter().cloned().collect();
+        placed
+    }
+
+    fn add_entries(&mut self, spot: Spot, entries: &[Entry]) {
+        let keys = entries
+            .iter()
+            .map(|entry| match entry {
+                Entry::Item { id } => Some(Key::Item(id.clone())),
+                Entry::Folder(folder) => Some(Key::Folder(folder.id.clone())),
+            })
+            .collect();
+        self.lists.push((spot.clone(), keys));
+        for entry in entries {
+            match entry {
+                Entry::Item { id } => self.order.push((Key::Item(id.clone()), spot.clone())),
+                Entry::Folder(folder) => self.add_folder(&spot, folder),
+            }
+        }
+    }
+
+    fn add_folder(&mut self, spot: &Spot, folder: &Folder) {
+        let inside = Spot::Folder {
+            folder: folder.id.clone(),
+            name: folder.name.clone(),
+        };
+        let mut keys = Vec::new();
+        self.order
+            .push((Key::Folder(folder.id.clone()), spot.clone()));
+        for page in &folder.pages {
+            for id in page {
+                keys.push(Some(Key::Item(id.clone())));
+                self.order.push((Key::Item(id.clone()), inside.clone()));
+            }
+            keys.push(None);
+        }
+        self.lists.push((inside, keys));
+        self.names.insert(folder.id.clone(), folder.name.clone());
+    }
+
+    fn name(&self, folder: &FolderId) -> String {
+        self.names.get(folder).cloned().unwrap_or_default()
+    }
+}
+
+/// A renamed folder is still the same place.
+fn same_spot(one: &Spot, other: &Spot) -> bool {
+    match (one, other) {
+        (Spot::Folder { folder: one, .. }, Spot::Folder { folder: other, .. }) => one == other,
+        _ => one == other,
+    }
+}
+
+/// Whether the things that are in both lists come in another order.
+fn was_reordered(before: &[Option<Key>], after: &[Option<Key>]) -> bool {
+    if before.iter().collect::<BTreeSet<_>>() == after.iter().collect() {
+        return before != after;
+    }
+    let common = |list: &[Option<Key>], other: &[Option<Key>]| -> Vec<Key> {
+        list.iter()
+            .filter(|key| other.contains(key))
+            .flatten()
+            .cloned()
+            .collect()
+    };
+    common(before, after) != common(after, before)
+}

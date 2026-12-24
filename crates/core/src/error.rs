@@ -30,6 +30,10 @@ pub enum CoreError {
         repeated: Vec<ItemId>,
         unknown: Vec<ItemId>,
     },
+
+    /// There is no way to fit the items within the limits of the iPhone.
+    #[error("the items do not fit on the iPhone")]
+    NoRoom,
 }
 
 impl CoreError {
@@ -39,6 +43,7 @@ impl CoreError {
             Self::UnexpectedFormat(_) => "core.unexpectedFormat",
             Self::InvalidPlist(_) => "core.invalidPlist",
             Self::ItemsDoNotMatch { .. } => "core.itemsDoNotMatch",
+            Self::NoRoom => "core.noRoom",
         }
     }
 }

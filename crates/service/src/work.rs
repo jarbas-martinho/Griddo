@@ -1,0 +1,159 @@
+//! The open iPhone and what the person is doing with it.
+
+use std::sync::Arc;
+
+use griddo_core::{
+    CoreError,
+    backup::{Backup, BackupReason, BackupStore},
+    carry::{Carried, carry_over},
+    cleanup::LastUses,
+    device::{DataSizes, DeviceError, DeviceInfo, DeviceSession, InstalledApp},
+    draft::Draft,
+    item::Item,
+    layout::Layout,
+    raw::RawIconState,
+    removal::RemovalPlan,
+    snapshot::Snapshot,
+    write::Proposal,
+};
+use time::OffsetDateTime;
+
+use crate::view::{DraftView, Home, ItemView};
+
+/// Everything about the open iPhone: the connection, what was read and what is being prepared.
+#[derive(Debug)]
+pub(crate) struct Work {
+    pub(crate) iphone: Arc<dyn DeviceSession>,
+    pub(crate) device: DeviceInfo,
+    pub(crate) apps: Vec<InstalledApp>,
+    pub(crate) draft: Draft,
+    /// The copy with the screens as they are on the iPhone.
+    pub(crate) copy: Option<Backup>,
+    pub(crate) data_sizes: DataSizes,
+    /// It tells a lot about the person, so it stays in memory and is gone when the app closes.
+    pub(crate) last_uses: LastUses,
+    /// What was shown for approval. Any change to the draft takes it back.
+    pub(crate) proposal: Option<Proposal>,
+    pub(crate) plan: Option<RemovalPlan>,
+}
+
+impl Work {
+    /// Reads the iPhone and makes a copy of its screens.
+    pub(crate) async fn read(
+        iphone: Arc<dyn DeviceSession>,
+        copies: &BackupStore,
+        now: OffsetDateTime,
+    ) -> Result<Self, DeviceError> {
+        let device = iphone.info().await?;
+        let grid = iphone.grid().await?;
+        let screens = iphone.read_icon_state().await?;
+        let apps = iphone.apps().await?;
+        let mut work = Self {
+            iphone,
+            device,
+            apps,
+            draft: Draft::new(Snapshot::from_raw(&screens), grid),
+            copy: None,
+            data_sizes: DataSizes::new(),
+            last_uses: LastUses::new(),
+            proposal: None,
+            plan: None,
+        };
+        work.make_copy(&screens, copies, now);
+        Ok(work)
+    }
+
+    /// Takes in a newer read of the screens, with a draft that starts from them.
+    pub(crate) fn see(
+        &mut self,
+        screens: &RawIconState,
+        copies: &BackupStore,
+        now: OffsetDateTime,
+    ) {
+        self.draft = Draft::new(Snapshot::from_raw(screens), self.draft.grid().clone());
+        self.proposal = None;
+        self.make_copy(screens, copies, now);
+    }
+
+    /// Looking at the screens does not depend on the copy. Writing and removing do, and both
+    /// check it by themselves.
+    fn make_copy(&mut self, screens: &RawIconState, copies: &BackupStore, now: OffsetDateTime) {
+        let copy = copies.save_if_new(&self.device, screens, BackupReason::Opened, now);
+        if let Err(error) = &copy {
+            tracing::warn!(code = error.code(), "the screens could not be copied");
+        }
+        self.copy = copy.ok();
+    }
+
+    /// Brings to this read what the person did over an older one of the same iPhone.
+    pub(crate) fn keep_from(&mut self, old: &Self, folder_name: &str) -> Result<(), CoreError> {
+        if old.draft.snapshot() == self.draft.snapshot() {
+            self.draft = old.draft.clone();
+        } else if old.draft.is_changed() {
+            let (layout, from) = (old.draft.layout(), old.draft.snapshot());
+            let layout = self.carry(layout, from, folder_name)?.layout;
+            self.draft.replace(&layout)?;
+        }
+        self.data_sizes.clone_from(&old.data_sizes);
+        self.last_uses.clone_from(&old.last_uses);
+        Ok(())
+    }
+
+    /// A layout of another read, made of what the iPhone has now.
+    pub(crate) fn carry(
+        &self,
+        layout: &Layout,
+        from: &Snapshot,
+        folder_name: &str,
+    ) -> Result<Carried, CoreError> {
+        let draft = &self.draft;
+        carry_over(layout, from, draft.snapshot(), draft.grid(), folder_name)
+    }
+
+    /// Tells the new draft, and takes back what was shown for approval.
+    pub(crate) fn after_a_change(&mut self) -> DraftView {
+        self.proposal = None;
+        self.draft_view()
+    }
+
+    pub(crate) fn home(&self) -> Home {
+        let items = self.draft.snapshot().items();
+        Home {
+            device: self.device.clone(),
+            grid: self.draft.grid().clone(),
+            items: items.map(|item| self.item_view(item)).collect(),
+            draft: self.draft_view(),
+            copy: self.copy.clone(),
+        }
+    }
+
+    pub(crate) fn draft_view(&self) -> DraftView {
+        let draft = &self.draft;
+        DraftView {
+            layout: draft.layout().clone(),
+            cells: draft.cells(),
+            problems: draft.problems(),
+            changed: draft.is_changed(),
+            can_undo: draft.can_undo(),
+            can_redo: draft.can_redo(),
+        }
+    }
+
+    pub(crate) fn name_of(&self, item: &Item) -> String {
+        self.draft.snapshot().name_of(item, &self.apps)
+    }
+
+    fn item_view(&self, item: &Item) -> ItemView {
+        let mut apps = self.apps.iter();
+        let app = apps.find(|app| item.bundle_id() == Some(&app.bundle_id));
+        ItemView {
+            id: item.id().clone(),
+            kind: item.kind(),
+            name: self.name_of(item),
+            size: item.size().clone(),
+            span: self.draft.grid().span(item.size()),
+            icon: item.icon_identifier().map(str::to_owned),
+            offloaded: app.is_some_and(|app| app.offloaded),
+        }
+    }
+}

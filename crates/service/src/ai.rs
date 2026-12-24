@@ -1,0 +1,191 @@
+//! The AI of each person. It only suggests: what it says goes to the draft or to the screen.
+
+use griddo_ai::{
+    AiError, ApiKey, Assistant, ModelChoice, Picture, Request, UsageReading, organize_question,
+};
+use griddo_core::organize::Wishes;
+
+use crate::{
+    failure::{Failure, ServiceError},
+    file::FileContent,
+    service::{Service, now},
+    vault::{Vault, VaultError},
+    view::{AiPreview, AiSuggestion, AiView},
+};
+
+impl Service {
+    /// The AI in use and what is left to set up. Keys never come back from here.
+    pub async fn ai(&self) -> Result<AiView, Failure> {
+        let settings = self.chosen().ai;
+        let provider = griddo_ai::provider(&settings.provider)?;
+        let key = self.key_of(&provider.id).await;
+        let has_key = matches!(key, Ok(Some(_)));
+        let model = settings.model(provider).map(str::to_owned);
+        let has_address = settings.address(provider).is_ok();
+        Ok(AiView {
+            providers: griddo_ai::providers().to_vec(),
+            provider: provider.id.clone(),
+            ready: model.is_some() && has_address && (has_key || !provider.needs_key),
+            model,
+            has_key,
+            can_keep_key: key.is_ok(),
+        })
+    }
+
+    /// Takes a key. When it is not to be kept, it lasts until the program closes and any other
+    /// that was kept is forgotten.
+    pub async fn set_ai_key(
+        &self,
+        provider: String,
+        key: String,
+        keep: bool,
+    ) -> Result<AiView, Failure> {
+        let provider = &griddo_ai::provider(&provider)?.id;
+        let key = ApiKey::new(&key).ok_or(AiError::NoKey)?;
+        if keep {
+            self.ask_vault(move |vault| vault.set(provider, &key))
+                .await?;
+            self.passing_keys.forget(provider)?;
+        } else {
+            self.passing_keys.set(provider, &key)?;
+            // Without a password manager there is nothing kept to forget.
+            drop(self.ask_vault(|vault| vault.forget(provider)).await);
+        }
+        self.ai().await
+    }
+
+    pub async fn forget_ai_key(&self, provider: String) -> Result<AiView, Failure> {
+        let provider = &griddo_ai::provider(&provider)?.id;
+        self.passing_keys.forget(provider)?;
+        self.ask_vault(|vault| vault.forget(provider)).await?;
+        self.ai().await
+    }
+
+    /// The models that the key gives access to.
+    pub async fn ai_models(&self) -> Result<Vec<ModelChoice>, Failure> {
+        let assistant = self.assistant().await?;
+        self.unless_given_up(async { Ok(assistant.models().await?) })
+            .await
+    }
+
+    /// Everything that [`Service::ai_organize`] would send. Nothing is sent, so no key is needed.
+    pub async fn ai_preview(&self, wishes: Wishes, words: String) -> Result<AiPreview, Failure> {
+        let settings = self.chosen().ai;
+        let provider = griddo_ai::provider(&settings.provider)?;
+        let work = self.work().await?;
+        let question = organize_question(&Request {
+            snapshot: work.draft.snapshot(),
+            layout: work.draft.layout(),
+            apps: &work.apps,
+            grid: work.draft.grid(),
+            wishes: &wishes,
+            words: &words,
+            language: self.language(),
+        });
+        Ok(AiPreview {
+            provider: provider.name.clone(),
+            address: settings.address(provider)?,
+            model: settings.model(provider).map(str::to_owned),
+            instructions: question.instructions,
+            text: question.text,
+        })
+    }
+
+    /// Asks the AI for a layout, which becomes one more step of the draft.
+    pub async fn ai_organize(
+        &self,
+        wishes: Wishes,
+        words: String,
+    ) -> Result<AiSuggestion, Failure> {
+        let assistant = self.assistant().await?;
+        // The answer may take minutes, and the rest of the program does not wait for it.
+        let work = self.work().await?;
+        let (device, draft) = (work.device.id.clone(), work.draft.clone());
+        let apps = work.apps.clone();
+        drop(work);
+        let request = Request {
+            snapshot: draft.snapshot(),
+            layout: draft.layout(),
+            apps: &apps,
+            grid: draft.grid(),
+            wishes: &wishes,
+            words: &words,
+            language: self.language(),
+        };
+        let suggestion = async { Ok(griddo_ai::organize(&*assistant, &request).await?) };
+        let suggestion = self.unless_given_up(suggestion).await?;
+
+        let mut work = self.work().await?;
+        if work.device.id != device {
+            return Err(ServiceError::Cancelled.into());
+        }
+        let carried = work.carry(&suggestion.layout, draft.snapshot(), self.folder_name())?;
+        work.draft.replace(&carried.layout)?;
+        Ok(AiSuggestion {
+            draft: work.after_a_change(),
+            summary: suggestion.summary,
+            forgotten: suggestion.forgotten,
+            tokens: suggestion.tokens,
+        })
+    }
+
+    /// Asks the AI to read pictures of the storage screen. The person checks what it read
+    /// before anything uses it.
+    pub async fn ai_read_usage(&self, files: Vec<FileContent>) -> Result<UsageReading, Failure> {
+        let pictures = files
+            .into_iter()
+            .map(|file| Picture::new(file.into_bytes()))
+            .collect::<Result<_, _>>()?;
+        let assistant = self.assistant().await?;
+        let apps = self.work().await?.apps.clone();
+        let today = now().date();
+        let reading = griddo_ai::read_usage(&*assistant, pictures, &apps, today);
+        self.unless_given_up(async { Ok(reading.await?) }).await
+    }
+
+    /// Gives up on the AI, whatever it is doing.
+    pub async fn ai_cancel(&self) -> Result<(), Failure> {
+        self.given_up.notify_waiters();
+        Ok(())
+    }
+
+    async fn unless_given_up<T>(
+        &self,
+        work: impl Future<Output = Result<T, Failure>>,
+    ) -> Result<T, Failure> {
+        tokio::select! {
+            result = work => result,
+            () = self.given_up.notified() => Err(ServiceError::Cancelled.into()),
+        }
+    }
+
+    async fn assistant(&self) -> Result<Box<dyn Assistant>, Failure> {
+        let settings = self.chosen().ai;
+        let provider = griddo_ai::provider(&settings.provider)?;
+        // An AI on the computer itself needs neither a key nor the password manager.
+        let key = match self.key_of(&provider.id).await {
+            Err(_) if !provider.needs_key => None,
+            key => key?,
+        };
+        Ok(griddo_ai::connect(&settings, key.as_ref())?)
+    }
+
+    async fn key_of(&self, provider: &'static str) -> Result<Option<ApiKey>, VaultError> {
+        match self.passing_keys.get(provider)? {
+            Some(key) => Ok(Some(key)),
+            None => self.ask_vault(|vault| vault.get(provider)).await,
+        }
+    }
+
+    /// The password manager may open a window of its own and wait for the person.
+    async fn ask_vault<T: Send + 'static>(
+        &self,
+        question: impl FnOnce(&dyn Vault) -> Result<T, VaultError> + Send + 'static,
+    ) -> Result<T, VaultError> {
+        let vault = self.vault.clone();
+        match tokio::task::spawn_blocking(move || question(&*vault)).await {
+            Ok(answer) => answer,
+            Err(error) => Err(VaultError::new(error)),
+        }
+    }
+}

@@ -1,0 +1,183 @@
+//! Sending the draft to the iPhone and going back.
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use common::{Desk, app, move_to_last_screen, screens_of};
+use griddo_core::{backup::BackupReason, item::ItemId, write::WriteStep};
+use griddo_service::{Event, WriteOutcome};
+use griddo_simulator::Fault;
+use pretty_assertions::assert_eq;
+
+const WAZE: &str = "com.waze.iphone";
+
+/// An open iPhone with one app moved in the draft.
+async fn desk_with_a_change() -> Desk {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let edit = move_to_last_screen(&home, WAZE);
+    desk.service.edit(edit).await.unwrap();
+    desk
+}
+
+#[tokio::test]
+async fn a_proposal_tells_everything_before_the_person_decides() {
+    let desk = desk_with_a_change().await;
+
+    let proposal = desk.service.propose().await.unwrap();
+
+    assert_eq!(proposal.changes.len(), 1);
+    assert_eq!(proposal.widgets.len(), 3);
+    let mut names = proposal.coming_back;
+    names.sort_unstable();
+    let expected = ["Clube de Vinhos", "Loja de Sapatos", "Quiz da Firma"];
+    assert_eq!(names, expected);
+}
+
+#[tokio::test]
+async fn nothing_is_written_without_the_approval_of_that_very_proposal() {
+    let desk = desk_with_a_change().await;
+    let write = async |fingerprint: &str| {
+        let failure = desk.service.write(fingerprint.to_owned()).await;
+        assert_eq!(failure.unwrap_err().code, "write.notApproved");
+    };
+
+    write("").await;
+    let proposal = desk.service.propose().await.unwrap();
+    write("another").await;
+    desk.service.undo().await.unwrap();
+    desk.service.redo().await.unwrap();
+    write(&proposal.fingerprint).await;
+
+    assert_eq!(desk.iphone.writes(), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_write_shows_what_the_iphone_has_now() {
+    let desk = desk_with_a_change().await;
+    let mut events = desk.service.events();
+    let proposal = desk.service.propose().await.unwrap();
+
+    let written = desk.service.write(proposal.fingerprint).await.unwrap();
+
+    assert_eq!(written.outcome, WriteOutcome::Done);
+    assert_eq!(written.backup.reason, BackupReason::Opened);
+    let home = &written.home;
+    assert!(!home.draft.changed && !home.draft.can_undo);
+    assert_eq!(screens_of(&home.draft.layout, WAZE), [4]);
+    assert_eq!(written.came_back.len(), 4);
+    let is_shown = |id: &ItemId| home.items.iter().any(|item| item.id == *id);
+    assert!(written.came_back.iter().all(is_shown));
+    let mut steps = Vec::new();
+    while let Ok(Event::Write { step }) = events.try_recv() {
+        steps.push(step);
+    }
+    let expected = [WriteStep::Reading, WriteStep::Copying, WriteStep::Writing];
+    assert_eq!(steps[..3], expected);
+    assert_eq!(steps[3], WriteStep::Checking { read: 1 });
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_same_yes_is_good_after_unlocking_the_iphone() {
+    let desk = desk_with_a_change().await;
+    desk.iphone.add_fault(Fault::Locked);
+    let fingerprint = desk.service.propose().await.unwrap().fingerprint;
+
+    let failure = desk.service.write(fingerprint.clone()).await.unwrap_err();
+    desk.iphone.clear_faults();
+    let written = desk.service.write(fingerprint).await.unwrap();
+
+    assert_eq!(failure.code, "device.locked");
+    assert_eq!(written.outcome, WriteOutcome::Done);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_ignored_write_keeps_the_draft_to_try_again() {
+    let desk = desk_with_a_change().await;
+    desk.iphone.add_fault(Fault::IgnoresWrites);
+    let proposal = desk.service.propose().await.unwrap();
+
+    let written = desk.service.write(proposal.fingerprint).await.unwrap();
+
+    assert_eq!(written.outcome, WriteOutcome::Ignored);
+    assert!(written.home.draft.changed);
+    assert_eq!(screens_of(&written.home.draft.layout, WAZE), [4]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_different_result_says_what_is_not_as_asked() {
+    let desk = desk_with_a_change().await;
+    desk.iphone.add_fault(Fault::MovesTheLastItem);
+    let proposal = desk.service.propose().await.unwrap();
+
+    let written = desk.service.write(proposal.fingerprint).await.unwrap();
+
+    assert_eq!(written.outcome, WriteOutcome::Different);
+    assert!(!written.differences.is_empty());
+    assert_eq!(written.missing, [] as [String; 0]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn after_a_pulled_cable_the_next_read_tells_whether_it_was_written() {
+    for (fault, arrived) in [
+        (Fault::DropsAfterWrite, true),
+        (Fault::DropsBeforeWrite, false),
+    ] {
+        let desk = desk_with_a_change().await;
+        desk.iphone.add_fault(fault);
+        let proposal = desk.service.propose().await.unwrap();
+
+        let failure = desk.service.write(proposal.fingerprint).await.unwrap_err();
+        assert_eq!(failure.code, "write.unconfirmed");
+        desk.iphone.clear_faults();
+        desk.iphone.set_connected(true);
+        let home = desk.connect().await;
+
+        assert_eq!(home.draft.changed, !arrived);
+        assert_eq!(screens_of(&home.draft.layout, WAZE), [4]);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_copy_goes_to_the_draft_and_the_person_writes_it() {
+    let desk = desk_with_a_change().await;
+    let proposal = desk.service.propose().await.unwrap();
+    let written = desk.service.write(proposal.fingerprint).await.unwrap();
+    let writes = desk.iphone.writes();
+
+    let restored = desk.service.restore(written.backup.id).await.unwrap();
+
+    assert_eq!(desk.iphone.writes(), writes);
+    assert_eq!(screens_of(&restored.draft.layout, WAZE), [0]);
+    assert_eq!(restored.gone, [] as [String; 0]);
+    let wine = app("com.example.clubedevinhos");
+    assert!(restored.added.contains(&wine), "{:?}", restored.added);
+    let undone = desk.service.undo().await.unwrap();
+    assert_eq!(undone.layout, written.home.draft.layout);
+}
+
+#[tokio::test]
+async fn a_file_of_the_original_script_becomes_a_copy() {
+    let desk = Desk::new();
+    desk.connect().await;
+    let file = desk.iphone.screens().to_plist_bytes().unwrap();
+
+    let backup = desk.service.import_backup(file.into()).await.unwrap();
+
+    assert_eq!(backup.reason, BackupReason::Imported);
+    let list = desk.service.backups().await.unwrap();
+    assert_eq!(list.backups.len(), 2);
+    let folder = desk.folder.path().to_string_lossy();
+    assert!(list.folder.starts_with(&*folder));
+}
+
+#[tokio::test]
+async fn the_person_can_make_a_copy_at_any_time() {
+    let desk = Desk::new();
+    desk.connect().await;
+
+    let backup = desk.service.save_backup().await.unwrap();
+
+    assert_eq!(backup.reason, BackupReason::Asked);
+}

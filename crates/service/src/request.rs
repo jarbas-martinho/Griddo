@@ -1,0 +1,116 @@
+//! The requests as they travel.
+
+use std::{collections::BTreeMap, fmt};
+
+use griddo_ai::{ModelChoice, UsageReading};
+use griddo_core::{
+    backup::{Backup, BackupId},
+    cleanup::{CleanupApp, LastUse},
+    device::{DataSizes, DetectedDevice, DeviceId},
+    edit::Edit,
+    organize::{OrganizeOptions, Wishes},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::{
+    failure::{Failure, ServiceError},
+    file::FileContent,
+    service::Service,
+    settings::Settings,
+    view::{
+        AiPreview, AiSuggestion, AiView, BackupsView, DraftView, Home, PlanView, ProposalView,
+        Removed, Restored, Written,
+    },
+};
+
+/// Writes, for each method of the service, the request that calls it and the reply that it gives.
+macro_rules! requests {
+    ($(
+        $request:ident $({ $($field:ident: $type:ty),+ })? => $method:ident -> $reply:ty;
+    )+) => {
+        /// What the interface can ask for. Each one is a method of [`Service`].
+        #[derive(Clone, Deserialize)]
+        #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+        #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+        pub enum Request {
+            $($request $({ $($field: $type),+ })?),+
+        }
+
+        /// Shows only the name: there may be keys, names of apps and pictures in the rest.
+        impl fmt::Debug for Request {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str(match self {
+                    $(Self::$request { .. } => stringify!($request)),+
+                })
+            }
+        }
+
+        impl Service {
+            /// Answers a request, whatever brought it.
+            pub async fn answer(&self, request: Request) -> Result<Value, Failure> {
+                match request {
+                    $(Request::$request $({ $($field),+ })? => {
+                        let reply: $reply = self.$method($($($field),+)?).await?;
+                        to_json(&reply)
+                    })+
+                }
+            }
+        }
+
+        /// The reply to each request.
+        #[cfg(feature = "ts")]
+        #[derive(ts_rs::TS)]
+        #[ts(export, rename_all = "camelCase")]
+        #[expect(dead_code, reason = "only the TypeScript version is used")]
+        struct Replies {
+            $($method: $reply),+
+        }
+    };
+}
+
+requests! {
+    Devices => devices -> Vec<DetectedDevice>;
+    Connect { id: DeviceId } => connect -> Home;
+    StartDemo => start_demo -> Home;
+    Disconnect => disconnect -> ();
+    Refresh => refresh -> Home;
+    Icon { identifier: String } => icon -> String;
+    Wallpaper => wallpaper -> Option<String>;
+
+    Edit { edit: Edit } => edit -> DraftView;
+    Undo => undo -> DraftView;
+    Redo => redo -> DraftView;
+    Reset => reset -> DraftView;
+    GuessWishes => guess_wishes -> Wishes;
+    Organize { wishes: Wishes, options: OrganizeOptions } => organize -> DraftView;
+
+    Propose => propose -> ProposalView;
+    Write { fingerprint: String } => write -> Written;
+    Backups => backups -> BackupsView;
+    SaveBackup => save_backup -> Backup;
+    ImportBackup { file: FileContent } => import_backup -> Backup;
+    Restore { id: BackupId } => restore -> Restored;
+
+    Cleanup => cleanup -> Vec<CleanupApp>;
+    SetLastUses { uses: BTreeMap<String, Option<LastUse>> } => set_last_uses -> Vec<CleanupApp>;
+    MeasureData { bundle_ids: Vec<String> } => measure_data -> DataSizes;
+    PlanRemoval { chosen: Vec<String>, warned: Vec<String> } => plan_removal -> PlanView;
+    Remove { fingerprint: String } => remove -> Removed;
+
+    Settings => settings -> Settings;
+    SaveSettings { settings: Settings } => save_settings -> Settings;
+
+    Ai => ai -> AiView;
+    SetAiKey { provider: String, key: String, keep: bool } => set_ai_key -> AiView;
+    ForgetAiKey { provider: String } => forget_ai_key -> AiView;
+    AiModels => ai_models -> Vec<ModelChoice>;
+    AiPreview { wishes: Wishes, words: String } => ai_preview -> AiPreview;
+    AiOrganize { wishes: Wishes, words: String } => ai_organize -> AiSuggestion;
+    AiReadUsage { files: Vec<FileContent> } => ai_read_usage -> UsageReading;
+    AiCancel => ai_cancel -> ();
+}
+
+fn to_json(reply: &impl Serialize) -> Result<Value, Failure> {
+    Ok(serde_json::to_value(reply).map_err(ServiceError::BadReply)?)
+}

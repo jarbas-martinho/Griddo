@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import type { CleanupApp, Edit } from '../service/types';
-import { draftOf, fails, FakeService, homeOf, layoutOf, settle } from '../test/fake';
+import type { Edit } from '../service/types';
+import { draftOf, fails, FakeService, homeOf, installed, layoutOf, settle } from '../test/fake';
 import { canEdit, dropOnto, edit, makeFolder, moveScreen, moveTo, nudge, redo, renameFolder, sortScreen, takeOut, undo, ungroup } from './draft';
 import { arrive } from './phone';
 import { get, patch, set } from './store';
@@ -147,11 +147,7 @@ describe('folders', () => {
 });
 
 test('a screen in the order of use has the most recent first and leaves folders at the end', async () => {
-  const app = (bundleId: string, date: string | null): CleanupApp => ({
-    bundleId: `com.example.${bundleId}`, name: bundleId, subject: '', offloaded: false, appBytes: null, dataBytes: null, protection: null, suggestion: null,
-    lastUse: date === null ? null : { type: 'on', date },
-  });
-  set({ apps: [app('mail', '2026-12-01'), app('maps', '2026-12-20')] });
+  set({ apps: [installed('mail', { lastUse: { type: 'on', date: '2026-12-01' } }), installed('maps', { lastUse: { type: 'on', date: '2026-12-20' } })] });
   await sortScreen(0);
   expect(edits()).toEqual<Edit[]>([
     { type: 'move', picked: [{ type: 'item', id: 'maps' }, { type: 'item', id: 'mail' }, { type: 'folder', id: 'Play#1' }], to: { type: 'screen', screen: 0, index: 0 } },

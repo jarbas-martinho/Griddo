@@ -100,6 +100,7 @@ fn never_suggests_a_protected_app_and_says_why() {
 
     assert_eq!(review[0].protection, Some(Protection::Bank));
     assert_eq!(review[0].suggestion, None);
+    assert_eq!(review[0].idle, Some(CleanupReason::NeverUsed));
     assert_eq!(review[0].last_use, Some(LastUse::Never));
 }
 

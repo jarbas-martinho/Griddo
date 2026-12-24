@@ -1,9 +1,30 @@
 import { ask } from '../service';
+import type { CleanupApp } from '../service/types';
 import { get, set } from './store';
+
+/** Small groups, because the iPhone may take seconds with each one. */
+const GROUP = 8;
+
+const isOpen = (device: string | undefined) => device !== undefined && get().home?.device.id === device;
 
 /** Reads the installed apps again, with what is known about each one. */
 export async function reviewApps(): Promise<void> {
   const device = get().home?.device.id;
+  if (device === undefined) return;
   const apps = await ask({ type: 'cleanup' });
-  if (get().home?.device.id === device) set({ apps });
+  if (isOpen(device)) set({ apps });
+}
+
+const busy = () => get().writing.state === 'running' || get().clean.state === 'running';
+
+/** Asks for the size of what is inside of each app, in the order of the list. It stops when the iPhone gets busy. */
+export async function measureApps(): Promise<void> {
+  const device = get().home?.device.id;
+  const left = (get().apps ?? []).filter(({ dataBytes }) => dataBytes === null).map(({ bundleId }) => bundleId);
+  while (left.length && isOpen(device) && !busy()) {
+    const sizes = await ask({ type: 'measureData', bundleIds: left.splice(0, GROUP) });
+    if (!isOpen(device)) return;
+    const known = (app: CleanupApp) => ({ ...app, dataBytes: sizes[app.bundleId] ?? app.dataBytes });
+    set(({ apps }) => ({ apps: apps && apps.map(known) }));
+  }
 }

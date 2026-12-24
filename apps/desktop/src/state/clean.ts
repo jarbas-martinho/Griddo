@@ -1,0 +1,118 @@
+import { ask, type ServiceError } from '../service';
+import type { CleanupApp } from '../service/types';
+import { complain } from './messages';
+import { see } from './phone';
+import { saveSettings } from './settings';
+import { CLEAN, type Clean, type CleanSort, get, patch, set, type State, texts } from './store';
+import { mark } from './usage';
+
+const DAYS = 7;
+
+export const totalBytes = (apps: CleanupApp[]): number => apps.reduce((sum, { appBytes, dataBytes }) => sum + (appBytes ?? 0) + (dataBytes ?? 0), 0);
+
+/** What may leave: what looks unused, and what the person put on the list. */
+export const suggested = ({ apps, clean: { added } }: State): CleanupApp[] =>
+  (apps ?? []).filter(({ bundleId, suggestion }) => suggestion !== null || added.includes(bundleId));
+
+/** What leaves if the person says yes now. */
+export const chosen = (state: State): CleanupApp[] => suggested(state).filter(({ bundleId }) => !state.clean.off.includes(bundleId));
+
+/** What looks unused but is of a kind that Griddo never suggests. */
+export const protectedIdle = ({ apps, clean: { added } }: State): CleanupApp[] =>
+  (apps ?? []).filter(({ bundleId, protection, idle }) => protection !== null && idle !== null && !added.includes(bundleId));
+
+/** A number that grows with time. An app without any use comes before the others. */
+const usedAt = ({ lastUse }: CleanupApp) => (lastUse?.type === 'on' ? Date.parse(lastUse.date) : 0);
+
+const byColumn: Record<CleanSort, (one: CleanupApp, other: CleanupApp) => number> = {
+  name: (one, other) => texts().compare(one.name, other.name),
+  subject: (one, other) => texts().compare(one.subject, other.subject),
+  size: (one, other) => totalBytes([one]) - totalBytes([other]),
+  last: (one, other) => usedAt(other) - usedAt(one),
+};
+
+/** The list in the order of the chosen column. What iOS already took away has a group of its own at the end. */
+export function sorted(state: State): CleanupApp[] {
+  const { sort, down } = state.clean;
+  const compare = byColumn[sort];
+  return suggested(state).sort((one, other) => Number(one.offloaded) - Number(other.offloaded) || (down ? compare(other, one) : compare(one, other)));
+}
+
+/** Orders by a column. The same one again turns the order around. */
+export const sortBy = (sort: CleanSort): void => patch('clean', (clean) => ({
+  sort, down: clean.sort === sort ? !clean.down : sort === 'size' || sort === 'last',
+}));
+
+/** Checks or unchecks some apps. A protected one that is unchecked leaves the list. */
+export const toggle = (ids: string[], on: boolean): void => patch('clean', ({ off, added }) => {
+  const protectedOnes = (get().apps ?? []).filter(({ protection }) => protection !== null).map(({ bundleId }) => bundleId);
+  const leaves = (id: string) => !on && ids.includes(id) && protectedOnes.includes(id);
+  const others = off.filter((id) => !ids.includes(id));
+  return { off: on ? others : [...others, ...ids.filter((id) => !leaves(id))], added: added.filter((id) => !leaves(id)) };
+});
+
+/** Puts a protected app on the list. Only the person does it. */
+export const include = (bundleId: string): void => patch('clean', ({ off, added }) => ({
+  off: off.filter((id) => id !== bundleId), added: [...added.filter((id) => id !== bundleId), bundleId],
+}));
+
+/** Puts on the list an app that the person no longer wants. */
+export async function markForRemoval(bundleId: string): Promise<void> {
+  if (get().usage.marks[bundleId] !== 'no') await mark(bundleId, 'no');
+  if (get().apps?.some((app) => app.bundleId === bundleId && app.protection !== null)) include(bundleId);
+  else toggle([bundleId], true);
+}
+
+/** Changes how long an app may be idle. The list starts over. */
+export async function setIdleWeeks(weeks: number): Promise<void> {
+  const { cleanup } = get().settings;
+  patch('clean', { off: [], added: [] });
+  await saveSettings({ cleanup: { ...cleanup, unusedDays: weeks * DAYS } });
+}
+
+/** Shows exactly what would leave, for the person to say yes or no. */
+export async function prepareRemoval(): Promise<void> {
+  const picked = chosen(get()).map(({ bundleId }) => bundleId);
+  const apps = sorted(get()).filter(({ bundleId }) => picked.includes(bundleId));
+  try {
+    const plan = await ask({
+      type: 'planRemoval',
+      chosen: apps.map(({ bundleId }) => bundleId),
+      warned: apps.filter(({ protection }) => protection !== null).map(({ bundleId }) => bundleId),
+    });
+    patch('clean', { plan, problem: null });
+    set({ dialog: 'clean' });
+  } catch (problem) {
+    complain(problem as ServiceError);
+  }
+}
+
+/** Removes what the person said yes to, which is the list of the dialog and nothing else. */
+export async function remove(): Promise<void> {
+  const { plan, state } = get().clean;
+  if (!plan || state === 'running') return;
+  set({ dialog: null });
+  patch('clean', { state: 'running', step: null, stopping: false, problem: null, result: null });
+  try {
+    const result = await ask({ type: 'remove', fingerprint: plan.fingerprint });
+    patch('clean', { state: 'done', step: null, result });
+    if (result.home) see(result.home);
+    // It could not be read after the removal, so what is on the board is old.
+    else set({ link: { type: 'searching', problem: null } });
+  } catch (problem) {
+    patch('clean', { state: 'list', step: null, plan: null, problem: problem as ServiceError });
+  }
+}
+
+/** Lets the app of the moment finish leaving and keeps the others. */
+export async function stopRemoval(): Promise<void> {
+  if (get().clean.state !== 'running' || get().clean.stopping) return;
+  patch('clean', { stopping: true });
+  await ask({ type: 'stopRemoval' }).catch((problem: unknown) => { complain(problem as ServiceError); });
+}
+
+/** Whether something left this iPhone since it was opened. */
+export const hasCleaned = ({ cleaned, result }: Clean): boolean => cleaned || (result?.apps.some(({ fate }) => fate.type === 'removed') ?? false);
+
+/** Leaves the result behind and goes back to the list. */
+export const finishCleaning = (): void => patch('clean', (clean) => ({ ...CLEAN, sort: clean.sort, down: clean.down, cleaned: hasCleaned(clean) }));

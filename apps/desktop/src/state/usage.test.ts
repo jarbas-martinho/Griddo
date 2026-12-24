@@ -1,0 +1,133 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { UsageReading } from '../service/types';
+import { AI, fails, FakeService, homeOf, installed, settle } from '../test/fake';
+import { arrive } from './phone';
+import { get, patch, set } from './store';
+import { addPictures, answerByHand, correct, mark, protect, readPictures, removePicture, undated, acceptReading } from './usage';
+
+const picture = (name: string, type = 'image/png') => new File([new Uint8Array([1, 2, 3])], name, { type });
+const reading: UsageReading = {
+  apps: [
+    { bundleId: 'com.example.mail', name: 'Mail', lastUse: { type: 'on', date: '2026-12-20' } },
+    { bundleId: 'com.example.maps', name: 'Maps', lastUse: { type: 'on', date: '2016-01-01' } },
+  ],
+  unclear: ['Chess'], tokens: { input: 10, output: 5 },
+};
+let service: FakeService;
+
+beforeEach(async () => {
+  service = new FakeService({ cleanup: [installed('mail'), installed('maps'), installed('chess')], aiReadUsage: reading });
+  arrive(homeOf());
+  await settle();
+  set({ ai: { ...AI, hasKey: true, ready: true } });
+});
+
+describe('the pictures', () => {
+  test('are kept until the person sends them', async () => {
+    await addPictures([picture('one.png'), picture('two.jpg', 'image/jpeg')]);
+    expect(get().usage).toMatchObject({ state: 'pictures', pictures: [{ name: 'one.png', base64: 'AQID', source: 'data:image/png;base64,AQID' }, { name: 'two.jpg' }] });
+    expect(service.requests('aiReadUsage')).toEqual([]);
+
+    removePicture(get().usage.pictures[0]?.id ?? '');
+    expect(get().usage.pictures.map(({ name }) => name)).toEqual(['two.jpg']);
+    removePicture(get().usage.pictures[0]?.id ?? '');
+    expect(get().usage.state).toBe('start');
+  });
+
+  test('have to be of a kind that can be read, and not too many', async () => {
+    set((state) => ({ settings: { ...state.settings, pictures: { longestSide: 1600, most: 2 } } }));
+    await addPictures([picture('one.heic', 'image/heic')]);
+    expect(get().usage.pictures).toEqual([]);
+    expect(get().toast?.text).toBe('Só dá para ler imagens PNG, JPEG ou WebP.');
+
+    await addPictures([picture('one.png'), picture('two.png'), picture('three.png')]);
+    expect(get().usage.pictures.map(({ name }) => name)).toEqual(['one.png', 'two.png']);
+    expect(get().toast?.text).toContain('2');
+  });
+
+  test('ask for a key first when there is none', async () => {
+    set({ ai: AI });
+    await addPictures([picture('one.png')]);
+    await readPictures();
+    expect(get().dialog).toBe('key');
+    expect(service.requests('aiReadUsage')).toEqual([]);
+  });
+
+  test('that could not be read are still there to try again', async () => {
+    service.answers.aiReadUsage = fails('ai.cannotSee');
+    await addPictures([picture('one.png')]);
+    await readPictures();
+    expect(get().usage).toMatchObject({ state: 'pictures', problem: { code: 'ai.cannotSee' }, pictures: [{ name: 'one.png' }] });
+  });
+});
+
+describe('what the AI read', () => {
+  beforeEach(async () => {
+    await addPictures([picture('one.png')]);
+    await readPictures();
+  });
+
+  test('waits for the person to check it', () => {
+    expect(service.requests('aiReadUsage')).toEqual([{ type: 'aiReadUsage', files: ['AQID'] }]);
+    expect(get().usage).toMatchObject({ state: 'check', read: reading });
+    expect(service.requests('setLastUses')).toEqual([]);
+  });
+
+  test('is used as the person corrected it', async () => {
+    service.answers.setLastUses = [installed('mail', { lastUse: { type: 'on', date: '2026-12-21' } }), installed('maps'), installed('chess')];
+    correct('com.example.mail', '2026-12-21');
+    correct('com.example.maps', null);
+    await acceptReading();
+    expect(service.requests('setLastUses')).toEqual([{ type: 'setLastUses', uses: { 'com.example.mail': { type: 'on', date: '2026-12-21' } } }]);
+    expect(get().usage.state).toBe('answers');
+    expect(undated(get()).map(({ name }) => name)).toEqual(['Maps', 'Chess']);
+  });
+});
+
+describe('answers by hand', () => {
+  test('need no picture', () => {
+    answerByHand();
+    expect(get().usage.state).toBe('answers');
+    expect(undated(get())).toHaveLength(3);
+  });
+
+  test('count as used today, or as never used, and can be taken back', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 24, 23, 30), toFake: ['Date'] });
+    service.answers.setLastUses = ({ uses }) => [installed('mail', { lastUse: uses['com.example.mail'] ?? null }), installed('maps')];
+    await mark('com.example.mail', 'yes');
+    expect(service.requests('setLastUses').at(-1)?.uses).toEqual({ 'com.example.mail': { type: 'on', date: '2026-12-24' } });
+    expect(undated(get()).map(({ name }) => name)).toEqual(['Mail', 'Maps']);
+
+    await mark('com.example.mail', 'no');
+    expect(service.requests('setLastUses').at(-1)?.uses).toEqual({ 'com.example.mail': { type: 'never' } });
+    expect(get().usage.marks).toEqual({ 'com.example.mail': 'no' });
+
+    await mark('com.example.mail', 'no');
+    expect(service.requests('setLastUses').at(-1)?.uses).toEqual({ 'com.example.mail': null });
+    expect(get().usage.marks).toEqual({});
+    vi.useRealTimers();
+  });
+
+  test('that could not be kept say so', async () => {
+    service.answers.setLastUses = fails('service.noIphone');
+    await mark('com.example.mail', 'yes');
+    expect(get().usage.marks).toEqual({});
+    expect(get().toast?.text).toBe('Ligue um iPhone primeiro.');
+  });
+});
+
+test('an app that can never leave is protected from now on, and may be let go', async () => {
+  service.answers.saveSettings = ({ settings }) => settings;
+  await protect('com.example.chess', true);
+  expect(get().settings.protections.bundleIds).toEqual(['com.example.chess']);
+  await protect('com.example.chess', false);
+  expect(get().settings.protections.bundleIds).toEqual([]);
+  expect(service.requests('cleanup').length).toBeGreaterThan(2);
+});
+
+test('a question about another iPhone does not reach this one', async () => {
+  patch('usage', { marks: { 'com.example.mail': 'yes' } });
+  arrive(homeOf({ device: { id: 'B', connection: 'usb', name: 'iPhone B', productType: 'iPhone17,1', iosVersion: '27.3' } }));
+  await settle();
+  expect(get().usage).toMatchObject({ state: 'start', marks: {} });
+});

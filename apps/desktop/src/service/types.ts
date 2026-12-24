@@ -50,6 +50,7 @@ export type { Settings } from '../bindings/Settings';
 export type { Theme } from '../bindings/Theme';
 export type { Tokens } from '../bindings/Tokens';
 export type { UsageReading } from '../bindings/UsageReading';
+export type { UsedApp } from '../bindings/UsedApp';
 export type { Wishes } from '../bindings/Wishes';
 export type { WriteOutcome } from '../bindings/WriteOutcome';
 export type { WriteStep } from '../bindings/WriteStep';

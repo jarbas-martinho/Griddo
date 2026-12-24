@@ -81,6 +81,9 @@ pub struct CleanupApp {
     pub last_use: Option<LastUse>,
     /// Why Griddo does not suggest it, whatever the last use.
     pub protection: Option<Protection>,
+    /// Why it looks unused, whether it is protected or not.
+    pub idle: Option<CleanupReason>,
+    /// The same reason, and nothing for a protected app.
     pub suggestion: Option<CleanupReason>,
 }
 
@@ -109,10 +112,8 @@ pub fn review(
         .map(|app| {
             let last_use = last_uses.get(&app.bundle_id).copied();
             let protection = protections.of(app);
-            let suggestion = match protection {
-                Some(_) => None,
-                None => suggestion(app, last_use, policy, today),
-            };
+            let idle = idle(app, last_use, policy, today);
+            let suggestion = idle.filter(|_| protection.is_none());
             CleanupApp {
                 bundle_id: app.bundle_id.clone(),
                 name: app.name.clone(),
@@ -122,6 +123,7 @@ pub fn review(
                 data_bytes: data_sizes.get(&app.bundle_id).copied(),
                 last_use,
                 protection,
+                idle,
                 suggestion,
             }
         })
@@ -136,7 +138,7 @@ pub fn review(
     review
 }
 
-fn suggestion(
+fn idle(
     app: &InstalledApp,
     last_use: Option<LastUse>,
     policy: CleanupPolicy,

@@ -3,8 +3,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { preferredLanguage, translator, type Translator } from '../i18n';
 import type { ServiceError } from '../service';
 import type {
-  AiView, BackupLook, BackupsView, CleanupApp, Condition, DetectedDevice, Home, ItemView, Layout, PlanView, ProposalView,
-  RemovalStep, Removed, ScreensView, Settings, UsageReading, Wishes, Written, WriteStep,
+  AiPreview, AiView, BackupLook, BackupsView, CleanupApp, Condition, DetectedDevice, Home, ItemView, Layout, PlanView, ProposalView,
+  LastUse, ModelChoice, RemovalStep, Removed, ScreensView, Settings, UsageReading, UsedApp, Wishes, Written, WriteStep,
 } from '../service/types';
 
 export const STEPS = ['connect', 'copy', 'usage', 'clean', 'screens', 'write'] as const;
@@ -64,12 +64,14 @@ export interface Picture {
   source: string;
 }
 
+/** What the AI read. The person may correct a date, or take it out. */
+export type Reading = Omit<UsageReading, 'apps'> & { apps: (Omit<UsedApp, 'lastUse'> & { lastUse: LastUse | null })[] };
+
 export interface Usage {
   /** `check` waits for the person to look at what the AI read, and `answers` is for the questions. */
   state: 'start' | 'pictures' | 'reading' | 'check' | 'answers';
   pictures: Picture[];
-  /** What the AI read. The person may correct it before it is used. */
-  read: UsageReading | null;
+  read: Reading | null;
   problem: ServiceError | null;
   /** Answers given by hand to "Do you still use it?". */
   marks: Record<string, 'yes' | 'no'>;
@@ -90,6 +92,8 @@ export interface Clean {
   stopping: boolean;
   problem: ServiceError | null;
   result: Removed | null;
+  /** Whether something already left this iPhone since it was opened. */
+  cleaned: boolean;
 }
 
 export interface Suggestion {
@@ -105,16 +109,23 @@ export interface Suggestion {
   forgotten: string[];
   /** The draft from before, or `null` when nothing changed. */
   before: Layout | null;
+  /** Everything that the AI would get, for the person to read. */
+  sent: AiPreview | null;
 }
 
 export interface Writing {
   /** Whether the draft came from a copy. */
   job: 'apply' | 'restore';
-  state: 'review' | 'running' | 'done' | 'failed';
+  /** Whether the copy put one more step in the draft, to be undone if the person gives up. */
+  undoable: boolean;
+  state: 'checking' | 'review' | 'running' | 'done' | 'failed';
+  /** What would be written. Without one after the check, there is nothing to write or there is a problem. */
   proposal: ProposalView | null;
   step: WriteStep | null;
   problem: ServiceError | null;
+  /** `null` in the end means that the iPhone already had the screens. */
   result: Written | null;
+  /** Whether the screens show as a list. */
   list: boolean;
   /** Whether something was written on this iPhone since it was opened. */
   written: boolean;
@@ -158,6 +169,8 @@ export interface State extends OneIphone {
   version: string;
   settings: Settings;
   ai: AiView;
+  /** The models of the provider in use, once it was asked. */
+  models: ModelChoice[] | null;
   step: StepId;
   link: Link;
   dialog: DialogId | null;
@@ -171,9 +184,9 @@ export type Boot = Pick<State, 'version' | 'settings' | 'ai'>;
 
 const BOARD: Board = { view: 'draft', zoom: 1, find: '', folder: null, renaming: false, picked: [], menu: null, drag: null, focus: null };
 const USAGE: Usage = { state: 'start', pictures: [], read: null, problem: null, marks: {} };
-export const CLEAN: Clean = { off: [], added: [], sort: 'last', down: true, state: 'list', plan: null, step: null, stopping: false, problem: null, result: null };
-export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', problem: null, summary: '', forgotten: [], before: null };
-export const WRITING: Writing = { job: 'apply', state: 'review', proposal: null, step: null, problem: null, result: null, list: false, written: false };
+export const CLEAN: Clean = { off: [], added: [], sort: 'last', down: true, state: 'list', plan: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
+export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', problem: null, summary: '', forgotten: [], before: null, sent: null };
+export const WRITING: Writing = { job: 'apply', undoable: false, state: 'review', proposal: null, step: null, problem: null, result: null, list: false, written: false };
 const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null };
 
 export const noIphone = (ai: AiView): OneIphone => ({
@@ -186,7 +199,7 @@ let store: StoreApi<State> | undefined;
 /** Starts the state. It happens once, or once for each test. */
 export function open(boot: Boot): void {
   store = createStore<State>(() => ({
-    ...boot, ...noIphone(boot.ai), step: 'connect', link: { type: 'searching', problem: null }, dialog: null, toast: null, spoken: '',
+    ...boot, ...noIphone(boot.ai), models: null, step: 'connect', link: { type: 'searching', problem: null }, dialog: null, toast: null, spoken: '',
   }));
 }
 

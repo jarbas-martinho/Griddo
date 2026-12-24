@@ -18,4 +18,12 @@ dataBytes: number | null, lastUse: LastUse | null,
 /**
  * Why Griddo does not suggest it, whatever the last use.
  */
-protection: Protection | null, suggestion: CleanupReason | null, };
+protection: Protection | null, 
+/**
+ * Why it looks unused, whether it is protected or not.
+ */
+idle: CleanupReason | null, 
+/**
+ * The same reason, and nothing for a protected app.
+ */
+suggestion: CleanupReason | null, };

@@ -1,0 +1,105 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import type { Settings } from '../service/types';
+import { AI, fails, FakeService, homeOf, SETTINGS, settle } from '../test/fake';
+import { arrive } from './phone';
+import { changeAi, forgetKey, listModels, saveKey, saveSettings } from './settings';
+import { get } from './store';
+
+let service: FakeService;
+
+beforeEach(async () => {
+  service = new FakeService({ saveSettings: ({ settings }) => settings, ai: AI });
+  arrive(homeOf());
+  await settle();
+});
+
+describe('a choice', () => {
+  test('shows at once and stays as the Rust side kept it', async () => {
+    service.answers.saveSettings = ({ settings }) => ({ ...settings, cleanup: { ...settings.cleanup, unusedDays: 1 } });
+    const saving = saveSettings({ cleanup: { unusedDays: -5, offloaded: true } });
+    expect(get().settings.cleanup.unusedDays).toBe(-5);
+    await saving;
+    expect(get().settings.cleanup.unusedDays).toBe(1);
+  });
+
+  test('goes back when it could not be kept, and the person is told', async () => {
+    service.answers.saveSettings = fails('settings.notSaved');
+    await saveSettings({ theme: 'dark' });
+    expect(get().settings).toEqual(SETTINGS);
+    expect(get().toast?.text).toContain('salvar os ajustes');
+  });
+
+  test('is not undone by the answer to an earlier one', async () => {
+    const answers: (() => void)[] = [];
+    service.answers.saveSettings = ({ settings }) => new Promise<Settings>((resolve) => { answers.push(() => resolve(settings)); });
+    const [one, other] = [saveSettings({ theme: 'dark' }), saveSettings({ reduceMotion: false })];
+    await settle();
+    answers[0]?.();
+    await one;
+    expect(get().settings).toMatchObject({ theme: 'dark', reduceMotion: false });
+    answers[1]?.();
+    await other;
+    expect(get().settings).toMatchObject({ theme: 'dark', reduceMotion: false });
+    expect(service.requests('saveSettings').at(-1)?.settings).toMatchObject({ theme: 'dark', reduceMotion: false });
+  });
+
+  test('about what may leave the iPhone reviews the apps again, and others do not', async () => {
+    const reviews = service.requests('cleanup').length;
+    await saveSettings({ theme: 'dark' });
+    expect(service.requests('cleanup')).toHaveLength(reviews);
+    await saveSettings({ protections: { bundleIds: [], words: ['tax'] } });
+    expect(service.requests('cleanup')).toHaveLength(reviews + 1);
+  });
+});
+
+describe('the AI', () => {
+  test('is asked again what it can do after a change', async () => {
+    service.answers.ai = { ...AI, provider: 'here', ready: true };
+    await changeAi({ provider: 'here' });
+    expect(get().settings.ai.provider).toBe('here');
+    expect(get().ai).toMatchObject({ provider: 'here', ready: true });
+  });
+
+  test('takes a key that works, and says which models there are', async () => {
+    service.answers.setAiKey = { ...AI, hasKey: true, ready: true };
+    service.answers.aiModels = [{ id: 'model-1', name: 'Model 1' }];
+    expect(await saveKey(' key ', true)).toBeNull();
+    expect(service.requests('setAiKey')).toEqual([{ type: 'setAiKey', provider: 'one', key: 'key', keep: true }]);
+    expect(get().ai.ready).toBe(true);
+    expect(get().models).toEqual([{ id: 'model-1', name: 'Model 1' }]);
+  });
+
+  test('does not keep a key that the provider refuses', async () => {
+    service.answers.setAiKey = { ...AI, hasKey: true, ready: true };
+    service.answers.aiModels = fails('ai.wrongKey');
+    service.answers.forgetAiKey = AI;
+    expect(await saveKey('key', true)).toMatchObject({ code: 'ai.wrongKey' });
+    expect(service.requests('forgetAiKey')).toEqual([{ type: 'forgetAiKey', provider: 'one' }]);
+    expect(get().ai.hasKey).toBe(false);
+  });
+
+  test('keeps a key that could not be tested, and says so', async () => {
+    service.answers.setAiKey = { ...AI, hasKey: true, ready: true };
+    service.answers.aiModels = fails('ai.unreachable');
+    expect(await saveKey('key', false)).toMatchObject({ code: 'ai.unreachable' });
+    expect(service.requests('forgetAiKey')).toEqual([]);
+    expect(get().ai.hasKey).toBe(true);
+  });
+
+  test('forgets the key and the models that it gave', async () => {
+    service.answers.aiModels = [{ id: 'model-1', name: 'Model 1' }];
+    await listModels();
+    expect(get().models).toHaveLength(1);
+    service.answers.forgetAiKey = AI;
+    await forgetKey();
+    expect(get().models).toBeNull();
+  });
+
+  test('does not show the models of one provider for another', async () => {
+    service.answers.aiModels = [{ id: 'model-1', name: 'Model 1' }];
+    await listModels();
+    service.answers.ai = { ...AI, provider: 'here' };
+    await changeAi({ provider: 'here' });
+    expect(get().models).toBeNull();
+  });
+});

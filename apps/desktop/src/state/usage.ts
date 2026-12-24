@@ -1,0 +1,113 @@
+import { ask, type ServiceError } from '../service';
+import type { CleanupApp, LastUse, Wishes } from '../service/types';
+import { asSource, contentOf } from './files';
+import { complain, toast } from './messages';
+import { saveSettings } from './settings';
+import { get, patch, type Picture, set, type State, texts, type Usage } from './store';
+
+/** What the Rust side can read. */
+export const PICTURE_KINDS = ['image/png', 'image/jpeg', 'image/webp'];
+
+let count = 0;
+
+async function read(file: File): Promise<Picture> {
+  const source = await asSource(file);
+  count += 1;
+  return { id: `picture-${count}`, name: file.name, source, base64: contentOf(source) };
+}
+
+/** Puts pictures of the storage screen on the table. Nothing is sent yet. */
+export async function addPictures(files: Iterable<File>): Promise<void> {
+  const { t } = texts();
+  const all = [...files];
+  const good = all.filter(({ type }) => PICTURE_KINDS.includes(type));
+  const { most } = get().settings.pictures;
+  const taken = good.slice(0, Math.max(0, most - get().usage.pictures.length));
+  if (good.length < all.length) toast(t('fail.ai.pictureFormat'));
+  else if (taken.length < good.length) toast(t('usage.most', { n: most }));
+  if (!taken.length) return;
+  try {
+    const pictures = await Promise.all(taken.map(read));
+    patch('usage', (usage): Partial<Usage> => ({ state: 'pictures', problem: null, pictures: [...usage.pictures, ...pictures] }));
+  } catch {
+    toast(t('usage.unreadable'));
+  }
+}
+
+export const removePicture = (id: string): void => patch('usage', (usage): Partial<Usage> => {
+  const pictures = usage.pictures.filter((picture) => picture.id !== id);
+  return { pictures, state: pictures.length ? 'pictures' : 'start' };
+});
+
+/** Sends the pictures to the AI of the person, who checks what it read before anything is used. */
+export async function readPictures(): Promise<void> {
+  const { ai, usage: { pictures }, home } = get();
+  if (!ai.ready) { set({ dialog: 'key' }); return; }
+  patch('usage', { state: 'reading', problem: null });
+  try {
+    const reading = await ask({ type: 'aiReadUsage', files: pictures.map(({ base64 }) => base64) });
+    if (get().home?.device.id === home?.device.id) patch('usage', { state: 'check', read: reading });
+  } catch (error) {
+    const problem = error as ServiceError;
+    if (get().usage.state === 'reading') patch('usage', { state: 'pictures', problem: problem.code === 'ai.cancelled' ? null : problem });
+  }
+}
+
+/** Changes a date that the AI read, or leaves the app without one. */
+export const correct = (bundleId: string, date: string | null): void => patch('usage', ({ read: reading }): Partial<Usage> => ({
+  read: reading && {
+    ...reading, apps: reading.apps.map((app) => (app.bundleId === bundleId ? { ...app, lastUse: date ? { type: 'on', date } : null } : app)),
+  },
+}));
+
+const keep = async (uses: Record<string, LastUse | null>) => { set({ apps: await ask({ type: 'setLastUses', uses }) }); };
+
+/** Uses what the AI read, as the person left it. */
+export async function acceptReading(): Promise<void> {
+  const dated = (get().usage.read?.apps ?? []).flatMap(({ bundleId, lastUse }) => (lastUse ? [[bundleId, lastUse] as const] : []));
+  try {
+    await keep(Object.fromEntries(dated));
+    patch('usage', { state: 'answers', pictures: [], problem: null });
+  } catch (problem) {
+    complain(problem as ServiceError);
+  }
+}
+
+/** Goes on without pictures: the person answers for each app. */
+export const answerByHand = (): void => patch('usage', { state: 'answers' });
+/** Goes back to the pictures. What is known stays. */
+export const morePictures = (): void => patch('usage', { state: 'start', read: null, problem: null });
+
+/** The day of the computer, as `2026-12-24`. */
+function today(): string {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+}
+
+/** Answers "Do you still use it?". The same answer again takes it back. */
+export async function mark(bundleId: string, answer: 'yes' | 'no'): Promise<void> {
+  const { [bundleId]: old, ...others } = get().usage.marks;
+  const again = old === answer;
+  try {
+    await keep({ [bundleId]: again ? null : answer === 'yes' ? { type: 'on', date: today() } : { type: 'never' } });
+    patch('usage', { marks: again ? others : { ...others, [bundleId]: answer } });
+  } catch (problem) {
+    complain(problem as ServiceError);
+  }
+}
+
+/** The apps that no picture dated, with the answers given by hand. */
+export const undated = ({ apps, usage: { marks } }: State): CleanupApp[] =>
+  (apps ?? []).filter(({ bundleId, lastUse }) => lastUse === null || bundleId in marks);
+
+const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((other) => other !== id) : [...list, id]);
+
+/** Puts an item in one of the wishes, or takes it out. */
+export const wish = (kind: keyof Wishes, id: string): void => patch('wishes', (wishes) => ({ [kind]: flip(wishes[kind], id) }));
+
+/** Says that an app can never be suggested for removal, or that it can. */
+export async function protect(bundleId: string, on: boolean): Promise<void> {
+  const { protections } = get().settings;
+  const others = protections.bundleIds.filter((id) => id !== bundleId);
+  await saveSettings({ protections: { ...protections, bundleIds: on ? [...others, bundleId] : others } });
+}

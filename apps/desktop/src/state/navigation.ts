@@ -1,0 +1,44 @@
+import { finishCleaning, hasCleaned } from './clean';
+import { openCopies } from './copies';
+import { undo } from './draft';
+import { closeToast } from './messages';
+import { get, patch, set, type State, type StepId, WRITING } from './store';
+import { propose } from './write';
+
+/** Whether something is being done on the iPhone, which nobody should walk away from. */
+export const isBusy = ({ writing, clean }: State): boolean => writing.state === 'running' || clean.state === 'running';
+
+/** Leaves the review behind. A copy that was not written leaves the draft too. */
+function leaveReview(): void {
+  const { job, state, undoable, written } = get().writing;
+  patch('writing', { ...WRITING, written });
+  if (job === 'restore' && state !== 'done' && undoable) void undo({ big: true });
+}
+
+/** Goes to another step. */
+export function go(step: StepId): void {
+  if (isBusy(get())) return;
+  closeToast();
+  if (step !== 'write' || get().writing.state === 'done') leaveReview();
+  if (step !== 'clean' && get().clean.state === 'done') finishCleaning();
+  // Who goes on to write a suggestion is keeping it.
+  if (step === 'write' && get().suggestion.state === 'ready') patch('suggestion', { state: 'idle' });
+  patch('board', { folder: null, renaming: false, picked: [], menu: null, drag: null });
+  set({ step, dialog: null });
+  if (!get().home) return;
+  if (step === 'write') void propose();
+  if (step === 'copies') void openCopies();
+}
+
+/** Whether a step already gave what it is for. */
+export function stepDone({ home, link, apps, clean, writing }: State, step: StepId): boolean {
+  switch (step) {
+    case 'connect': return link.type === 'open';
+    case 'copy': return Boolean(home?.copy);
+    case 'usage': return apps?.some(({ lastUse }) => lastUse !== null) ?? false;
+    case 'clean': return clean.state !== 'running' && hasCleaned(clean);
+    case 'screens': return writing.written || (home?.draft.changed ?? false);
+    case 'write': return writing.written;
+    default: return false;
+  }
+}

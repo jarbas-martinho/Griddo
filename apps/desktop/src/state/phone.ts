@@ -1,6 +1,7 @@
 import { ask, ServiceError } from '../service';
 import type { DetectedDevice, Home, ItemView } from '../service/types';
-import { reviewApps } from './apps';
+import { measureApps, reviewApps } from './apps';
+import { forgetIcons, retryIcons } from './icons';
 import { say } from './messages';
 import { get, type Link, noIphone, set, texts } from './store';
 
@@ -10,11 +11,22 @@ const WATCH_MS = 5000;
 const byId = (items: ItemView[]): Record<string, ItemView> => Object.fromEntries(items.map((item) => [item.id, item]));
 
 /** Shows what was read from the iPhone. Another iPhone starts from nothing. */
-export function arrive(home: Home): void {
+export function see(home: Home): void {
   const same = get().home?.device.id === home.device.id;
-  set((state) => ({ ...(same ? {} : noIphone(state.ai)), home, items: byId(home.items), link: { type: 'open' } }));
-  say(texts().t('connect.done', { name: home.device.name }));
+  if (same) retryIcons();
+  else forgetIcons();
+  set((state) => ({
+    ...(same ? {} : noIphone(state.ai)), home, items: byId(home.items), link: { type: 'open' },
+    // What a copy would give depends on the apps of now.
+    copies: same ? { ...state.copies, looks: {} } : noIphone(state.ai).copies,
+  }));
   void learnMore(home, same);
+}
+
+/** The same for an iPhone that has just been opened, which is worth telling. */
+export function arrive(home: Home): void {
+  see(home);
+  say(texts().t('connect.done', { name: home.device.name }));
 }
 
 /** What the app lives without: the failure of one of these is not told. */
@@ -24,7 +36,7 @@ async function learnMore(home: Home, same: boolean): Promise<void> {
     ask({ type: 'condition' }).then((condition) => { if (still()) set({ condition }); }),
     ask({ type: 'wallpaper' }).then((wallpaper) => { if (still()) set({ wallpaper }); }),
     same ? null : ask({ type: 'guessWishes' }).then((wishes) => { if (still()) set({ wishes }); }),
-    reviewApps(),
+    reviewApps().then(measureApps),
   ]);
 }
 

@@ -4,6 +4,7 @@ import type { DraftView, Edit, Layout, Place, ScreensView } from '../service/typ
 import { allItems, END, find, foldersOf, inOrder, itemsOf, keyOf, picked } from './layout';
 import { closeToast, complain, toast } from './messages';
 import { get, patch, set, type State, texts } from './store';
+import { oneByOne } from './turns';
 
 /** What is on the board: the iPhone of now, the draft, or how the draft would be. */
 export const shown = ({ home, board: { view, drag } }: State): ScreensView | null =>
@@ -24,17 +25,12 @@ export function showDraft(next: DraftView, motion?: Motion): void {
   set((state) => ({
     home: { ...home, draft: next },
     board: { ...state.board, picked: [], menu: null, drag: null },
-    writing: { ...state.writing, proposal: null, state: state.writing.state === 'running' ? 'running' : 'review' },
+    writing: { ...state.writing, proposal: null, problem: null, result: null, state: 'review' },
   }));
 }
 
 /** One change after the other, in the order in which the person made them. */
-let last: Promise<unknown> = Promise.resolve();
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
-  const turn = last.then(work);
-  last = turn.catch(() => undefined);
-  return turn;
-}
+const inTurn = oneByOne();
 
 const NO_ROOM = ['edit.screenTooFull', 'edit.screenDoesNotFit'];
 

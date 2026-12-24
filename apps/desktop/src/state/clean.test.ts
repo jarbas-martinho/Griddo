@@ -1,0 +1,165 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import type { Home, InstalledApp, Removed } from '../service/types';
+import { COPY, fails, FakeService, homeOf, installed, settle } from '../test/fake';
+import {
+  chosen, finishCleaning, include, markForRemoval, prepareRemoval, protectedIdle, remove, setIdleWeeks, sorted, stopRemoval, suggested, toggle, totalBytes,
+} from './clean';
+import { measureApps } from './apps';
+import { arrive } from './phone';
+import { get, patch, set } from './store';
+import { listenToWork } from './work';
+
+const old = { type: 'on', date: '2026-01-01' } as const;
+const APPS = [
+  installed('game', { appBytes: 900e6, dataBytes: 100e6, lastUse: old, suggestion: { type: 'notUsedFor', days: 357 } }),
+  installed('radio', { appBytes: 50e6, offloaded: true, suggestion: { type: 'offloaded' } }),
+  installed('atlas', { appBytes: 300e6, lastUse: { type: 'never' }, suggestion: { type: 'neverUsed' } }),
+  installed('bank', { lastUse: old, protection: 'bank', idle: { type: 'notUsedFor', days: 357 } }),
+  installed('mail', { lastUse: { type: 'on', date: '2099-01-01' } }),
+];
+const planned = (bundleId: string): InstalledApp => ({ bundleId, name: bundleId, version: null, source: 'user', offloaded: false, appBytes: null, genres: [] });
+const names = (apps: { name: string }[]) => apps.map(({ name }) => name);
+let service: FakeService;
+
+beforeEach(async () => {
+  service = new FakeService({ cleanup: APPS, planRemoval: ({ chosen: ids }) => ({ fingerprint: 'plan-1', apps: ids.map(planned) }) });
+  arrive(homeOf());
+  await settle();
+});
+
+describe('the list', () => {
+  test('has only what is suggested, with what the iPhone took away at the end', () => {
+    expect(names(sorted(get()))).toEqual(['Atlas', 'Game', 'Radio']);
+    expect(names(chosen(get()))).toEqual(['Game', 'Radio', 'Atlas']);
+    expect(names(protectedIdle(get()))).toEqual(['Bank']);
+  });
+
+  test('can be put in another order', () => {
+    patch('clean', { sort: 'size', down: true });
+    expect(names(sorted(get()))).toEqual(['Game', 'Atlas', 'Radio']);
+    patch('clean', { sort: 'name', down: false });
+    expect(names(sorted(get()))).toEqual(['Atlas', 'Game', 'Radio']);
+  });
+
+  test('keeps what the person unchecked, without choosing it', () => {
+    toggle(['com.example.game'], false);
+    expect(names(suggested(get()))).toContain('Game');
+    expect(names(chosen(get()))).toEqual(['Radio', 'Atlas']);
+    toggle(['com.example.game', 'com.example.atlas'], true);
+    expect(names(chosen(get()))).toEqual(['Game', 'Radio', 'Atlas']);
+  });
+
+  test('takes a protected app only when the person includes it', () => {
+    include('com.example.bank');
+    expect(names(chosen(get()))).toContain('Bank');
+    expect(protectedIdle(get())).toEqual([]);
+    toggle(['com.example.bank'], false);
+    expect(names(suggested(get()))).not.toContain('Bank');
+    expect(names(protectedIdle(get()))).toEqual(['Bank']);
+  });
+
+  test('adds up the app and its data', () => {
+    expect(totalBytes(chosen(get()))).toBe(900e6 + 100e6 + 50e6 + 300e6);
+  });
+
+  test('starts over when the time limit changes', async () => {
+    service.answers.saveSettings = ({ settings }) => settings;
+    toggle(['com.example.game'], false);
+    await setIdleWeeks(8);
+    expect(get().settings.cleanup.unusedDays).toBe(56);
+    expect(get().clean.off).toEqual([]);
+  });
+
+  test('takes an app marked on the screens', async () => {
+    service.answers.setLastUses = APPS.map((app) => (app.name === 'Mail' ? { ...app, lastUse: { type: 'never' }, suggestion: { type: 'neverUsed' } } : app));
+    await markForRemoval('com.example.mail');
+    expect(service.requests('setLastUses')).toEqual([{ type: 'setLastUses', uses: { 'com.example.mail': { type: 'never' } } }]);
+    expect(names(chosen(get()))).toContain('Mail');
+  });
+});
+
+describe('removing', () => {
+  const removed = (change: Partial<Removed> = {}): Removed => ({
+    apps: [{ bundleId: 'com.example.game', name: 'Game', fate: { type: 'removed' } }], backup: COPY, stoppedBy: null, home: homeOf(), ...change,
+  });
+
+  test('shows the exact list before anything, and the yes is about that list', async () => {
+    include('com.example.bank');
+    toggle(['com.example.radio', 'com.example.atlas'], false);
+    await prepareRemoval();
+    expect(service.requests('planRemoval')).toEqual([{ type: 'planRemoval', chosen: ['com.example.game', 'com.example.bank'], warned: ['com.example.bank'] }]);
+    expect(get()).toMatchObject({ dialog: 'clean', clean: { plan: { fingerprint: 'plan-1' }, state: 'list' } });
+    expect(service.requests('remove')).toEqual([]);
+
+    service.answers.remove = removed();
+    await remove();
+    expect(service.requests('remove')).toEqual([{ type: 'remove', fingerprint: 'plan-1' }]);
+    expect(get()).toMatchObject({ dialog: null, clean: { state: 'done', result: { apps: [{ name: 'Game' }] } } });
+  });
+
+  test('needs a plan', async () => {
+    await remove();
+    expect(service.requests('remove')).toEqual([]);
+  });
+
+  test('of a list that is not good says why and does not open the question', async () => {
+    service.answers.planRemoval = fails('removal.protected');
+    await prepareRemoval();
+    expect(get().dialog).toBeNull();
+    expect(get().toast?.text).toContain('protegido');
+  });
+
+  test('tells which app is leaving, and stops after it when asked', async () => {
+    const stop = listenToWork();
+    let finish: (value: Removed) => void = () => undefined;
+    service.answers.remove = () => new Promise((resolve) => { finish = resolve; });
+    service.answers.stopRemoval = null;
+    await prepareRemoval();
+    const removing = remove();
+    service.tell({ type: 'removal', step: { type: 'removing', number: 1, total: 3, name: 'Game' } });
+    expect(get().clean).toMatchObject({ state: 'running', step: { number: 1, total: 3 }, stopping: false });
+
+    await stopRemoval();
+    await stopRemoval();
+    expect(get().clean.stopping).toBe(true);
+    expect(service.requests('stopRemoval')).toHaveLength(1);
+    finish(removed());
+    await removing;
+    expect(get().clean.state).toBe('done');
+    stop();
+  });
+
+  test('that failed at once goes back to the list and says why', async () => {
+    await prepareRemoval();
+    service.answers.remove = fails('device.locked');
+    await remove();
+    expect(get().clean).toMatchObject({ state: 'list', problem: { code: 'device.locked' } });
+  });
+
+  test('shows the iPhone as it is after it', async () => {
+    const home: Home = homeOf({ library: [{ bundleId: 'com.example.new', name: 'New' }] });
+    service.answers.remove = removed({ home });
+    await prepareRemoval();
+    await remove();
+    expect(get().home?.library).toEqual(home.library);
+    finishCleaning();
+    expect(get().clean).toMatchObject({ state: 'list', result: null, off: [], added: [] });
+  });
+
+  test('without reading the iPhone after it leaves the screens to be read again', async () => {
+    service.answers.remove = removed({ home: null, stoppedBy: 'device.disconnected' });
+    await prepareRemoval();
+    await remove();
+    expect(get().clean).toMatchObject({ state: 'done', result: { stoppedBy: 'device.disconnected' } });
+  });
+});
+
+test('the sizes of the data come in small groups, the suggested apps first', async () => {
+  const asked = service.requests('measureData').map(({ bundleIds }) => bundleIds);
+  expect(asked[0]?.[0]).toBe('com.example.radio');
+  expect(asked.every((ids) => ids.length <= 8)).toBe(true);
+  expect(asked.flat()).not.toContain('com.example.game');
+  set({ apps: null });
+  await measureApps();
+  expect(service.requests('measureData')).toHaveLength(asked.length);
+});

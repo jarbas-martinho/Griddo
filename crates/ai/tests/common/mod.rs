@@ -60,11 +60,17 @@ impl Assistant for Scripted {
 
 /// The assistant of a provider that answers at another address.
 pub fn assistant(provider: &str, address: &str) -> Box<dyn Assistant> {
+    let usual = AiSettings::default().timeout_seconds;
+    patient_assistant(provider, address, usual)
+}
+
+pub fn patient_assistant(provider: &str, address: &str, seconds: u32) -> Box<dyn Assistant> {
     let settings = AiSettings {
         provider: provider.to_owned(),
         models: [(provider.to_owned(), "model-1".to_owned())].into(),
         addresses: [(provider.to_owned(), address.to_owned())].into(),
         effort: Effort::High,
+        timeout_seconds: seconds,
         ..AiSettings::default()
     };
     connect(&settings, ApiKey::new("sk-1").as_ref()).unwrap()

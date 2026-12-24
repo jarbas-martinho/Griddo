@@ -4,8 +4,10 @@
 
 mod common;
 
+use std::time::Duration;
+
 use anthropic::types::beta::messages::BetaMessage;
-use common::{assistant, nobody, question};
+use common::{assistant, nobody, patient_assistant, question};
 use griddo_ai::AiError;
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
@@ -167,6 +169,31 @@ async fn understands_why_there_is_no_answer() {
         let result = assistant("anthropic", &server.uri()).ask(&question()).await;
         assert_eq!(result, Err(expected));
     }
+}
+
+/// The library of Anthropic tries again on its own, and each try waits as long as the first.
+#[tokio::test]
+async fn waits_no_longer_than_the_person_chose() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(model(true)))
+        .mount(&server)
+        .await;
+    let too_late = ResponseTemplate::new(200)
+        .set_body_json(reply("{}"))
+        .set_delay(Duration::from_secs(30));
+    Mock::given(method("POST"))
+        .respond_with(too_late)
+        .mount(&server)
+        .await;
+
+    let assistant = patient_assistant("anthropic", &server.uri(), 1);
+    let result = assistant.ask(&question()).await;
+
+    assert_eq!(result, Err(AiError::TimedOut));
+    let requests = server.received_requests().await.unwrap();
+    let tries = requests.iter().filter(|one| one.method == "POST").count();
+    assert!(tries <= 1, "it tried {tries} times");
 }
 
 #[tokio::test]

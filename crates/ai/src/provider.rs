@@ -2,11 +2,13 @@
 
 use std::{collections::BTreeMap, sync::LazyLock, time::Duration};
 
+use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use tokio::time::timeout;
 use url::{Host, Url};
 
 use crate::{
-    assistant::{AiError, ApiKey, Assistant},
+    assistant::{AiError, Answer, ApiKey, Assistant, ModelChoice, Question},
     claude::Claude,
     compatible::Compatible,
 };
@@ -167,13 +169,35 @@ pub fn connect(settings: &AiSettings, key: Option<&ApiKey>) -> Result<Box<dyn As
         return Err(AiError::NoKey);
     }
     let model = settings.model(provider).map(str::to_owned);
-    let timeout = Duration::from_secs(settings.timeout_seconds.into());
-    Ok(match provider.protocol {
+    let limit = Duration::from_secs(settings.timeout_seconds.into());
+    let assistant: Box<dyn Assistant> = match provider.protocol {
         Protocol::Anthropic => {
             let key = key.ok_or(AiError::NoKey)?;
-            let client = Claude::client(key, &address, timeout)?;
+            let client = Claude::client(key, &address, limit)?;
             Box::new(Claude::new(client, model, settings))
         }
-        Protocol::OpenAi => Box::new(Compatible::new(address, key.cloned(), model, timeout)?),
-    })
+        Protocol::OpenAi => Box::new(Compatible::new(address, key.cloned(), model, limit)?),
+    };
+    Ok(Box::new(Patient { assistant, limit }))
+}
+
+/// Waits as long as the person chose, however many requests an answer takes. Both protocols may
+/// ask more than once, and the limit of the connection starts again each time.
+#[derive(Debug)]
+struct Patient {
+    assistant: Box<dyn Assistant>,
+    limit: Duration,
+}
+
+#[async_trait]
+impl Assistant for Patient {
+    async fn ask(&self, question: &Question) -> Result<Answer, AiError> {
+        let answer = timeout(self.limit, self.assistant.ask(question)).await;
+        answer.unwrap_or(Err(AiError::TimedOut))
+    }
+
+    async fn models(&self) -> Result<Vec<ModelChoice>, AiError> {
+        let models = timeout(self.limit, self.assistant.models()).await;
+        models.unwrap_or(Err(AiError::TimedOut))
+    }
 }

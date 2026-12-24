@@ -294,7 +294,12 @@ async fn after_a_pulled_cable_the_next_read_tells_whether_it_was_written() {
 /// third screen. In the draft, the first of the two goes to the beginning of the last screen.
 async fn desk_with_the_first_of_two_equals_moved(twins: [Value; 2]) -> Desk {
     let [one, other] = twins;
-    let screens = [vec![], vec![one, icon("a")], vec![other, icon("b")], vec![icon("c")]];
+    let screens = [
+        vec![],
+        vec![one, icon("a")],
+        vec![other, icon("b")],
+        vec![icon("c")],
+    ];
     let screens = Value::Array(screens.into_iter().map(Value::Array).collect());
     let screens = RawIconState::from_value(screens).unwrap();
     let desk = Desk::with([SimulatedIphone::with_screens(screens).into_shared()]);

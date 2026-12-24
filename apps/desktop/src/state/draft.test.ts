@@ -98,6 +98,22 @@ describe('moving', () => {
     ]);
   });
 
+  test('one place at a time also works inside a folder, and goes on to its next page', async () => {
+    const layout = layoutOf(['phone'], ['mail'], ['bank']);
+    layout.pages[0]?.push({ type: 'folder', id: 'Play#1', name: 'Play', pages: [['chess', 'cards'], ['maps', 'notes']] });
+    service.answers.edit = draftOf(layout);
+    arrive(homeOf({}, layout));
+    set({ step: 'screens' });
+    await settle();
+    await nudge('item:chess', 1);
+    await nudge('item:cards', 1);
+    await nudge('item:maps', -1);
+    await nudge('item:chess', -1);
+    await nudge('item:notes', 3);
+    const inside = (id: string, page: number, index: number): Edit => ({ type: 'move', picked: [{ type: 'item', id }], to: { type: 'folder', folder: 'Play#1', page, index } });
+    expect(edits()).toEqual<Edit[]>([inside('chess', 0, 1), inside('cards', 1, 0), inside('maps', 0, 1)]);
+  });
+
   test('a screen changes its place', async () => {
     await moveScreen(1, 0);
     expect(edits()).toEqual<Edit[]>([{ type: 'moveScreen', from: 1, to: 0 }]);

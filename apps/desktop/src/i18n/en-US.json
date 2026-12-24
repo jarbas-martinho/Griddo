@@ -327,6 +327,7 @@
   "scr.makeRoom": "Make room",
   "scr.new": "New screen",
   "scr.newDrop": "Drop to create a screen",
+  "scr.newHow": "Pick the apps and click here, or drag an icon over.",
   "scr.next": "Review and apply",
   "scr.noDockW": "Widgets don’t fit in the dock",
   "scr.now": "Today",
@@ -358,6 +359,7 @@
   "scr.t.ungroup": "Folder ungrouped",
   "scr.title": "Arrange the screens",
   "scr.tools": "Screen tools",
+  "scr.undrawn": "{n} {n|item|items} that Griddo cannot draw",
   "scr.viewL": "What to show",
   "scr.zoomIn": "Zoom in",
   "scr.zoomOut": "Zoom out",
@@ -467,6 +469,6 @@
   "w.today": "On the iPhone today",
   "w.undo": "Restore the earlier screens",
   "w.widget": "Some widgets may come back empty. If so, tap them on the iPhone and choose again.",
-  "wd.bateria": "Batteries",
-  "wd.name": "{a} widget"
+  "wd.name": "{a} widget",
+  "wd.word": "Widget"
 }

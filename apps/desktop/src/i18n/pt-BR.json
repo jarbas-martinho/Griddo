@@ -327,6 +327,7 @@
   "scr.makeRoom": "Abrir espaço",
   "scr.new": "Nova tela",
   "scr.newDrop": "Solte para criar uma tela",
+  "scr.newHow": "Escolha os apps e toque aqui, ou arraste um ícone para cá.",
   "scr.next": "Revisar e gravar",
   "scr.noDockW": "Widget não cabe na barra",
   "scr.now": "Hoje",
@@ -358,6 +359,7 @@
   "scr.t.ungroup": "Pasta desfeita",
   "scr.title": "Organize as telas",
   "scr.tools": "Ferramentas das telas",
+  "scr.undrawn": "{n} {n|item que o Griddo não sabe desenhar|itens que o Griddo não sabe desenhar}",
   "scr.viewL": "O que mostrar",
   "scr.zoomIn": "Aumentar",
   "scr.zoomOut": "Diminuir",
@@ -467,6 +469,6 @@
   "w.today": "Hoje no iPhone",
   "w.undo": "Restaurar as telas de antes",
   "w.widget": "Alguns widgets podem voltar vazios. Se acontecer, toque neles no iPhone e escolha de novo.",
-  "wd.bateria": "Baterias",
-  "wd.name": "Widget {a}"
+  "wd.name": "Widget {a}",
+  "wd.word": "Widget"
 }

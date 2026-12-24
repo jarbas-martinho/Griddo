@@ -24,6 +24,8 @@ interface Before {
 const OLD_MS = 250;
 
 let before: Before | null = null;
+/** Key of what the keyboard was on. What changes its screen is drawn again, and would lose the focus. */
+let held: string | null = null;
 const running = new Map<string, Animation>();
 
 const boxes = () => document.querySelectorAll<HTMLElement>('[data-flip]');
@@ -33,6 +35,7 @@ const center = (box: DOMRect) => ({ x: box.left + box.width / 2, y: box.top + bo
 
 /** Remembers where everything is, just before the screens change. */
 export function capture(layout: Layout, motion: Motion = {}): void {
+  held = document.activeElement?.closest<HTMLElement>('.board [data-item]')?.dataset.item ?? held;
   if (still() || (before && performance.now() - before.at < OLD_MS)) return;
   before = { boxes: new Map(), homes: homesOf(layout), motion, at: performance.now() };
   for (const element of boxes()) {
@@ -42,8 +45,18 @@ export function capture(layout: Layout, motion: Motion = {}): void {
   for (const { key, box } of motion.from ?? []) before.boxes.set(key, { box, element: null });
 }
 
+function giveFocusBack(): void {
+  if (held && document.activeElement === document.body) {
+    const element = document.querySelector<HTMLElement>(`.board [data-item="${CSS.escape(held)}"]`);
+    element?.focus({ preventScroll: true });
+    element?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still() ? 'auto' : 'smooth' });
+  }
+  held = null;
+}
+
 /** Takes everything from where it was to where it is now, just after the screens changed. */
 export function play(layout: Layout): void {
+  giveFocusBack();
   const captured = before;
   before = null;
   if (!captured || performance.now() - captured.at > OLD_MS) return;

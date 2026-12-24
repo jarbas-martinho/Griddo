@@ -102,7 +102,6 @@ pub struct Phone {
     pub metrics: Dictionary,
     pub apps: Vec<Dictionary>,
     pub icons: BTreeMap<String, Vec<u8>>,
-    pub wallpaper: Option<Vec<u8>>,
     pub write_reply: WriteReply,
     /// Requests that never get an answer.
     pub ignores: Vec<&'static str>,
@@ -141,7 +140,6 @@ impl Default for Phone {
             metrics: sample_metrics(),
             apps: sample_apps(),
             icons: BTreeMap::from([("com.example.notes".into(), b"png of notes".to_vec())]),
-            wallpaper: Some(b"png of wallpaper".to_vec()),
             write_reply: WriteReply::Silence,
             ignores: Vec::new(),
             slow_to: None,
@@ -285,6 +283,45 @@ pub fn offloaded_icon(bundle_id: &str, name: &str) -> Value {
     ]))
 }
 
+/// A widget as iOS 27 tells it. It has the list that folders have, but empty.
+fn widget(app: &str, kind: &str, size: &str, id: &str) -> Value {
+    Value::Dictionary(dict([
+        ("allowsExternalSuggestions", Value::Boolean(true)),
+        ("allowsSuggestions", Value::Boolean(true)),
+        ("bundleIdentifier", text(&format!("{app}.WidgetExtension"))),
+        ("containerBundleIdentifier", text(app)),
+        ("displayIdentifier", text(id)),
+        ("elementType", text("widget")),
+        ("gridSize", text(size)),
+        ("iconLists", screens(Vec::new())),
+        ("iconType", text("custom")),
+        ("widgetIdentifier", text(kind)),
+    ]))
+}
+
+/// Widgets of these apps, one over the other in the same place.
+fn widget_stack(apps: &[&str], size: &str, id: &str) -> Value {
+    let element = |(index, app): (usize, &&str)| {
+        Value::Dictionary(dict([
+            ("bundleIdentifier", text(&format!("{app}.WidgetExtension"))),
+            ("containerBundleIdentifier", text(app)),
+            ("elementType", text("widget")),
+            ("uniqueIdentifier", text(&format!("{id}-{index}"))),
+            ("widgetIdentifier", text("Summary")),
+        ]))
+    };
+    let elements = apps.iter().enumerate().map(element).collect();
+    Value::Dictionary(dict([
+        ("allowsExternalSuggestions", Value::Boolean(true)),
+        ("allowsSuggestions", Value::Boolean(true)),
+        ("displayIdentifier", text(id)),
+        ("elements", Value::Array(elements)),
+        ("gridSize", text(size)),
+        ("iconLists", screens(Vec::new())),
+        ("iconType", text("custom")),
+    ]))
+}
+
 pub fn screens(lists: Vec<Vec<Value>>) -> Value {
     Value::Array(lists.into_iter().map(Value::Array).collect())
 }
@@ -304,6 +341,14 @@ pub fn sample_screens() -> Value {
                 ),
                 ("listType", text("folder")),
             ])),
+        ],
+        vec![
+            widget("com.example.notes", "Latest", "small", "WIDGET-1"),
+            widget_stack(
+                &["com.example.notes", "com.example.game"],
+                "medium",
+                "STACK-1",
+            ),
         ],
     ])
 }
@@ -676,7 +721,8 @@ async fn springboard(stream: &mut impl Wire, world: &World) {
                 let icon = string(&request, "bundleId");
                 picture(world.phone().icons.get(&icon).cloned())
             }
-            "getWallpaperPreviewImage" => picture(world.phone().wallpaper.clone()),
+            // Not the wallpaper alone: the first screen, with the icons and their names.
+            "getWallpaperPreviewImage" => picture(Some(b"png of the first screen".to_vec())),
             other => panic!("SpringBoard does not know {other}"),
         };
         write(stream, &reply).await;

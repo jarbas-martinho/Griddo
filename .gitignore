@@ -1,0 +1,29 @@
+# Rust
+/target/
+
+# Node
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Tauri
+/apps/desktop/src-tauri/gen/schemas/
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+
+# Home screens and backups read from a real iPhone never go to the repository
+*.plist
+!**/tests/fixtures/*.plist
+!apps/desktop/src-tauri/*.plist
+
+# Systems and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -3,7 +3,7 @@ use std::{fmt, sync::Arc};
 use async_trait::async_trait;
 use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
-    device::{DataSizes, DeviceError, DeviceInfo, DeviceSession, InstalledApp},
+    device::{Condition, DataSizes, DeviceError, DeviceInfo, DeviceSession, InstalledApp},
     grid::GridSpec,
     raw::RawIconState,
 };
@@ -15,12 +15,16 @@ use plist::{Dictionary, Value};
 use tokio::{sync::Mutex, time::timeout};
 
 use crate::{
-    link::{Link, ask_text, within},
+    link::{Link, ask_number, ask_text, within},
     service::{Service, ask},
 };
 
 /// The way of describing the screens that includes widgets, asked for when reading and writing.
 const SCREENS_FORMAT: Option<&str> = Some("2");
+
+/// Where the iPhone keeps what it tells about its battery and its storage.
+const BATTERY: &str = "com.apple.mobile.battery";
+const STORAGE: &str = "com.apple.disk_usage";
 
 /// An iPhone that trusts this computer.
 pub(crate) struct UsbSession {
@@ -183,6 +187,20 @@ impl DeviceSession for UsbSession {
                 Box::pin(screens.get_icon_pngdata(display_identifier.to_owned()))
             })
             .await
+    }
+
+    async fn condition(&self) -> Result<Condition, DeviceError> {
+        let mut lockdown = self.link.lockdown().await?;
+        within(self.link.config.request_timeout, async {
+            let battery = ask_number(&mut lockdown, BATTERY, "BatteryCurrentCapacity").await?;
+            let battery = battery.and_then(|percent| u8::try_from(percent).ok());
+            Ok(Condition {
+                battery_percent: battery.filter(|percent| *percent <= 100),
+                total_bytes: ask_number(&mut lockdown, STORAGE, "TotalDiskCapacity").await?,
+                free_bytes: ask_number(&mut lockdown, STORAGE, "TotalDataAvailable").await?,
+            })
+        })
+        .await
     }
 
     async fn wallpaper_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {

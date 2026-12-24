@@ -204,6 +204,20 @@ pub(crate) async fn ask_text(
     }
 }
 
+/// Reads one of the numbers that the iPhone tells about itself, or `None` when it does not.
+pub(crate) async fn ask_number(
+    lockdown: &mut LockdownClient,
+    domain: &str,
+    key: &str,
+) -> Result<Option<u64>, DeviceError> {
+    let value = lockdown.get_value(Some(key), Some(domain)).await;
+    match value.map_err(translate) {
+        Ok(value) => Ok(value.as_unsigned_integer()),
+        Err(DeviceError::Refused(_) | DeviceError::UnexpectedReply(_)) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 async fn check_unlocked(lockdown: &mut LockdownClient) -> Result<(), DeviceError> {
     let key = "PasswordProtected";
     let value = lockdown.get_value(Some(key), None).await;

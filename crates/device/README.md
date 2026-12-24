@@ -34,6 +34,7 @@ Sem o serviço, `devices()` devolve `DeviceError::ServiceUnavailable`. Em muitas
 - **Uma conexão por serviço.** Ela fica aberta entre pedidos, que esperam a vez. Se o iPhone a fechou, a leitura é refeita uma vez em outra.
 - **Gravação e remoção nunca se repetem sozinhas.** Se a conexão cair no meio, o erro sobe e quem decide é o núcleo, depois de ler de novo. As duas também nunca acontecem ao mesmo tempo, nem em sessões diferentes do mesmo `UsbGateway`.
 - **Tela bloqueada não recebe gravação.** O crate confere antes e devolve `Locked` sem enviar nada.
+- **`condition()` não adivinha.** Bateria e armazenamento vêm do lockdown. O que o iPhone não informar volta como `None`, sem erro. Se a conexão cair, o erro sobe.
 - **`apps()` traz só o que a pessoa instalou**, inclusive os apps que o iOS descarregou. O que está nas telas e não vem na lista é do próprio iOS.
 
 ## O que o iPhone faz e não avisa

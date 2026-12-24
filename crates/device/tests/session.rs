@@ -7,13 +7,14 @@ mod common;
 use std::{sync::Arc, time::Duration};
 
 use common::{
-    ANOTHER_UDID, FakeUsb, PRODUCTIVITY, WriteReply, app_icon, offloaded_icon, phone_id,
-    quick_config, sample_screens, screens,
+    ANOTHER_UDID, BATTERY, FakeUsb, PRODUCTIVITY, TOTAL_SPACE, WriteReply, app_icon,
+    offloaded_icon, phone_id, quick_config, sample_screens, screens, whole,
 };
 use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
     device::{
-        Connection, DataSizes, DeviceError, DeviceGateway, DeviceInfo, DeviceSession, InstalledApp,
+        Condition, Connection, DataSizes, DeviceError, DeviceGateway, DeviceInfo, DeviceSession,
+        InstalledApp,
     },
     raw::RawIconState,
 };
@@ -60,6 +61,49 @@ async fn describes_the_iphone() {
         ios_version: "27.3".into(),
     };
     assert_eq!(info, Ok(expected));
+}
+
+#[tokio::test]
+async fn tells_the_battery_and_the_storage() {
+    let usb = FakeUsb::start().await;
+
+    let condition = session(&usb).await.condition().await;
+
+    let expected = Condition {
+        battery_percent: Some(82),
+        total_bytes: Some(128_000_000_000),
+        free_bytes: Some(10_700_000_000),
+    };
+    assert_eq!(condition, Ok(expected));
+}
+
+#[tokio::test]
+async fn leaves_out_what_the_iphone_does_not_tell_about_itself() {
+    let usb = FakeUsb::with(|phone| {
+        phone.domains.insert(BATTERY, whole(250));
+        phone.domains.remove(&TOTAL_SPACE);
+    })
+    .await;
+
+    let condition = session(&usb).await.condition().await;
+
+    let expected = Condition {
+        battery_percent: None,
+        total_bytes: None,
+        free_bytes: Some(10_700_000_000),
+    };
+    assert_eq!(condition, Ok(expected));
+}
+
+#[tokio::test]
+async fn does_not_take_a_lost_connection_for_something_the_iphone_does_not_tell() {
+    let usb = FakeUsb::start().await;
+    let session = session(&usb).await;
+    usb.phone().hangs_up_on = vec!["TotalDiskCapacity"];
+
+    let condition = session.condition().await;
+
+    assert_eq!(condition, Err(DeviceError::Disconnected));
 }
 
 #[tokio::test]

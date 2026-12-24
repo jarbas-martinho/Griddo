@@ -29,6 +29,10 @@ pub const UDID: &str = "00008140-000A1B2C3D4E5F60";
 pub const ANOTHER_UDID: &str = "00008140-00060F5E4D3C2B1A";
 /// Names this computer in the pairing record that it starts with.
 const HOST_ON_RECORD: &str = "HOST-ON-RECORD";
+/// Domain and key of what the iPhone tells about its battery and storage.
+pub const BATTERY: (&str, &str) = ("com.apple.mobile.battery", "BatteryCurrentCapacity");
+pub const TOTAL_SPACE: (&str, &str) = ("com.apple.disk_usage", "TotalDiskCapacity");
+pub const FREE_SPACE: (&str, &str) = ("com.apple.disk_usage", "TotalDataAvailable");
 /// App Store genre of every made-up app.
 pub const PRODUCTIVITY: u32 = 6007;
 const LOCKDOWN_PORT: u16 = 62078;
@@ -90,6 +94,8 @@ pub struct Phone {
     /// What to answer instead of starting a session.
     pub refuses_session: Option<&'static str>,
     pub trust_answer: TrustAnswer,
+    /// What it tells when asked by domain and key.
+    pub domains: BTreeMap<(&'static str, &'static str), Value>,
     pub screens: Value,
     pub metrics: Dictionary,
     pub apps: Vec<Dictionary>,
@@ -123,6 +129,11 @@ impl Default for Phone {
             forgets_new_keys: false,
             refuses_session: None,
             trust_answer: TrustAnswer::Waiting,
+            domains: BTreeMap::from([
+                (BATTERY, whole(82)),
+                (TOTAL_SPACE, whole(128_000_000_000)),
+                (FREE_SPACE, whole(10_700_000_000)),
+            ]),
             screens: sample_screens(),
             metrics: sample_metrics(),
             apps: sample_apps(),
@@ -245,6 +256,10 @@ pub fn text(value: &str) -> Value {
     Value::String(value.to_owned())
 }
 
+pub fn whole(value: i64) -> Value {
+    Value::Integer(value.into())
+}
+
 pub fn moment(date: &str) -> Value {
     Value::Date(Date::from_xml_format(date).unwrap())
 }
@@ -291,7 +306,6 @@ pub fn sample_screens() -> Value {
 }
 
 fn sample_metrics() -> Dictionary {
-    let whole = |value: i64| Value::Integer(value.into());
     dict([
         ("homeScreenHeight", Value::Real(932.0)),
         ("homeScreenIconColumns", whole(5)),
@@ -523,8 +537,8 @@ async fn takes(world: &World, request: &str) -> bool {
 /// Answers until the connection ends. Returns `true` when it has to become secure.
 async fn lockdown(stream: &mut impl Wire, world: &World, secure: bool) -> bool {
     while let Some(request) = read(stream).await {
-        let kind = string(&request, "Request");
-        if !takes(world, &kind).await {
+        let (kind, key) = (string(&request, "Request"), string(&request, "Key"));
+        if !takes(world, &kind).await || (kind == "GetValue" && !takes(world, &key).await) {
             return false;
         }
         let failure = |error: &str| dict([("Request", text(&kind)), ("Error", text(error))]);
@@ -533,17 +547,14 @@ async fn lockdown(stream: &mut impl Wire, world: &World, secure: bool) -> bool {
             (phone.refuses_session, phone.trust_answer)
         };
         let reply = match kind.as_str() {
-            "GetValue" => {
-                let key = string(&request, "Key");
-                match lockdown_value(world, &key, secure) {
-                    Ok(value) => dict([
-                        ("Key", text(&key)),
-                        ("Request", text(&kind)),
-                        ("Value", value),
-                    ]),
-                    Err(error) => failure(error),
-                }
-            }
+            "GetValue" => match lockdown_value(world, &string(&request, "Domain"), &key, secure) {
+                Ok(value) => dict([
+                    ("Key", text(&key)),
+                    ("Request", text(&kind)),
+                    ("Value", value),
+                ]),
+                Err(error) => failure(error),
+            },
             "StartSession" if refusal.is_some() => failure(refusal.unwrap_or_default()),
             "StartSession" if trusts(world, &request) => {
                 let reply = dict([
@@ -597,8 +608,18 @@ fn trusts(world: &World, request: &Dictionary) -> bool {
     world.phone().trusted_hosts.contains(&host)
 }
 
-fn lockdown_value(world: &World, key: &str, secure: bool) -> Result<Value, &'static str> {
+fn lockdown_value(
+    world: &World,
+    domain: &str,
+    key: &str,
+    secure: bool,
+) -> Result<Value, &'static str> {
     let phone = world.phone();
+    if !domain.is_empty() {
+        assert!(secure, "{domain} is only for who it trusts");
+        let value = phone.domains.get(&(domain, key));
+        return value.cloned().ok_or("MissingValue");
+    }
     match key {
         "DeviceName" => Ok(text(&phone.name)),
         "ProductType" => Ok(text("iPhone17,1")),

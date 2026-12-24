@@ -62,6 +62,9 @@ async fn reads_everything_that_griddo_uses() {
     let info = timed("info", session.info()).await.unwrap();
     println!("iOS {} on {}", info.ios_version, info.product_type);
 
+    let condition = timed("condition", session.condition()).await.unwrap();
+    println!("{condition:?}");
+
     let grid = timed("grid", session.grid()).await.unwrap();
     println!("{} columns by {} rows", grid.columns, grid.rows);
 

@@ -114,4 +114,9 @@ async fn reads_everything_that_griddo_uses() {
     .await;
     println!("{} icons out of {}", icons.len(), ids.len());
     assert!(icons.iter().all(|png| png.starts_with(PNG_SIGNATURE)));
+
+    let picture = timed("first screen", session.first_screen_png());
+    let picture = picture.await.unwrap();
+    println!("a picture of the first screen: {}", picture.is_some());
+    assert!(picture.is_none_or(|png| png.starts_with(PNG_SIGNATURE)));
 }

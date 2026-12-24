@@ -102,6 +102,9 @@ pub struct Phone {
     pub metrics: Dictionary,
     pub apps: Vec<Dictionary>,
     pub icons: BTreeMap<String, Vec<u8>>,
+    /// What it draws when asked for the wallpaper: the first screen, with the icons and their
+    /// names.
+    pub first_screen: Option<Vec<u8>>,
     pub write_reply: WriteReply,
     /// Requests that never get an answer.
     pub ignores: Vec<&'static str>,
@@ -140,6 +143,7 @@ impl Default for Phone {
             metrics: sample_metrics(),
             apps: sample_apps(),
             icons: BTreeMap::from([("com.example.notes".into(), b"png of notes".to_vec())]),
+            first_screen: Some(b"png of the first screen".to_vec()),
             write_reply: WriteReply::Silence,
             ignores: Vec::new(),
             slow_to: None,
@@ -732,8 +736,10 @@ async fn springboard(stream: &mut impl Wire, world: &World) {
                 let icon = string(&request, "bundleId");
                 picture(world.phone().icons.get(&icon).cloned())
             }
-            // Not the wallpaper alone: the first screen, with the icons and their names.
-            "getWallpaperPreviewImage" => picture(Some(b"png of the first screen".to_vec())),
+            "getWallpaperPreviewImage" => {
+                assert_eq!(string(&request, "wallpaperName"), "homescreen");
+                picture(world.phone().first_screen.clone())
+            }
             other => panic!("SpringBoard does not know {other}"),
         };
         write(stream, &reply).await;

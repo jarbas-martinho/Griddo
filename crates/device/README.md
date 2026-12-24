@@ -47,7 +47,7 @@ Observado no iOS 27.3.
 - **Widgets sobrevivem à gravação.** Eles são itens da tela com `gridSize`, `iconType` igual a `custom` e um UUID em `displayIdentifier`. Uma pilha traz os seus em `elements`. Todos têm um `iconLists` vazio, o campo que nas pastas guarda os apps, então ele sozinho não quer dizer pasta. Voltam com os mesmos identificadores. Logo depois da gravação, algum pode aparecer em branco por vários segundos.
 - **Um widget que não vai na gravação some das telas.** Com os apps é diferente: eles voltam no fim da última tela. Na direção contrária, um widget com um UUID novo em `displayIdentifier` nasce na gravação, sem nada escolhido nele.
 - **Um widget devolvido como veio esquece o que a pessoa escolheu nele.** A leitura traz a escolha, como a cidade de um widget de previsão do tempo, em `userSelectedElementIdentifier`. Ao receber telas novas, o iPhone a procura em `uniqueIdentifier` e, se não achar, volta o widget ao padrão sem avisar. Por isso `write_icon_state` repete o valor no segundo campo. As pilhas ficam como vieram: segundo outros projetos, nelas o primeiro campo diz qual widget está por cima, e os de dentro já trazem o segundo.
-- **O papel de parede não vem limpo.** `getWallpaperPreviewImage` traz um retrato da primeira tela, com ícones, nomes e números de avisos. Ele leva cerca de 0,7 s e, pedido logo depois de uma gravação, já mostra a arrumação nova. `getHomeScreenWallpaperPNGData` trouxe uma foto que não era a da tela inicial. Por isso `wallpaper_png` não devolve imagem.
+- **O papel de parede não vem limpo.** `getWallpaperPreviewImage` traz um retrato da primeira tela, com ícones, nomes, números de avisos e o que os widgets mostram. É ele que `first_screen_png()` devolve, para a pessoa comparar com o que pediu. Se a resposta vier sem imagem, o resultado é `None`. Leva cerca de 0,7 s e, pedido logo depois de uma gravação, já mostra a arrumação nova. O retrato é pessoal: não vai para arquivo, para log nem para uma IA. `getHomeScreenWallpaperPNGData` trouxe uma foto que não era a da tela inicial, então o crate não oferece o papel de parede.
 - **O espaço livre não é o mesmo dos Ajustes.** Os Ajustes mostram mais, e o número deles não vem pelo cabo. O lockdown informa o que está vazio agora (`AmountDataAvailable`) e um valor bem maior (`TotalDataAvailable`), que parece contar tudo o que o iOS poderia apagar sozinho. O crate usa o primeiro.
 - **Sucesso ao gravar só diz que o iPhone recebeu.** A resposta pode ser vazia ou nem vir. Há relatos de que ele ignora em silêncio o pedido quando a tela está bloqueada ou quando uma data traz frações de segundo. É preciso ler de novo para saber.
 - **Só o formato 2 serve.** Nos outros valores de `formatVersion` a leitura vem sem as pastas.
@@ -63,6 +63,7 @@ Ordem de grandeza dos tempos, em um iPhone com mais de 200 apps, pelo cabo, no W
 | Listar os apps | 0,3 s |
 | Medir os dados de dez apps | de 0,3 a 5 s |
 | Ler cem ícones | 1 s |
+| Fotografar a primeira tela | 0,7 s |
 
 ## Registro em log
 

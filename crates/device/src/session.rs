@@ -8,7 +8,8 @@ use griddo_core::{
     raw::RawIconState,
 };
 use idevice::{
-    installation_proxy::InstallationProxyClient, springboardservices::SpringBoardServicesClient,
+    IdeviceError, installation_proxy::InstallationProxyClient,
+    springboardservices::SpringBoardServicesClient,
 };
 use plist::{Dictionary, Value};
 use tokio::{sync::Mutex, time::timeout};
@@ -207,6 +208,23 @@ impl DeviceSession for UsbSession {
             })
         })
         .await
+    }
+
+    async fn first_screen_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {
+        let limit = self.link.config.request_timeout;
+        self.screens
+            .read(&self.link, limit, |screens| {
+                Box::pin(async {
+                    // The library takes it for the wallpaper, but it comes with the icons.
+                    match screens.get_home_screen_wallpaper_preview_pngdata().await {
+                        Ok(png) => Ok(Some(png)),
+                        // An answer without a picture.
+                        Err(IdeviceError::UnexpectedResponse(_)) => Ok(None),
+                        Err(error) => Err(error),
+                    }
+                })
+            })
+            .await
     }
 }
 

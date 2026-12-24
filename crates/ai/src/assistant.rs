@@ -205,6 +205,7 @@ impl AiError {
             402 => Self::NoCredit,
             _ if says(&["credit balance", "insufficient_quota"]) => Self::NoCredit,
             403 => Self::NotAllowed,
+            _ if says(&["image input", "image_url is only supported"]) => Self::CannotSee,
             404 => Self::UnknownModel,
             408 | 504 => Self::TimedOut,
             413 => Self::TooLong,

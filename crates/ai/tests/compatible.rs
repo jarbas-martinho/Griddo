@@ -123,6 +123,21 @@ async fn understands_the_errors_of_each_provider() {
         (402, json!({ "error": "no money" }), AiError::NoCredit),
         (429, error("rate_limit_exceeded", "Slow"), AiError::Busy),
         (404, error("model_not_found", "None"), AiError::UnknownModel),
+        (
+            404,
+            error("", "No endpoints found that support image input"),
+            AiError::CannotSee,
+        ),
+        (
+            400,
+            error("", "image_url is only supported by certain models."),
+            AiError::CannotSee,
+        ),
+        (
+            500,
+            error("", "this model is missing data required for image input"),
+            AiError::CannotSee,
+        ),
         (400, error("context_length_exceeded", ""), AiError::TooLong),
         (500, json!({}), AiError::Failed("500".into())),
         (307, json!({}), AiError::Failed("307".into())),

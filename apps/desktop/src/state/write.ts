@@ -1,5 +1,6 @@
 import { ask, type ServiceError } from '../service';
 import type { ProposalView } from '../service/types';
+import { resumeMeasuring } from './apps';
 import { edit, inTurn } from './draft';
 import { byId, see } from './phone';
 import { get, patch, set, texts, type Writing } from './store';
@@ -39,6 +40,7 @@ async function send({ fingerprint }: ProposalView): Promise<void> {
     patch('writing', ({ written }): Partial<Writing> => ({ state: 'done', step: null, result, written: written || result.outcome === 'done' }));
   } catch (problem) {
     patch('writing', { state: 'failed', step: null, problem: problem as ServiceError });
+    resumeMeasuring();
   }
 }
 
@@ -62,6 +64,7 @@ export async function retry(): Promise<void> {
     see(await ask({ type: 'refresh' }));
   } catch (problem) {
     patch('writing', { state: 'failed', step: null, problem: problem as ServiceError });
+    resumeMeasuring();
     return;
   }
   await propose();

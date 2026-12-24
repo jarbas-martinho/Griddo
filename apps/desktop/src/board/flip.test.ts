@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { AI, layoutOf, SETTINGS } from '../test/fake';
+import { ABOUT, AI, layoutOf, SETTINGS } from '../test/fake';
 import { open } from '../state/store';
 import { capture, play } from './flip';
 
@@ -9,7 +9,7 @@ const draw = (...keys: string[]) => {
 };
 const focused = () => (document.activeElement as HTMLElement | null)?.dataset.item;
 
-beforeEach(() => { open({ version: '0', settings: SETTINGS, ai: AI }); });
+beforeEach(() => { open({ about: ABOUT, settings: SETTINGS, ai: AI }); });
 
 test('what had the focus still has it after being drawn somewhere else', () => {
   draw('item:mail', 'folder:Play#1');

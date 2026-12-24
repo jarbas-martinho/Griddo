@@ -18,6 +18,7 @@ use griddo_core::{
     cleanup::{self, CleanupApp, LastUse},
     device::{Condition, DataSizes, DetectedDevice, DeviceGateway, DeviceId, DeviceSession},
     edit::Edit,
+    grid::GridSpec,
     item::ItemId,
     organize::{self, OrganizeOptions, Wishes},
     protect::Protections,
@@ -542,6 +543,7 @@ impl Service {
     pub async fn about(&self) -> Result<About, Failure> {
         Ok(About {
             version: env!("CARGO_PKG_VERSION"),
+            grid: GridSpec::default(),
         })
     }
 

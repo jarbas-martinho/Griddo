@@ -1,12 +1,12 @@
 import { expect, test, vi } from 'vitest';
-import { AI, fails, FakeService, SETTINGS, settle } from '../test/fake';
+import { ABOUT, AI, fails, FakeService, SETTINGS, settle } from '../test/fake';
 import { prepare } from './start';
 
-const answers = { settings: SETTINGS, about: { version: '9.8.7' }, ai: AI };
+const answers = { settings: SETTINGS, about: ABOUT, ai: AI };
 
 test('everything that is needed before the first screen comes together', async () => {
   new FakeService(answers);
-  expect(await prepare()).toEqual({ settings: SETTINGS, version: '9.8.7', ai: AI });
+  expect(await prepare()).toEqual({ settings: SETTINGS, about: ABOUT, ai: AI });
 });
 
 test('without a chosen language, the one of the computer is kept, for the names of the folders too', async () => {

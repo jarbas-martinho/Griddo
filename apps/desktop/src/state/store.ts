@@ -3,7 +3,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { preferredLanguage, translator, type Translator } from '../i18n';
 import type { ServiceError } from '../service';
 import type {
-  AiPreview, AiView, BackupLook, BackupsView, CleanupApp, Condition, DetectedDevice, Home, ItemView, Layout, PlanView, ProposalView,
+  About, AiPreview, AiView, BackupLook, BackupsView, CleanupApp, Condition, DetectedDevice, Home, ItemView, Layout, PlanView, ProposalView,
   LastUse, ModelChoice, RemovalStep, Removed, ScreensView, Settings, UsageReading, UsedApp, Wishes, Written, WriteStep,
 } from '../service/types';
 
@@ -177,7 +177,7 @@ export interface OneIphone {
 }
 
 export interface State extends OneIphone {
-  version: string;
+  about: About;
   settings: Settings;
   ai: AiView;
   /** The models of the provider in use, once it was asked. */
@@ -191,7 +191,7 @@ export interface State extends OneIphone {
 }
 
 /** What has to be known before anything is drawn. */
-export type Boot = Pick<State, 'version' | 'settings' | 'ai'>;
+export type Boot = Pick<State, 'about' | 'settings' | 'ai'>;
 
 const BOARD: Board = { view: 'draft', zoom: 1, find: '', folder: null, renaming: false, picked: [], menu: null, drag: null, focus: null };
 const USAGE: Usage = { state: 'start', pictures: [], read: null, problem: null, marks: {} };

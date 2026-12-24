@@ -9,11 +9,12 @@ import { aiPlace } from '../state/ai';
 import { go } from '../state/navigation';
 import { set, useApp, useTexts } from '../state/store';
 import {
-  acceptReading, addPictures, answerByHand, correct, mark, morePictures, PICTURE_KINDS, protect, readPictures, removePicture, stopReading, today, undated,
+  acceptReading, addPictures, answerByHand, correct, mark, morePictures, PICTURE_KINDS, readPictures, removePicture, stopReading, today, undated,
   wish,
 } from '../state/usage';
 import { AppPick, type Pickable } from './app-pick';
 import { NeedIphone } from './need-iphone';
+import { ProtectedApps } from './protected-apps';
 
 /** Opens the files of the computer. */
 function FileButton({ children, ...rest }: ComponentProps<typeof Button>) {
@@ -244,10 +245,8 @@ const asPickable = ({ id, name, icon }: ItemView): Pickable => ({ id, name, icon
 function Questions() {
   const { t } = useTexts();
   const items = useApp((state) => state.items);
-  const apps = useApp((state) => state.apps) ?? [];
   const wishes = useApp((state) => state.wishes);
   const work = useApp((state) => state.work);
-  const never = useApp(({ settings }) => settings.protections.bundleIds);
   const dockRoom = useApp(({ home }) => home?.grid.dockCapacity ?? 0);
 
   const taken = [...wishes.dock, ...wishes.daily, ...wishes.work];
@@ -256,7 +255,6 @@ function Questions() {
     const picked = wishes[kind].flatMap((id) => (items[id] ? [asPickable(items[id])] : []));
     return <AppPick label={label} picked={picked} others={others} most={most} onToggle={(id) => { wish(kind, id); }} />;
   };
-  const known = apps.map(({ bundleId, name, protection }) => ({ id: bundleId, name, icon: bundleId, free: protection === null }));
 
   return (
     <div className="qs">
@@ -273,10 +271,7 @@ function Questions() {
       </section>
       <section>
         <h2>{t('usage.q3')}</h2><p className="small">{t('usage.q3s')}</p>
-        <AppPick
-          label={t('usage.q3')} picked={known.filter(({ id }) => never.includes(id))} others={known.filter(({ id, free }) => free && !never.includes(id))}
-          onToggle={(id) => void protect(id, !never.includes(id))}
-        />
+        <ProtectedApps label={t('usage.q3')} />
       </section>
     </div>
   );

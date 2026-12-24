@@ -1,7 +1,7 @@
 import { connectBridge, ServiceError } from '../service';
 import type { Bridge } from '../service/bridge';
 import type {
-  AiView, Cell, CleanupApp, DetectedDevice, DraftView, Entry, Home, ItemView, Layout, Replies, ScreensView, ServiceEvent, ServiceRequest, Settings,
+  About, AiView, Cell, CleanupApp, DetectedDevice, DraftView, Entry, Home, ItemView, Layout, Replies, ScreensView, ServiceEvent, ServiceRequest, Settings,
 } from '../service/types';
 import { open } from '../state/store';
 
@@ -33,6 +33,14 @@ export const AI: AiView = {
 
 export const iphone = (change: Partial<DetectedDevice> = {}): DetectedDevice => ({ id: 'A', connection: 'usb', readiness: 'ready', name: 'iPhone A', ...change });
 
+export const ABOUT: About = {
+  version: '1.2.3',
+  grid: {
+    columns: 4, rows: 6, dockCapacity: 4, maxPages: 15, folderColumns: 3, folderRows: 3, folderMaxPages: 15,
+    widgetSpans: { small: { columns: 2, rows: 2 }, medium: { columns: 4, rows: 2 }, large: { columns: 4, rows: 4 }, extraLarge: { columns: 4, rows: 6 } },
+  },
+};
+
 const item = (id: string): Entry => ({ type: 'item', id });
 /** `'mail'` is an app and `['Work', 'mail', 'notes']` is a folder. */
 type Sketch = string | [string, ...string[]];
@@ -60,7 +68,7 @@ export function homeOf(change: Partial<Home> = {}, layout = layoutOf(['phone'], 
   const ids = [...layout.dock, ...layout.pages.flat()].flatMap((place) => (place.type === 'item' ? [place.id] : place.pages.flat()));
   return {
     device: { id: 'A', connection: 'usb', name: 'iPhone A', productType: 'iPhone17,1', iosVersion: '27.3' },
-    grid: { columns: 4, rows: 6, dockCapacity: 4, maxPages: 15, folderColumns: 3, folderRows: 3, folderMaxPages: 15, widgetSpans: {} },
+    grid: ABOUT.grid,
     items: ids.map(app), library: [], now: viewOf(layout), draft: draftOf(layout), copy: COPY, ...change,
   };
 }
@@ -84,7 +92,7 @@ export class FakeService implements Bridge {
   constructor(answers: Answers = {}) {
     this.answers = { ...QUIET, ...answers };
     connectBridge(this);
-    open({ version: '1.2.3', settings: SETTINGS, ai: AI });
+    open({ about: ABOUT, settings: SETTINGS, ai: AI });
   }
 
   // The bridge promises an answer even when the test has none.

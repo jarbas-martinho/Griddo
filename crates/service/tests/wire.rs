@@ -42,6 +42,7 @@ async fn tells_the_version_of_the_program() {
     let about = desk.service.answer(plain("about")).await.unwrap();
 
     assert_eq!(about["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(about["grid"]["columns"], 4);
 }
 
 #[tokio::test]

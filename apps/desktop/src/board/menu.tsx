@@ -1,6 +1,7 @@
 import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Translator } from '../i18n';
 import { Icon, type IconName } from '../parts/icon';
+import { moveKey } from '../parts/platform';
 import { markForRemoval } from '../state/clean';
 import { canSort, moveScreen, moveTo, nameOf, nudge, sortScreen, takeOut, ungroup } from '../state/draft';
 import { find, type Found } from '../state/layout';
@@ -12,7 +13,6 @@ import { openFolder } from './item';
 interface Choice { icon: IconName; text: string; run: () => void; hint?: string; off?: boolean }
 
 const EDGE = 8;
-const isMac = () => navigator.userAgent.includes('Mac');
 
 /** What can be done with a whole screen. */
 function aboutScreen(screen: number, screens: number, { t }: Translator): Choice[][] {
@@ -26,7 +26,7 @@ function aboutScreen(screen: number, screens: number, { t }: Translator): Choice
 /** What can be done with one thing, before the places where it can go. */
 function aboutOne(key: string, { entry, folder }: Found, { t }: Translator): Choice[][] {
   if (folder) return [[{ icon: 'sign-out', text: t('scr.m.out'), run: () => void takeOut(key) }]];
-  const held = isMac() ? '⌥' : 'Ctrl';
+  const held = moveKey();
   const steps: Choice[] = [
     { icon: 'arrow-u-up-left', text: t('scr.m.left'), hint: `${held} ←`, run: () => void nudge(key, -1) },
     { icon: 'arrow-u-up-right', text: t('scr.m.right'), hint: `${held} →`, run: () => void nudge(key, 1) },

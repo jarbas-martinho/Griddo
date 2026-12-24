@@ -214,12 +214,14 @@ pub struct Removed {
     pub home: Option<Home>,
 }
 
-/// This program.
+/// This program, and what it knows before an iPhone is open.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct About {
     pub version: &'static str,
+    /// The limits that most iPhones have.
+    pub grid: GridSpec,
 }
 
 /// The AI in use and the others.

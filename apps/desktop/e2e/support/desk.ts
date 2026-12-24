@@ -42,6 +42,22 @@ export class Desk {
     await this.call({ type: 'saveSettings', settings: { ...await this.call({ type: 'settings' }), ...change } });
   }
 
+  /** Leaves an AI ready to be used, as the dialog of the key does. */
+  async giveKey(key: string, model: string): Promise<void> {
+    const { ai } = await this.call({ type: 'settings' });
+    await this.settle({ ai: { ...ai, models: { ...ai.models, [ai.provider]: model } } });
+    await this.call({ type: 'setAiKey', provider: ai.provider, key, keep: false });
+  }
+
+  /** Says that every app that may be removed was never opened, before the window is. */
+  async neverUsed(): Promise<void> {
+    const [device] = await this.call({ type: 'devices' });
+    if (!device) throw new Error('There is no iPhone on the cable.');
+    await this.call({ type: 'connect', id: device.id });
+    const apps = await this.call({ type: 'cleanup' });
+    await this.call({ type: 'setLastUses', uses: Object.fromEntries(apps.map(({ bundleId }) => [bundleId, { type: 'never' }])) });
+  }
+
   /** What is on the iPhone, read again. It only works while the iPhone is open. */
   async screens(): Promise<Screens> {
     const { items, now } = await this.call({ type: 'refresh' });

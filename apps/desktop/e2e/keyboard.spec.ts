@@ -36,6 +36,15 @@ test('with the key held, the arrows carry the icon, also to the next screen', as
   await expect(griddo.names(4)).toHaveText(SCREEN_4);
 });
 
+test('a widget moves on too', async ({ griddo }) => {
+  // The screen rounds the place of a widget to whole rows, so `nudge` of src/state/draft.ts asks for a place where it already is.
+  test.fail();
+  await griddo.lookAt(4);
+  await griddo.widget('Música').focus();
+  await griddo.press('ControlOrMeta+ArrowDown');
+  await expect(griddo.names(4).first()).not.toHaveText('Música', { timeout: 1_500 });
+});
+
 test('undo and redo', async ({ griddo }) => {
   const left = SCREEN_4.toSpliced(-2, 2, 'Padaria do Bairro', 'Saúde');
   await griddo.lookAt(4);

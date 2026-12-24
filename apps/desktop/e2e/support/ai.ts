@@ -13,8 +13,8 @@ export const MODEL = 'made-up-model';
 /** An AI on this computer that speaks the protocol most providers share, and remembers all that it was sent. */
 export class MadeUpAi {
   readonly asked: Asked[] = [];
-  /** What it answers, as the text of the message. The default says that nothing changes. */
-  reply: (request: string) => unknown = (request) => asItIs(request);
+  /** What it answers to the words of a request. */
+  reply: (request: string) => unknown = (request) => oneScreen(request);
   /** While it is a promise, the answer waits for it. */
   holding: Promise<void> | null = null;
   readonly #server = createServer((request, response) => { this.#answer(request, response).catch(() => { response.destroy(); }); });
@@ -77,7 +77,15 @@ export function numbersOf(request: string): { number: number; name: string; kind
   return [...request.matchAll(/^(\d+) \| ([^|\n]+?)(?: \| ([^|\n]+))?(?: \| .*)?$/gm)].map(([, number, name = '', kind = '']) => ({ number: Number(number), name: name.trim(), kind: kind.trim() }));
 }
 
-function asItIs(request: string): unknown {
-  const [dock, screens] = [numbersOf(request).slice(0, 4), numbersOf(request).slice(4)];
-  return { dock: dock.map(({ number }) => number), screens: [[{ folder: '', items: screens.map(({ number }) => number) }]], summary: 'Everything on one screen.' };
+/** The widgets and a few apps on one screen, and all the rest in a folder. */
+export function oneScreen(request: string, forgotten = 0): unknown {
+  const all = numbersOf(request);
+  const [dock, others] = [all.slice(0, 4), all.slice(4, all.length - forgotten)];
+  const loose = others.filter(({ kind }) => kind.startsWith('widget'));
+  const apps = others.filter((one) => !loose.includes(one)).map(({ number }) => number);
+  return {
+    dock: dock.map(({ number }) => number),
+    screens: [[{ folder: '', items: [...loose.map(({ number }) => number), ...apps.slice(0, 4)] }, { folder: 'Resto', items: apps.slice(4) }]],
+    summary: 'One screen, and the rest in a folder.',
+  };
 }

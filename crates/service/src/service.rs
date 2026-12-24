@@ -112,8 +112,7 @@ impl fmt::Debug for Service {
 
 impl Service {
     pub fn new(computer: Computer) -> Self {
-        let settings_file = SettingsFile::new(computer.folder.clone());
-        let settings = settings_file.read();
+        let (settings_file, settings) = SettingsFile::open(computer.folder.clone());
         Self {
             gateway: RwLock::new((computer.cable)(&settings.cable)),
             cable: computer.cable,
@@ -566,6 +565,7 @@ impl Service {
         Ok(About {
             version: env!("CARGO_PKG_VERSION"),
             grid: GridSpec::default(),
+            settings_lost: self.settings_file.was_lost(),
         })
     }
 

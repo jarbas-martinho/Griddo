@@ -50,6 +50,71 @@ async fn a_damaged_file_gives_the_usual_settings_and_is_kept_aside() {
     assert_eq!(kept.unwrap(), "{ \"theme\": ");
 }
 
+/// A computer where the file with a word that protects could not be read when the app opened, and can
+/// be read again after that.
+async fn after_an_unread_file() -> (Desk, Service, String) {
+    let desk = Desk::new();
+    let mut settings = Settings::default();
+    settings.protections.words.push("wine".into());
+    desk.service.save_settings(settings).await.unwrap();
+    let file = desk.folder.path().join("settings.json");
+    let content = fs::read_to_string(&file).unwrap();
+    // A folder with that name is there and cannot be read, whoever runs the test.
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+    let service = desk.restarted();
+    fs::remove_dir(&file).unwrap();
+    fs::write(&file, &content).unwrap();
+    (desk, service, content)
+}
+
+#[tokio::test]
+async fn a_file_that_could_not_be_read_is_kept_aside_before_the_first_save() {
+    let (desk, service, content) = after_an_unread_file().await;
+    let kept = || fs::read_to_string(desk.folder.path().join("settings.unread.json"));
+
+    assert_eq!(service.settings().await.unwrap(), Settings::default());
+    for theme in [Theme::Dark, Theme::Light] {
+        let settings = Settings {
+            theme,
+            ..Settings::default()
+        };
+        service.save_settings(settings.clone()).await.unwrap();
+
+        assert_eq!(kept().unwrap(), content);
+        assert_eq!(desk.restarted().settings().await.unwrap(), settings);
+    }
+}
+
+#[tokio::test]
+async fn nothing_takes_the_place_of_a_file_that_was_not_read_and_cannot_be_kept() {
+    let (desk, service, content) = after_an_unread_file().await;
+    let in_the_way = desk.folder.path().join("settings.unread.json/something");
+    fs::create_dir_all(in_the_way).unwrap();
+
+    let failure = service.save_settings(Settings::default()).await;
+
+    assert_eq!(failure.unwrap_err().code, "settings.notSaved");
+    let file = desk.folder.path().join("settings.json");
+    assert_eq!(fs::read_to_string(file).unwrap(), content);
+}
+
+#[tokio::test]
+async fn tells_when_the_file_could_not_be_used() {
+    let lost = async |service: &Service| service.about().await.unwrap().settings_lost;
+    let desk = Desk::new();
+    assert!(!lost(&desk.service).await);
+    let settings = Settings::default();
+    desk.service.save_settings(settings).await.unwrap();
+    assert!(!lost(&desk.restarted()).await);
+
+    fs::write(desk.folder.path().join("settings.json"), "{").unwrap();
+    assert!(lost(&desk.restarted()).await);
+
+    let (_desk, service, _) = after_an_unread_file().await;
+    assert!(lost(&service).await);
+}
+
 #[tokio::test]
 async fn a_file_of_an_older_version_keeps_what_it_has() {
     let desk = Desk::new();

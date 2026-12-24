@@ -227,6 +227,9 @@ pub struct About {
     pub version: &'static str,
     /// The limits that most iPhones have.
     pub grid: GridSpec,
+    /// Whether there were settings that could not be used when the program started, so that the
+    /// person has to choose again.
+    pub settings_lost: bool,
 }
 
 /// The AI in use and the others.

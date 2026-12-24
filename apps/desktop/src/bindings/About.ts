@@ -8,4 +8,9 @@ export type About = { version: string,
 /**
  * The limits that most iPhones have.
  */
-grid: GridSpec, };
+grid: GridSpec, 
+/**
+ * Whether there were settings that could not be used when the program started, so that the
+ * person has to choose again.
+ */
+settingsLost: boolean, };

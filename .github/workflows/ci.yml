@@ -36,7 +36,8 @@ jobs:
           cache: rust
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - run: cargo test --locked --workspace --all-features
+      # Every failure of a system in one run: nobody has all three at home.
+      - run: cargo test --locked --workspace --all-features --no-fail-fast
       - name: The types of the interface are the ones of Rust
         if: runner.os == 'Linux'
         run: scripts/check-bindings.sh

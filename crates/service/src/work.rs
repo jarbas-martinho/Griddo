@@ -5,8 +5,9 @@ use std::sync::Arc;
 use griddo_core::{
     CoreError,
     backup::{Backup, BackupReason, BackupStore},
-    carry::{Carried, carry_over},
+    carry::{Carried, carry_over, carry_written},
     cleanup::LastUses,
+    compare::outcome,
     device::{DataSizes, DeviceError, DeviceInfo, DeviceSession, InstalledApp},
     draft::Draft,
     item::Item,
@@ -87,10 +88,13 @@ impl Work {
 
     /// Brings to this read what the person did over an older one of the same iPhone.
     pub(crate) fn keep_from(&mut self, old: &Self, folder_name: &str) -> Result<(), CoreError> {
-        if old.draft.snapshot() == self.draft.snapshot() {
+        let (layout, from) = (old.draft.layout(), old.draft.snapshot());
+        if from == self.draft.snapshot() {
             self.draft = old.draft.clone();
-        } else if old.draft.is_changed() {
-            let (layout, from) = (old.draft.layout(), old.draft.snapshot());
+        } else if old.draft.is_changed()
+            // It may have been written before the cable was pulled, and then nothing is left to do.
+            && !outcome(layout, from, self.draft.snapshot()).is_as_asked()
+        {
             let layout = self.carry(layout, from, folder_name)?.layout;
             self.draft.replace(&layout)?;
         }
@@ -108,6 +112,20 @@ impl Work {
     ) -> Result<Carried, CoreError> {
         let draft = &self.draft;
         carry_over(layout, from, draft.snapshot(), draft.grid(), folder_name)
+    }
+
+    /// Goes on asking for what was `asked` of the iPhone and is not all there.
+    pub(crate) fn keep_asking(
+        &mut self,
+        asked: &Layout,
+        before: &Snapshot,
+        folder_name: &str,
+    ) -> Result<(), CoreError> {
+        let draft = &self.draft;
+        let (now, grid) = (draft.snapshot(), draft.grid());
+        let layout = carry_written(asked, before, now, grid, folder_name)?.layout;
+        self.draft.replace(&layout)?;
+        Ok(())
     }
 
     /// Tells the new draft, and takes back what was shown for approval.

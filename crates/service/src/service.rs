@@ -367,8 +367,7 @@ impl Service {
         let before = work.draft.snapshot().clone();
         work.see(&report.after, &self.copies, now());
         if report.result != WriteResult::Done {
-            let carried = work.carry(proposal.layout(), &before, self.folder_name())?;
-            work.draft.replace(&carried.layout)?;
+            work.keep_asking(proposal.layout(), &before, self.folder_name())?;
         }
         let (outcome, details) = match report.result {
             WriteResult::Done => (WriteOutcome::Done, None),

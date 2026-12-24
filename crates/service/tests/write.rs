@@ -9,13 +9,17 @@ use std::time::Duration;
 use common::{Desk, app, move_to_last_screen, screens_of};
 use griddo_core::{
     backup::BackupReason,
+    compare::{Change, Spot},
+    device::DeviceId,
     edit::{Edit, Picked, Place},
     item::ItemId,
     layout::Entry,
+    raw::RawIconState,
     write::WriteStep,
 };
 use griddo_service::{Event, WriteOutcome};
 use griddo_simulator::{Fault, SimulatedIphone};
+use plist::Value;
 use pretty_assertions::assert_eq;
 
 const WAZE: &str = "com.waze.iphone";
@@ -284,6 +288,99 @@ async fn after_a_pulled_cable_the_next_read_tells_whether_it_was_written() {
         assert_eq!(home.draft.changed, !arrived);
         assert_eq!(screens_of(&home.draft.layout, WAZE), [4]);
     }
+}
+
+/// An iPhone with two equal things, each on a screen of its own with an app, and one more app on a
+/// third screen. In the draft, the first of the two goes to the beginning of the last screen.
+async fn desk_with_the_first_of_two_equals_moved(twins: [Value; 2]) -> Desk {
+    let [one, other] = twins;
+    let screens = [vec![], vec![one, icon("a")], vec![other, icon("b")], vec![icon("c")]];
+    let screens = Value::Array(screens.into_iter().map(Value::Array).collect());
+    let screens = RawIconState::from_value(screens).unwrap();
+    let desk = Desk::with([SimulatedIphone::with_screens(screens).into_shared()]);
+    let home = desk.service.connect(equals_id()).await.unwrap();
+    let Entry::Item { id } = home.draft.layout.pages[0][0].clone() else {
+        panic!("the first screen starts with one of them");
+    };
+    let picked = vec![Picked::Item { id }];
+    let (screen, index) = (2, 0);
+    let to = Place::Screen { screen, index };
+    let edit = Edit::Move { picked, to };
+    desk.service.edit(edit, false).await.unwrap();
+    desk
+}
+
+fn equals_id() -> DeviceId {
+    DeviceId::new("SIMULATED-0000")
+}
+
+fn icon(bundle_id: &str) -> Value {
+    fields([
+        ("bundleIdentifier", bundle_id),
+        ("displayIdentifier", bundle_id),
+        ("displayName", bundle_id),
+    ])
+}
+
+fn widget(id: &str, city: &str) -> Value {
+    fields([
+        ("containerBundleIdentifier", "com.example.weather"),
+        ("displayIdentifier", id),
+        ("elementType", "widget"),
+        ("gridSize", "small"),
+        ("iconType", "custom"),
+        ("userSelectedElementIdentifier", city),
+        ("widgetIdentifier", "com.example.weather"),
+    ])
+}
+
+fn fields<const N: usize>(fields: [(&str, &str); N]) -> Value {
+    let fields = fields.map(|(key, value)| (key.to_owned(), Value::from(value)));
+    Value::Dictionary(fields.into_iter().collect())
+}
+
+#[tokio::test(start_paused = true)]
+async fn equal_things_that_arrived_before_the_cable_was_pulled_are_not_a_change() {
+    let widgets = [widget("1", "Rome"), widget("2", "Paris")];
+    for (twins, renews) in [
+        ([icon("twin"), icon("twin")], false),
+        (widgets.clone(), false),
+        (widgets, true),
+    ] {
+        let desk = desk_with_the_first_of_two_equals_moved(twins).await;
+        desk.iphone.add_fault(Fault::DropsAfterWrite);
+        if renews {
+            desk.iphone.add_fault(Fault::RenewsWidgets);
+        }
+        let proposal = desk.service.propose().await.unwrap();
+        let failure = desk.service.write(proposal.fingerprint).await.unwrap_err();
+        assert_eq!(failure.code, "write.unconfirmed");
+        desk.iphone.clear_faults();
+        desk.iphone.set_connected(true);
+
+        let home = desk.service.connect(equals_id()).await.unwrap();
+
+        assert!(!home.draft.changed);
+        assert_eq!(home.draft.layout, home.now.layout);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn equal_widgets_that_arrived_do_not_change_places_when_something_else_did_not() {
+    let widgets = [widget("1", "Rome"), widget("2", "Paris")];
+    let desk = desk_with_the_first_of_two_equals_moved(widgets).await;
+    desk.iphone.add_fault(Fault::RenewsWidgets);
+    desk.iphone.add_fault(Fault::MovesTheLastItem);
+    let proposal = desk.service.propose().await.unwrap();
+    let written = desk.service.write(proposal.fingerprint).await.unwrap();
+    assert_eq!(written.outcome, WriteOutcome::Different);
+
+    let still_asked = desk.service.propose().await.unwrap().changes;
+
+    let from = Spot::Screen { screen: 3 };
+    let to = Spot::Screen { screen: 2 };
+    let item = app("c");
+    assert_eq!(still_asked, [Change::ItemMoved { item, from, to }]);
 }
 
 #[tokio::test(start_paused = true)]

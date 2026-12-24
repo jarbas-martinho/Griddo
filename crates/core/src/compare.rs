@@ -228,7 +228,11 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
 /// The id is only a clue when nothing else had the same one, since the numbers that tell equal ids
 /// apart follow the order of the screens. The rest is paired by what it is and by what the person
 /// chose in it, looking first where each thing was asked to be.
-fn match_written(after: &Snapshot, before: &Snapshot, asked: &Layout) -> BTreeMap<ItemId, ItemId> {
+pub(crate) fn match_written(
+    after: &Snapshot,
+    before: &Snapshot,
+    asked: &Layout,
+) -> BTreeMap<ItemId, ItemId> {
     let repeated: BTreeSet<ItemId> = [after, before].into_iter().flat_map(repeated_ids).collect();
     let is_known = |item: &&Item| {
         let mut reads = [after, before].into_iter();

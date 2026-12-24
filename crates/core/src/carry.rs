@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::{
+    compare::match_written,
     error::CoreError,
     grid::GridSpec,
     item::ItemId,
@@ -32,7 +33,33 @@ pub fn carry_over(
     grid: &GridSpec,
     folder_name: &str,
 ) -> Result<Carried, CoreError> {
-    let matches = match_items(from, to);
+    carry_matches(layout, from, &match_items(from, to), to, grid, folder_name)
+}
+
+/// The same, for what was `asked` of the iPhone and is not all there in the read that came `after`.
+///
+/// Equal things are told apart by what was chosen in them and by where they were asked to be,
+/// because what did arrive is no longer where the older read had it.
+pub fn carry_written(
+    asked: &Layout,
+    before: &Snapshot,
+    after: &Snapshot,
+    grid: &GridSpec,
+    folder_name: &str,
+) -> Result<Carried, CoreError> {
+    let matches = match_written(after, before, asked).into_iter();
+    let matches = matches.map(|(now, old)| (old, now)).collect();
+    carry_matches(asked, before, &matches, after, grid, folder_name)
+}
+
+fn carry_matches(
+    layout: &Layout,
+    from: &Snapshot,
+    matches: &BTreeMap<ItemId, ItemId>,
+    to: &Snapshot,
+    grid: &GridSpec,
+    folder_name: &str,
+) -> Result<Carried, CoreError> {
     let gone = from
         .layout()
         .item_ids()
@@ -46,7 +73,7 @@ pub fn carry_over(
         .filter(|id| !known.contains(id))
         .cloned()
         .collect();
-    let layout = on_read(layout, &matches, to);
+    let layout = on_read(layout, matches, to);
     Ok(Carried {
         layout: repair(&layout, to, grid, folder_name)?,
         gone,

@@ -88,7 +88,21 @@ RUN npm run build
 RUN touch /home/node/passed
 
 
+# The tag is the version of @playwright/test, because each version only drives its own browsers.
+FROM mcr.microsoft.com/playwright:v1.66.1-noble AS check-browser
+COPY --from=service-build /home/griddo/griddo-dev-server /usr/local/bin/
+COPY --from=check-interface --chown=pwuser:pwuser /griddo /griddo
+WORKDIR /griddo/apps/desktop
+USER pwuser
+ENV GRIDDO_DEV_SITE=/griddo/apps/desktop/dist
+# There is no Cargo here, so the tests take the server that is already at its usual address, thanks
+# to reuseExistingServer in playwright.config.ts. Neither of them needs a network.
+RUN --network=none griddo-dev-server & npm run e2e
+RUN touch /home/pwuser/passed
+
+
 # Everything passed when this one can be built.
 FROM scratch AS checks
 COPY --from=check-rust /home/griddo/passed /rust
 COPY --from=check-interface /home/node/passed /interface
+COPY --from=check-browser /home/pwuser/passed /browser

@@ -90,6 +90,7 @@ function Facts({ look: { gone, added }, copy }: { look: BackupLook; copy: Backup
 /** The folder of the copies and what may be put in it. */
 function Folder({ path }: { path: string }) {
   const { t } = useTexts();
+  const saving = useApp(({ copies }) => copies.saving);
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -97,7 +98,7 @@ function Folder({ path }: { path: string }) {
       <div className="row">
         <Button size="sm" icon="folder-open" onClick={openFolder}>{t('copy.open')}</Button>
         <Button size="sm" icon="upload-simple" onClick={() => { input.current?.click(); }}>{t('cp.import')}</Button>
-        <Button size="sm" icon="archive" onClick={() => void saveCopy()}>{t('copy.cta')}</Button>
+        <Button size="sm" icon="archive" disabled={saving} onClick={() => void saveCopy()}>{t('copy.cta')}</Button>
       </div>
       <input
         ref={input} type="file" hidden accept=".plist"
@@ -115,7 +116,7 @@ function Folder({ path }: { path: string }) {
 /** No list yet: there is no iPhone, no copy, or something in the way. */
 function Nothing({ home }: { home: Home | null }) {
   const { t, failure } = useTexts();
-  const { view, problem } = useApp((state) => state.copies);
+  const { view, problem, saving } = useApp((state) => state.copies);
   return (
     <>
       <main className="stage is-pad">
@@ -124,7 +125,7 @@ function Nothing({ home }: { home: Home | null }) {
             <div className="empty">
               <Icon name="arrow-counter-clockwise" weight="regular" size={40} />
               <h2>{t('cp.emptyT')}</h2><p>{t('cp.emptyS')}</p>
-              <Button kind="ink" icon="archive" onClick={() => void saveCopy()}>{t('copy.cta')}</Button>
+              <Button kind="ink" icon="archive" disabled={saving} onClick={() => void saveCopy()}>{t('copy.cta')}</Button>
             </div>
           )}
         </div>

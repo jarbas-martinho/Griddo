@@ -62,6 +62,17 @@ describe('a copy that could not be made', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('As telas já estão guardadas');
   });
 
+  test('is made once, also with a double click', async () => {
+    let answer: (copy: typeof COPY) => void = () => undefined;
+    service.answers.saveBackup = () => new Promise((resolve) => { answer = resolve; });
+    await show(null);
+    await userEvent.dblClick(button('Guardar cópia agora'));
+    expect(button('Guardar cópia agora')).toBeDisabled();
+    expect(service.requests('saveBackup')).toHaveLength(1);
+    await act(async () => { answer(COPY); await settle(); });
+    expect(get().copies.saving).toBe(false);
+  });
+
   test('says why it cannot', async () => {
     service.answers.saveBackup = fails('backup.file');
     await show(null);

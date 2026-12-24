@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { Change, ItemView, ProposalView, Written } from '../service/types';
@@ -145,6 +145,9 @@ describe('the review', () => {
     await show(homeOf({ copy: null }));
     expect(button('Gravar no iPhone')).toBeDisabled();
     expect(screen.getByText('Falta guardar a cópia das telas')).toBeVisible();
+    act(() => { patch('copies', { saving: true }); });
+    expect(button('Guardar agora')).toBeDisabled();
+    act(() => { patch('copies', { saving: false }); });
     await userEvent.click(button('Guardar agora'));
     await act(settle);
     expect(button('Gravar no iPhone')).toBeEnabled();
@@ -154,6 +157,18 @@ describe('the review', () => {
     await show();
     await userEvent.click(button('Continuar organizando'));
     expect(get().step).toBe('screens');
+  });
+
+  test('does not take the second click of a double click on the step before', async () => {
+    await show();
+    fireEvent.click(button('Gravar no iPhone'), { detail: 2 });
+    fireEvent.click(button('Continuar organizando'), { detail: 2 });
+    expect(service.requests('write')).toEqual([]);
+    expect(get().step).toBe('write');
+    // The keyboard counts no clicks.
+    fireEvent.click(button('Gravar no iPhone'), { detail: 0 });
+    await act(settle);
+    expect(service.requests('write')).toHaveLength(1);
   });
 
   test('waits for the cable', async () => {

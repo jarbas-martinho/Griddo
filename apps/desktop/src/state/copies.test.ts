@@ -75,6 +75,15 @@ describe('a new copy', () => {
     expect(get().toast?.text).toBe('Cópia guardada');
   });
 
+  test('is not made twice at the same time, and can be made again after a failure', async () => {
+    service.answers.saveBackup = fails('backup.file');
+    await Promise.all([saveCopy(), saveCopy()]);
+    expect(service.requests('saveBackup')).toHaveLength(1);
+    service.answers.saveBackup = COPY;
+    await saveCopy();
+    expect(service.requests('saveBackup')).toHaveLength(2);
+  });
+
   test('may come from a file', async () => {
     const brought: Backup = { ...COPY, id: 'copy-3', reason: 'imported' };
     service.answers = { ...service.answers, importBackup: brought, backups: { ...view, backups: [...view.backups, brought] } };

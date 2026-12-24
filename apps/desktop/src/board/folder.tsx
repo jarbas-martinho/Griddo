@@ -79,7 +79,12 @@ export function FolderView() {
   return (
     <div
       className="folder-layer"
-      onMouseDown={(event) => { if (event.target === event.currentTarget) closeFolder(); }}
+      onMouseDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        // The name is kept when the focus leaves it, which would only happen after the field is gone.
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        closeFolder();
+      }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();

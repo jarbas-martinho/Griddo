@@ -8,7 +8,9 @@ import { CleanDialog } from './dialogs/clean';
 import { KeyDialog } from './dialogs/key';
 import { SentDialog } from './dialogs/sent';
 import { cx } from './parts/cx';
-import { type DialogId, get, type StepId, useApp } from './state/store';
+import { openCopies } from './state/copies';
+import { type DialogId, get, set, type StepId, useApp } from './state/store';
+import { reviewAgain } from './state/write';
 import { CleanStep } from './steps/clean';
 import { ConnectStep } from './steps/connect';
 import { CopiesStep } from './steps/copies';
@@ -53,6 +55,21 @@ function useTitleFocus(): void {
   }, [now]);
 }
 
+/**
+ * What the step of now needs from an iPhone that has just been opened, for the first time or again. The Rust side starts
+ * over with each connection, so a yes about something that was read before it no longer counts.
+ */
+function useArrival(): void {
+  const device = useApp(({ link, home }) => (link.type === 'open' ? home?.device.id : undefined));
+  useEffect(() => {
+    if (device === undefined) return;
+    const { step, dialog } = get();
+    if (step === 'copies' || step === 'copy') void openCopies();
+    if (dialog === 'clean') set({ dialog: null });
+    void reviewAgain();
+  }, [device]);
+}
+
 export function App() {
   const step = useApp((state) => state.step);
   const dialog = useApp((state) => state.dialog);
@@ -60,6 +77,7 @@ export function App() {
   const still = useApp(({ settings }) => settings.reduceMotion);
   usePage();
   useTitleFocus();
+  useArrival();
   useEffect(() => {
     window.addEventListener('keydown', onShortcut);
     return () => { window.removeEventListener('keydown', onShortcut); };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { failure, fails, FakeService, homeOf, iphone, layoutOf, settle } from '../test/fake';
+import { draftOf, failure, fails, FakeService, homeOf, iphone, layoutOf, settle } from '../test/fake';
 import { connect, look, startDemo } from './phone';
 import { get, patch, set } from './store';
 
@@ -119,6 +119,30 @@ describe('an open iPhone', () => {
     await connect(iphone({ id: 'B' }));
     expect(get()).toMatchObject({ work: '', home: { device: { id: 'B' } } });
     expect(Object.keys(get().items)).toEqual(['notes']);
+  });
+
+  test('with changes does not give place to another one before the person decides', async () => {
+    const layout = layoutOf(['phone'], ['maps']);
+    const service = new FakeService({ devices: [iphone()], connect: homeOf({ draft: draftOf(layout, { changed: true }) }) });
+    await look();
+    const other = iphone({ id: 'B', name: 'iPhone B' });
+    service.answers.devices = [other];
+    await look();
+    expect(get()).toMatchObject({ link: { type: 'choosing', devices: [other] }, home: { device: { id: 'A' }, draft: { layout } } });
+    expect(service.requests('connect')).toHaveLength(1);
+
+    service.answers.devices = [other, iphone()];
+    await look();
+    expect(get().link.type).toBe('open');
+    expect(service.requests('connect').map(({ id }) => id)).toEqual(['A', 'A']);
+  });
+
+  test('without changes gives place to the only one on the cable', async () => {
+    const service = new FakeService({ devices: [iphone()], connect: homeOf() });
+    await look();
+    service.answers.devices = [iphone({ id: 'B' })];
+    await look();
+    expect(service.requests('connect').map(({ id }) => id)).toEqual(['A', 'B']);
   });
 
   const CONDITION = { batteryPercent: 82, totalBytes: 128e9, freeBytes: null };

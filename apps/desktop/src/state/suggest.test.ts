@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import type { AiSuggestion } from '../service/types';
-import { AI, draftOf, fails, failure, FakeService, homeOf, layoutOf, settle } from '../test/fake';
+import type { AiSuggestion, ProposalView } from '../service/types';
+import { AI, COPY, draftOf, fails, failure, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
 import { canEdit } from './draft';
+import { toast } from './messages';
+import { go } from './navigation';
 import { arrive } from './phone';
 import { get, patch, set } from './store';
 import { chooseWho, dropSuggestion, keepSuggestion, showWhatIsSent, stopThinking, suggest } from './suggest';
+import { write } from './write';
 
 const old = homeOf().draft.layout;
 const tidy = layoutOf(['phone', 'mail'], ['maps', ['Work', 'chess', 'cards'], 'bank']);
@@ -51,6 +54,12 @@ describe('a suggestion', () => {
     get().toast?.action?.run();
     await settle();
     expect(service.requests('undo')).toHaveLength(1);
+  });
+
+  test('takes away the message of the last change, which would undo the suggestion', async () => {
+    toast('Mail moved', { label: 'Desfazer', run: () => undefined });
+    await suggest();
+    expect(get().toast).toBeNull();
   });
 
   test('that is dropped leaves the draft as it was', async () => {
@@ -112,6 +121,49 @@ describe('the AI', () => {
     refuse();
     await asking;
     expect(get().suggestion).toMatchObject({ state: 'idle', problem: null });
+  });
+
+  describe('that answers after the person went on to write', () => {
+    const proposal = (fingerprint: string): ProposalView => ({ fingerprint, changes: [], widgets: [], comingBack: [], after: viewOf(tidy) });
+    let answers: (value: AiSuggestion) => void;
+    let asking: Promise<void>;
+
+    beforeEach(async () => {
+      service.answers.aiOrganize = () => new Promise((resolve) => { answers = resolve; });
+      service.answers.propose = proposal('before');
+      asking = suggest();
+      go('write');
+      await settle();
+    });
+    const answered = async () => {
+      service.answers.propose = proposal('after');
+      answers(answer);
+      await asking;
+      await settle();
+    };
+
+    test('has its draft reviewed, and not an empty one', async () => {
+      expect(get().writing.proposal?.fingerprint).toBe('before');
+      await answered();
+      expect(get()).toMatchObject({ suggestion: { state: 'ready' }, writing: { state: 'review', proposal: { fingerprint: 'after' } } });
+    });
+
+    test('does not take away the result of the write', async () => {
+      service.answers.write = {
+        outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], adjusted: [], reset: [], backup: COPY, home: homeOf(),
+      };
+      await write();
+      await answered();
+      expect(get().writing).toMatchObject({ state: 'done', result: { outcome: 'done' } });
+      expect(service.requests('propose')).toHaveLength(1);
+    });
+
+    test('is kept when it is what the person writes', async () => {
+      await answered();
+      service.answers.write = () => new Promise(() => undefined);
+      void write();
+      expect(get()).toMatchObject({ writing: { state: 'running' }, suggestion: { state: 'idle' } });
+    });
   });
 
   test('that failed says why, and the words are still there', async () => {

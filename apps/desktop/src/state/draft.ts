@@ -16,21 +16,23 @@ export const canEdit = ({ home, step, board, suggestion }: State): boolean =>
 
 const draft = (): Layout => get().home?.draft.layout ?? { dock: [], pages: [] };
 
-/** Puts another draft on the board. What was about to be written no longer is. */
+/** Puts another draft on the board. What was about to be written no longer is, and what was already written stays told. */
 export function showDraft(next: DraftView, motion?: Motion): void {
   const { home } = get();
   if (!home) return;
   const now = shown(get());
   if (now) capture(now.layout, motion);
+  // Its "undo" would take back this change, and not the one that it tells about.
+  closeToast();
   set((state) => ({
     home: { ...home, draft: next },
     board: { ...state.board, picked: [], menu: null, drag: null },
-    writing: { ...state.writing, proposal: null, problem: null, result: null, state: 'review' },
+    writing: state.writing.state === 'review' ? { ...state.writing, proposal: null, problem: null } : state.writing,
   }));
 }
 
 /** One change after the other, in the order in which the person made them. */
-const inTurn = oneByOne();
+export const inTurn = oneByOne();
 
 const NO_ROOM = ['edit.screenTooFull', 'edit.screenDoesNotFit'];
 
@@ -207,7 +209,6 @@ export async function sortScreen(screen: number): Promise<void> {
 async function travel(type: 'undo' | 'redo' | 'reset', motion?: Motion): Promise<void> {
   try {
     const next = await inTurn(() => ask({ type }));
-    closeToast();
     showDraft(next, motion);
     const { folder } = get().board;
     if (folder && !foldersOf(next.layout).some(({ id }) => id === folder)) patch('board', { folder: null, renaming: false });

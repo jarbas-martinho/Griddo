@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AiView, ServiceRequest } from '../service/types';
 import { AI, fails, FakeService, homeOf, installed, settle, SETTINGS } from '../test/fake';
 import { arrive } from '../state/phone';
 import { get, patch, set } from '../state/store';
 import { UsageStep } from './usage';
+
+vi.mock('../state/redraw', () => ({ redraw: () => Promise.resolve('data:image/png;base64,AQID') }));
 
 let service: FakeService;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -56,7 +58,7 @@ describe('before the pictures', () => {
 
   test('says who gets them', async () => {
     const { unmount } = await show();
-    expect(screen.getByText(/Os prints vão direto deste computador para One/)).toBeVisible();
+    expect(screen.getByText(/Os prints e os nomes dos apps instalados vão direto deste computador para One/)).toBeVisible();
     unmount();
     set({ ai: { ...READY, provider: 'here' } });
     render(<UsageStep />);
@@ -98,6 +100,10 @@ describe('the pictures', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2 prints prontos');
     await userEvent.click(button('Tirar o print two.png'));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 print pronto');
+    expect(screen.getByRole('img', { name: 'one.png' })).toHaveAttribute('src', 'data:image/png;base64,AQID');
+    act(() => { patch('usage', { adding: true }); });
+    expect(button('Ler 1 print')).toBeDisabled();
+    act(() => { patch('usage', { adding: false }); });
     expect(service.requests('aiReadUsage')).toHaveLength(0);
     await userEvent.click(button('Ler 1 print'));
     await act(settle);

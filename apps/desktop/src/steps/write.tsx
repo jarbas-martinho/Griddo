@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { ScreensText } from '../board/as-text';
 import { useBox } from '../board/box';
 import { rowUnit } from '../board/fit';
@@ -74,6 +74,7 @@ function Changes({ changes, screens }: { changes: Change[]; screens: number }) {
 
 function Checked({ saved }: { saved: boolean }) {
   const { t } = useTexts();
+  const saving = useApp(({ copies }) => copies.saving);
   const line = (ok: boolean, key: TextKey, more?: ReactNode) => (
     <li className={ok ? 'is-ok' : 'is-bad'}><span className="ck"><Icon name={ok ? 'check' : 'x'} size={14} /></span><div><b>{t(key)}</b>{more}</div></li>
   );
@@ -81,11 +82,14 @@ function Checked({ saved }: { saved: boolean }) {
     <Section title={t('w.checks')}>
       <ol className="checks is-tight">
         {line(true, 'w.k1')}{line(true, 'w.k2')}{line(true, 'w.k3')}
-        {saved ? line(true, 'w.k4') : line(false, 'w.k4no', <button type="button" className="link" onClick={() => void saveCopy()}>{t('w.k4cta')}</button>)}
+        {saved ? line(true, 'w.k4') : line(false, 'w.k4no', <button type="button" className="link" disabled={saving} onClick={() => void saveCopy()}>{t('w.k4cta')}</button>)}
       </ol>
     </Section>
   );
 }
+
+/** The second click of a double click on the step before lands on the buttons of the review, which nobody has read yet. */
+const onFirstClick = (run: () => void) => ({ detail }: MouseEvent) => { if (detail < 2) run(); };
 
 /** What would be written, for the person to say yes to exactly that. */
 function Review() {
@@ -106,8 +110,8 @@ function Review() {
         label={t('nav.write')} title={t(copy ? 'cp.check' : 'w.title')} lead={t(copy ? 'cp.checkS' : 'w.sub')}
         foot={(
           <>
-            <Button kind="cable" size="lg" icon="usb" disabled={!open || !proposal || !home?.copy} onClick={() => void write()}>{t(copy ? 'cp.write' : 'w.cta')}</Button>
-            <Button kind="ghost" size="lg" onClick={() => { go(copy ? 'copies' : 'screens'); }}>{t(copy ? 'cp.back' : 'w.back')}</Button>
+            <Button kind="cable" size="lg" icon="usb" disabled={!open || !proposal || !home?.copy} onClick={onFirstClick(() => void write())}>{t(copy ? 'cp.write' : 'w.cta')}</Button>
+            <Button kind="ghost" size="lg" onClick={onFirstClick(() => { go(copy ? 'copies' : 'screens'); })}>{t(copy ? 'cp.back' : 'w.back')}</Button>
           </>
         )}
       >

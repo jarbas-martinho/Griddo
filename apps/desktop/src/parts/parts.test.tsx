@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
@@ -104,6 +104,15 @@ describe('a dialog', () => {
     unmount();
     expect(before).toHaveFocus();
     before.remove();
+  });
+
+  test('closes with Esc also after the button with the focus went away', async () => {
+    const close = vi.fn();
+    render(<Case onClose={close} />);
+    act(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
+    expect(document.body).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(close).toHaveBeenCalledOnce();
   });
 
   test('may start on another button', () => {

@@ -1,9 +1,11 @@
 import { ask, type ServiceError } from '../service';
 import type { CleanupApp, LastUse, Wishes } from '../service/types';
-import { asSource, contentOf } from './files';
+import { contentOf } from './files';
 import { complain, toast } from './messages';
+import { redraw } from './redraw';
 import { saveSettings } from './settings';
 import { get, patch, type Picture, set, type State, texts, type Usage } from './store';
+import { oneByOne } from './turns';
 
 /** What the Rust side can read. */
 export const PICTURE_KINDS = ['image/png', 'image/jpeg', 'image/webp'];
@@ -11,26 +13,42 @@ export const PICTURE_KINDS = ['image/png', 'image/jpeg', 'image/webp'];
 let count = 0;
 
 async function read(file: File): Promise<Picture> {
-  const source = await asSource(file);
+  const source = await redraw(file, get().settings.pictures.longestSide);
   count += 1;
   return { id: `picture-${count}`, name: file.name, source, base64: contentOf(source) };
 }
 
+const inTurn = oneByOne();
+
 /** Puts pictures of the storage screen on the table. Nothing is sent yet. */
-export async function addPictures(files: Iterable<File>): Promise<void> {
-  const { t } = texts();
+export function addPictures(files: Iterable<File>): Promise<void> {
+  // The field that they come from is cleared right after this.
   const all = [...files];
+  return inTurn(() => add(all));
+}
+
+async function add(all: File[]): Promise<void> {
+  const { t } = texts();
+  if (get().usage.state === 'reading') { toast(t('usage.busy')); return; }
   const good = all.filter(({ type }) => PICTURE_KINDS.includes(type));
   const { most } = get().settings.pictures;
   const taken = good.slice(0, Math.max(0, most - get().usage.pictures.length));
   if (good.length < all.length) toast(t('fail.ai.pictureFormat'));
   else if (taken.length < good.length) toast(t('usage.most', { n: most }));
   if (!taken.length) return;
+  patch('usage', { adding: true });
   try {
-    const pictures = await Promise.all(taken.map(read));
-    patch('usage', (usage): Partial<Usage> => ({ state: 'pictures', problem: null, pictures: [...usage.pictures, ...pictures] }));
+    const pictures: Picture[] = [];
+    // One after the other: a picture that is open takes a lot of memory.
+    for (const file of taken) pictures.push(await read(file));
+    patch('usage', (usage): Partial<Usage> => ({
+      // The person may have gone on without them.
+      state: usage.state === 'start' ? 'pictures' : usage.state, problem: null, pictures: [...usage.pictures, ...pictures],
+    }));
   } catch {
     toast(t('usage.unreadable'));
+  } finally {
+    patch('usage', { adding: false });
   }
 }
 
@@ -41,7 +59,8 @@ export const removePicture = (id: string): void => patch('usage', (usage): Parti
 
 /** Sends the pictures to the AI of the person, who checks what it read before anything is used. */
 export async function readPictures(): Promise<void> {
-  const { ai, usage: { pictures }, home } = get();
+  const { ai, usage: { pictures, adding }, home } = get();
+  if (adding) return;
   if (!ai.ready) { set({ dialog: 'key' }); return; }
   patch('usage', { state: 'reading', problem: null });
   try {
@@ -89,11 +108,14 @@ export function today(): string {
 
 /** Answers "Do you still use it?". The same answer again takes it back. */
 export async function mark(bundleId: string, answer: 'yes' | 'no'): Promise<void> {
-  const { [bundleId]: old, ...others } = get().usage.marks;
-  const again = old === answer;
+  const again = get().usage.marks[bundleId] === answer;
   try {
     await keep({ [bundleId]: again ? null : answer === 'yes' ? { type: 'on', date: today() } : { type: 'never' } });
-    patch('usage', { marks: again ? others : { ...others, [bundleId]: answer } });
+    // Other answers may have been given in the meantime.
+    patch('usage', ({ marks }): Partial<Usage> => {
+      const others = Object.fromEntries(Object.entries(marks).filter(([id]) => id !== bundleId));
+      return { marks: again ? others : { ...others, [bundleId]: answer } };
+    });
   } catch (problem) {
     complain(problem as ServiceError);
   }

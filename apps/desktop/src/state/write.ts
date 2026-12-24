@@ -1,15 +1,21 @@
 import { ask, type ServiceError } from '../service';
 import type { ProposalView } from '../service/types';
-import { edit } from './draft';
+import { resumeMeasuring } from './apps';
+import { edit, inTurn } from './draft';
 import { byId, see } from './phone';
 import { get, patch, set, texts, type Writing } from './store';
 
+let questions = 0;
+
 /** Checks the draft and says what it would change on the iPhone, for the person to say yes or no. */
 export async function propose(): Promise<void> {
+  questions += 1;
+  const mine = questions;
   patch('writing', { state: 'checking', step: null, proposal: null, problem: null, result: null });
   let found: Partial<Writing>;
   try {
-    const proposal = await ask({ type: 'propose' });
+    // A change that is still on its way is part of the draft too.
+    const proposal = await inTurn(() => ask({ type: 'propose' }));
     // What comes back is on no screen yet, and it has to be drawn.
     set(({ items }) => ({ items: { ...byId(proposal.comingBack), ...items } }));
     found = { proposal };
@@ -17,7 +23,13 @@ export async function propose(): Promise<void> {
     const problem = error as ServiceError;
     found = { problem: problem.code === 'write.nothingChanged' ? null : problem };
   }
-  if (get().writing.state === 'checking') patch('writing', { ...found, state: 'review' });
+  if (mine === questions && get().writing.state === 'checking') patch('writing', { ...found, state: 'review' });
+}
+
+/** Proposes again when what is under review is about a draft or a connection that is no longer the one of now. */
+export async function reviewAgain(): Promise<void> {
+  const { step, writing: { state } } = get();
+  if (step === 'write' && (state === 'review' || state === 'checking')) await propose();
 }
 
 async function send({ fingerprint }: ProposalView): Promise<void> {
@@ -28,13 +40,17 @@ async function send({ fingerprint }: ProposalView): Promise<void> {
     patch('writing', ({ written }): Partial<Writing> => ({ state: 'done', step: null, result, written: written || result.outcome === 'done' }));
   } catch (problem) {
     patch('writing', { state: 'failed', step: null, problem: problem as ServiceError });
+    resumeMeasuring();
   }
 }
 
 /** Writes what the person has just seen and said yes to. */
 export async function write(): Promise<void> {
-  const { proposal, state } = get().writing;
-  if (proposal && state === 'review') await send(proposal);
+  const { writing: { proposal, state }, suggestion } = get();
+  if (!proposal || state !== 'review') return;
+  // Who writes a suggestion is keeping it.
+  if (suggestion.state === 'ready') patch('suggestion', { state: 'idle' });
+  await send(proposal);
 }
 
 /**
@@ -48,6 +64,7 @@ export async function retry(): Promise<void> {
     see(await ask({ type: 'refresh' }));
   } catch (problem) {
     patch('writing', { state: 'failed', step: null, problem: problem as ServiceError });
+    resumeMeasuring();
     return;
   }
   await propose();

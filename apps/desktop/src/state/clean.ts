@@ -1,5 +1,6 @@
 import { ask, type ServiceError } from '../service';
 import type { CleanupApp } from '../service/types';
+import { resumeMeasuring } from './apps';
 import { complain } from './messages';
 import { see } from './phone';
 import { saveSettings } from './settings';
@@ -101,6 +102,7 @@ export async function remove(): Promise<void> {
     else set({ link: { type: 'searching', problem: null } });
   } catch (problem) {
     patch('clean', { state: 'list', step: null, plan: null, problem: problem as ServiceError });
+    resumeMeasuring();
   }
 }
 

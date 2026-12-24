@@ -33,3 +33,8 @@ export async function measureApps(): Promise<void> {
     if (isOpen(device)) set({ measuring: false });
   }
 }
+
+/** Goes on with the sizes after a write or a removal that failed. When they end well, reading the iPhone starts it. */
+export function resumeMeasuring(): void {
+  if (!get().measuring) void measureApps().catch(() => undefined);
+}

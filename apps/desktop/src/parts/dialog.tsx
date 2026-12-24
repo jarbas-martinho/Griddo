@@ -24,6 +24,13 @@ export function Dialog({ title, onClose, foot, children, className }: DialogProp
     return () => { if (before instanceof HTMLElement && before.isConnected) before.focus(); };
   }, []);
 
+  // The focus falls to the page when the button that has it turns off or goes away, and the box no longer hears the keys.
+  useEffect(() => {
+    const onEscape = ({ key, target }: globalThis.KeyboardEvent) => { if (key === 'Escape' && target === document.body) onClose(); };
+    window.addEventListener('keydown', onEscape);
+    return () => { window.removeEventListener('keydown', onEscape); };
+  }, [onClose]);
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.stopPropagation();

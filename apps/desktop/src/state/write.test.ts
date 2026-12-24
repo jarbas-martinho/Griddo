@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import type { ProposalView, Written } from '../service/types';
+import type { DraftView, ProposalView, Written } from '../service/types';
 import { COPY, draftOf, fails, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
+import { edit } from './draft';
+import { go } from './navigation';
 import { arrive } from './phone';
 import { get, set } from './store';
 import { listenToWork } from './work';
@@ -30,6 +32,35 @@ describe('the review', () => {
     service.answers.propose = fails('write.nothingChanged');
     await propose();
     expect(get().writing).toMatchObject({ state: 'review', proposal: null, problem: null });
+  });
+
+  test('is of the draft with every change that was on its way', async () => {
+    let answer: (draft: DraftView) => void = () => undefined;
+    service.answers.edit = () => new Promise((resolve) => { answer = resolve; });
+    set({ step: 'screens' });
+    const editing = edit({ type: 'moveScreen', from: 0, to: 1 });
+    go('write');
+    await settle();
+    expect(service.requests('propose')).toHaveLength(0);
+    expect(get().writing.state).toBe('checking');
+    answer(draftOf(layoutOf([], ['bank']), { changed: true }));
+    await editing;
+    await settle();
+    expect(service.requests('propose')).toHaveLength(1);
+    expect(get().writing).toMatchObject({ state: 'review', proposal });
+  });
+
+  test('shows the answer to the last question, also when an earlier one comes after it', async () => {
+    const answers: ((value: ProposalView) => void)[] = [];
+    service.answers.propose = () => new Promise((resolve) => { answers.push(resolve); });
+    const [one, other] = [propose(), propose()];
+    await settle();
+    answers[0]?.(proposal);
+    await one;
+    expect(get().writing).toMatchObject({ state: 'checking', proposal: null });
+    answers[1]?.({ ...proposal, fingerprint: 'yes-2' });
+    await other;
+    expect(get().writing).toMatchObject({ state: 'review', proposal: { fingerprint: 'yes-2' } });
   });
 
   test('says why a draft cannot be written', async () => {

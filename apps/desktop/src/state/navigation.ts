@@ -3,6 +3,7 @@ import { openCopies } from './copies';
 import { undo } from './draft';
 import { closeToast } from './messages';
 import { get, patch, set, type State, type StepId, WRITING } from './store';
+import { stopThinking } from './suggest';
 import { propose } from './write';
 
 /** Whether something is being done on the iPhone, which nobody should walk away from. */
@@ -21,8 +22,12 @@ export function go(step: StepId): void {
   closeToast();
   if (step !== 'write' || get().writing.state === 'done') leaveReview();
   if (step !== 'clean' && get().clean.state === 'done') finishCleaning();
-  // Who goes on to write a suggestion is keeping it.
-  if (step === 'write' && get().suggestion.state === 'ready') patch('suggestion', { state: 'idle' });
+  if (step === 'write') {
+    // The review is about the draft of now, and an answer would put another one in its place.
+    stopThinking();
+    // Who goes on to write a suggestion is keeping it.
+    if (get().suggestion.state === 'ready') patch('suggestion', { state: 'idle' });
+  }
   patch('board', { folder: null, renaming: false, picked: [], menu: null, drag: null });
   set({ step, dialog: null });
   if (!get().home) return;

@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { AiSuggestion, AiView, ServiceRequest } from '../service/types';
@@ -196,6 +196,23 @@ describe('a suggestion', () => {
     expect(title()).toHaveTextContent('As telas já estão assim');
     await press('Entendi');
     expect(title()).toHaveTextContent('Organize as telas');
+  });
+});
+
+describe('an open folder', () => {
+  const name = () => screen.getByRole('textbox', { name: 'Nome da pasta' });
+
+  test('keeps the name that was typed when a click outside closes it', async () => {
+    service.answers.edit = tidy;
+    await show();
+    act(() => { patch('board', { folder: 'Play#1', renaming: true }); });
+    await userEvent.clear(name());
+    await userEvent.type(name(), 'Jogos');
+    // The focus only moves after the event, when the field is already gone.
+    fireEvent.mouseDown(document.querySelector('.folder-layer') ?? document.body);
+    await act(settle);
+    expect(service.requests('edit').map(({ edit }) => edit)).toEqual([{ type: 'renameFolder', folder: 'Play#1', name: 'Jogos' }]);
+    expect(get().board.folder).toBeNull();
   });
 });
 

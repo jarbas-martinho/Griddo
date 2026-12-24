@@ -149,6 +149,26 @@ fn imports_the_file_of_the_original_script() {
 }
 
 #[test]
+fn refuses_files_that_could_fill_the_memory() {
+    let (_folder, store) = store();
+    let iphone = iphone("UDID-1");
+    let mut binary = Vec::new();
+    let screens = sample().to_value();
+    screens.to_writer_binary(&mut binary).unwrap();
+    // Spaces between two parts are harmless, so only the size makes this file different.
+    let mut large = sample().to_plist_bytes().unwrap();
+    large.resize(4 * 1024 * 1024 + 1, b' ');
+
+    for file in [binary, large.clone()] {
+        let error = store.import(&iphone, &file, NOW).unwrap_err();
+        assert_eq!(error.code(), "core.invalidPlist");
+    }
+    assert!(store.list(&iphone.id).unwrap().backups.is_empty());
+    large.pop();
+    assert!(store.import(&iphone, &large, NOW).is_ok());
+}
+
+#[test]
 fn notices_a_copy_that_was_changed_or_damaged() {
     let (_folder, store) = store();
     let iphone = iphone("UDID-1");

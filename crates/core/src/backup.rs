@@ -25,6 +25,9 @@ use crate::{
 const SCREENS: &str = "plist";
 const DETAILS: &str = "json";
 
+/// Many times the size of the fullest home screen.
+const LARGEST_IMPORT: usize = 4 * 1024 * 1024;
+
 /// Name of a copy among those of the same iPhone.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -238,13 +241,25 @@ impl BackupStore {
         }
     }
 
-    /// Saves as a copy the content of a file chosen by the person.
+    /// Saves as a copy the content of a file chosen by the person, which has to be in XML.
     pub fn import(
         &self,
         device: &DeviceInfo,
         bytes: &[u8],
         now: OffsetDateTime,
     ) -> Result<Backup, BackupError> {
+        // A binary list can point many times to the same part, so a tiny file could fill the memory.
+        // Copies are in XML, where what is read is never much larger than the file.
+        let problem = if bytes.starts_with(b"bplist") {
+            Some("binary property lists are not accepted as copies")
+        } else if bytes.len() > LARGEST_IMPORT {
+            Some("the file is too large to be a copy")
+        } else {
+            None
+        };
+        if let Some(problem) = problem {
+            return Err(CoreError::InvalidPlist(problem.into()).into());
+        }
         let screens = RawIconState::from_plist_bytes(bytes)?;
         self.save(device, &screens, BackupReason::Imported, now)
     }

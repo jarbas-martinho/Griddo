@@ -51,6 +51,8 @@ pub enum Fault {
     RefusesRemoval(String),
     /// The cable is pulled when this app is about to be removed.
     DropsOnRemoval(String),
+    /// Takes too long to remove this app, which only leaves after the apps are listed once more.
+    RemovesLate(String),
 }
 
 #[derive(Debug)]
@@ -65,6 +67,8 @@ struct State {
     /// Icons of the apps that are only in the App Library.
     library: Vec<Value>,
     apps: Vec<InstalledApp>,
+    /// An app whose removal goes on after nobody waits for it any more.
+    leaving: Option<String>,
     data_sizes: DataSizes,
     condition: Condition,
     faults: Vec<Fault>,
@@ -141,6 +145,7 @@ impl SimulatedIphone {
                 pending: None,
                 library: Vec::new(),
                 apps,
+                leaving: None,
                 data_sizes: DataSizes::new(),
                 condition: Condition::default(),
                 faults: Vec::new(),
@@ -297,6 +302,20 @@ impl State {
             reads => self.pending = Some((screens, reads)),
         }
     }
+
+    fn uninstall(&mut self, bundle_id: &str) {
+        let removed = self.apps.extract_if(.., |app| app.bundle_id == bundle_id);
+        let app_bytes: u64 = removed.filter_map(|app| app.app_bytes).sum();
+        let data_bytes = self.data_sizes.remove(bundle_id).unwrap_or(0);
+        if let Some(free) = &mut self.condition.free_bytes {
+            *free += app_bytes + data_bytes;
+        }
+        self.library.retain(|icon| {
+            let fields = icon.as_dictionary();
+            fields.is_none_or(|fields| !screens::belongs_to(fields, bundle_id))
+        });
+        self.screens = screens::without_app(&self.screens, bundle_id);
+    }
 }
 
 #[async_trait]
@@ -346,7 +365,12 @@ impl DeviceSession for SimulatedIphone {
     }
 
     async fn apps(&self) -> Result<Vec<InstalledApp>, DeviceError> {
-        Ok(self.reach().await?.apps.clone())
+        let mut state = self.reach().await?;
+        let apps = state.apps.clone();
+        if let Some(bundle_id) = state.leaving.take() {
+            state.uninstall(&bundle_id);
+        }
+        Ok(apps)
     }
 
     async fn data_sizes(&self, bundle_ids: &[String]) -> Result<DataSizes, DeviceError> {
@@ -372,17 +396,11 @@ impl DeviceSession for SimulatedIphone {
         if !is_installed || state.has(&Fault::RefusesRemoval(bundle_id.to_owned())) {
             return Err(DeviceError::Refused(format!("cannot remove {bundle_id}")));
         }
-        let removed = state.apps.extract_if(.., |app| app.bundle_id == bundle_id);
-        let app_bytes: u64 = removed.filter_map(|app| app.app_bytes).sum();
-        let data_bytes = state.data_sizes.remove(bundle_id).unwrap_or(0);
-        if let Some(free) = &mut state.condition.free_bytes {
-            *free += app_bytes + data_bytes;
+        if state.has(&Fault::RemovesLate(bundle_id.to_owned())) {
+            state.leaving = Some(bundle_id.to_owned());
+            return Err(DeviceError::TimedOut(self.delay));
         }
-        state.library.retain(|icon| {
-            let fields = icon.as_dictionary();
-            fields.is_none_or(|fields| !screens::belongs_to(fields, bundle_id))
-        });
-        state.screens = screens::without_app(&state.screens, bundle_id);
+        state.uninstall(bundle_id);
         Ok(())
     }
 

@@ -251,8 +251,18 @@ impl Item {
     ///
     /// In a stack, the same field only says which widget is on top.
     pub fn has_choice(&self) -> bool {
-        let mut fields = self.raw.as_dictionary().into_iter();
-        self.kind == ItemKind::Widget && fields.any(|fields| fields.contains_key(CHOICE_KEY))
+        self.choice().is_some()
+    }
+
+    pub(crate) fn choice(&self) -> Option<&Value> {
+        let fields = self.raw.as_dictionary()?;
+        let fields = (self.kind == ItemKind::Widget).then_some(fields)?;
+        fields.get(CHOICE_KEY)
+    }
+
+    /// The id from before the number that tells it from the others with the same one.
+    pub(crate) fn own_id(&self) -> ItemId {
+        Self::from_raw(self.raw.clone()).id
     }
 
     /// Says what the item is without the identifiers that the iPhone may renew on a write.

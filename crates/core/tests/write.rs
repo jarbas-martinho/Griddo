@@ -211,6 +211,65 @@ async fn a_widget_that_stays_where_it_was_is_a_write_that_was_ignored() {
     assert!(report.adjusted.is_empty());
 }
 
+/// A day that starts with two equal things on screens of their own, each with an app, and the
+/// proposal to have the first one on the last screen.
+fn first_of_two_equals_to_the_end(twins: [Value; 2], fault: Option<Fault>) -> (Day, Proposal) {
+    let [one, other] = twins;
+    let pages = [vec![one, app("a", "A")], vec![other, app("b", "B")]];
+    let mut day = Day::new();
+    day.iphone = SimulatedIphone::with_screens(state([vec![vec![]], pages.into()].concat()));
+    if let Some(fault) = fault {
+        day.iphone.add_fault(fault);
+    }
+    let snapshot = Snapshot::from_raw(&day.iphone.screens());
+    let mut draft = Draft::new(snapshot, GridSpec::default());
+    let mut layout = draft.layout().clone();
+    let first = layout.pages[0].remove(0);
+    layout.pages.push(vec![first]);
+    draft.replace(&layout).unwrap();
+    (day, Proposal::new(&draft).unwrap())
+}
+
+#[tokio::test]
+async fn one_of_two_equal_things_goes_to_its_place() {
+    let twin = || app("twin", "Twin");
+    let small = |id| widget(id, "a", "kind", "small");
+    for (twins, fault) in [
+        ([twin(), twin()], None),
+        ([small("1"), small("2")], None),
+        ([small("1"), small("2")], Some(Fault::RenewsWidgets)),
+        ([chosen(small("1")), small("2")], Some(Fault::RenewsWidgets)),
+        ([small("1"), chosen(small("2"))], Some(Fault::RenewsWidgets)),
+    ] {
+        let (day, proposal) = first_of_two_equals_to_the_end(twins, fault);
+
+        let report = day.write(&proposal).await.unwrap();
+
+        assert_eq!(report.result, WriteResult::Done);
+        assert_eq!(report.reset, []);
+    }
+}
+
+#[tokio::test]
+async fn equal_widgets_that_changed_places_were_not_ignored() {
+    let small = |id| widget(id, "a", "kind", "small");
+    let screens = state(vec![vec![], vec![small("1")], vec![small("2")]]);
+    for (fault, expected) in [
+        (Fault::RenewsWidgets, WriteResult::Done),
+        (Fault::IgnoresWrites, WriteResult::Ignored),
+    ] {
+        let mut day = Day::new();
+        day.iphone = SimulatedIphone::with_screens(screens.clone());
+        day.iphone.add_fault(fault);
+        let mut draft = Draft::new(Snapshot::from_raw(&screens), GridSpec::default());
+        draft.apply(&Edit::MoveScreen { from: 0, to: 1 }).unwrap();
+
+        let report = day.write(&Proposal::new(&draft).unwrap()).await.unwrap();
+
+        assert_eq!(report.result, expected);
+    }
+}
+
 #[tokio::test]
 async fn writes_nothing_without_the_yes_to_this_very_proposal() {
     let day = Day::new();

@@ -267,3 +267,15 @@ fn the_signature_of_a_widget_survives_a_new_identifier() {
 
     assert_eq!(signature(&read("before")), signature(&read("after")));
 }
+
+#[test]
+fn a_name_that_looks_like_a_numbered_id_does_not_repeat_one() {
+    let names = ["Jogos", "Jogos", "Jogos#2"];
+    let folders = names.map(|name| folder(name, vec![vec![app(name, name)]]));
+    let snapshot = Snapshot::from_raw(&state(vec![vec![], folders.to_vec()]));
+
+    let folders = snapshot.layout().folders();
+    let ids: Vec<&str> = folders.map(|folder| folder.id.as_str()).collect();
+
+    assert_eq!(ids, ["folder:Jogos", "folder:Jogos#2", "folder:Jogos#2#2"]);
+}

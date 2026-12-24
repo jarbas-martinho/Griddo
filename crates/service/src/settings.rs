@@ -1,6 +1,14 @@
 //! What the person chose, kept in a file from one day to the next.
 
-use std::{fs, io, net::SocketAddr, path::PathBuf, time::Duration};
+use std::{
+    fs,
+    io::{self, Write},
+    net::SocketAddr,
+    path::PathBuf,
+    sync::{Mutex, PoisonError},
+    thread,
+    time::Duration,
+};
 
 use griddo_ai::AiSettings;
 use griddo_core::{
@@ -11,6 +19,10 @@ use griddo_device::UsbConfig;
 use serde::{Deserialize, Serialize};
 
 use crate::failure::ServiceError;
+
+/// How many times to try to read the file with the settings before going on without it.
+const READS: u32 = 5;
+const TIME_BETWEEN_READS: Duration = Duration::from_millis(200);
 
 /// Colors of the interface.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -163,49 +175,128 @@ impl Default for PictureSettings {
 #[derive(Debug)]
 pub(crate) struct SettingsFile {
     folder: PathBuf,
+    /// Whether what the file has was never used and is still in it. Saving holds this, so that two
+    /// saves at a time do not take the new file for the old one.
+    unread: Mutex<bool>,
+    was_lost: bool,
 }
 
 impl SettingsFile {
-    pub(crate) fn new(folder: PathBuf) -> Self {
-        Self { folder }
-    }
-
     /// Reads the file. Without one that makes sense, the settings are the usual ones, and the
-    /// damaged file is kept aside.
-    pub(crate) fn read(&self) -> Settings {
-        let path = self.folder.join("settings.json");
-        let settings = match fs::read(&path) {
-            Ok(content) => serde_json::from_slice(&content).unwrap_or_else(|error| {
-                // The message of the error may quote the file, which has apps of the person.
-                let (line, column) = (error.line(), error.column());
-                tracing::warn!(line, column, "the settings file is damaged");
-                let kept = fs::rename(&path, self.folder.join("settings.damaged.json"));
-                if let Err(error) = kept {
-                    tracing::warn!(%error, "the damaged settings file could not be kept");
+    /// file is kept aside: a damaged one at once, and one that could not be read before the first
+    /// save.
+    pub(crate) fn open(folder: PathBuf) -> (Self, Settings) {
+        let path = folder.join("settings.json");
+        let (settings, was_lost, unread) = match patiently(|| fs::read(&path)) {
+            Ok(content) => match serde_json::from_slice(&content) {
+                Ok(settings) => (settings, false, false),
+                Err(error) => {
+                    // The message of the error may quote the file, which has apps of the person.
+                    let (line, column) = (error.line(), error.column());
+                    tracing::warn!(line, column, "the settings file is damaged");
+                    let kept = fs::rename(&path, folder.join("settings.damaged.json"));
+                    if let Err(error) = &kept {
+                        tracing::warn!(%error, "the damaged settings file could not be kept");
+                    }
+                    (Settings::default(), true, kept.is_err())
                 }
-                Settings::default()
-            }),
+            },
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                (Settings::default(), false, false)
+            }
             Err(error) => {
-                if error.kind() != io::ErrorKind::NotFound {
-                    tracing::warn!(%error, "the settings file could not be read");
-                }
-                Settings::default()
+                tracing::warn!(%error, "the settings file could not be read");
+                (Settings::default(), true, true)
             }
         };
-        settings.within_limits()
+        let file = Self {
+            folder,
+            unread: Mutex::new(unread),
+            was_lost,
+        };
+        (file, settings.within_limits())
+    }
+
+    /// Whether there was a file that could not be used.
+    pub(crate) fn was_lost(&self) -> bool {
+        self.was_lost
     }
 
     /// Replaces the file in one step, so that a power cut leaves either the old or the new one.
     pub(crate) fn save(&self, settings: Settings) -> Result<Settings, ServiceError> {
         settings.cable.socket()?;
         let settings = settings.within_limits();
-        let replace = || -> io::Result<()> {
-            fs::create_dir_all(&self.folder)?;
-            let new = self.folder.join("settings.new.json");
-            fs::write(&new, serde_json::to_vec_pretty(&settings)?)?;
-            fs::rename(&new, self.folder.join("settings.json"))
-        };
-        replace().map_err(ServiceError::SettingsNotSaved)?;
+        self.replace(&settings)
+            .map_err(ServiceError::SettingsNotSaved)?;
         Ok(settings)
+    }
+
+    fn replace(&self, settings: &Settings) -> io::Result<()> {
+        let mut unread = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
+        // Only the owner can open them, where the system has such a thing.
+        let mut folder = fs::DirBuilder::new();
+        folder.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut folder, 0o700);
+        folder.create(&self.folder)?;
+
+        let path = self.folder.join("settings.json");
+        let new = self.folder.join("settings.new.json");
+        let mut file = fs::OpenOptions::new();
+        file.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut file, 0o600);
+        let mut file = file.open(&new)?;
+        file.write_all(&serde_json::to_vec_pretty(settings)?)?;
+        // Without this, some systems could keep the new name and not what is in the file.
+        file.sync_all()?;
+        drop(file);
+
+        if *unread {
+            match fs::rename(&path, self.folder.join("settings.unread.json")) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => *unread = false,
+            }
+        }
+        fs::rename(&new, path)
+    }
+}
+
+/// Tries again for a moment when a file is there and cannot be read, since another program, such as
+/// an antivirus, may be holding it.
+fn patiently(read: impl Fn() -> io::Result<Vec<u8>>) -> io::Result<Vec<u8>> {
+    for _ in 1..READS {
+        match read() {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                thread::sleep(TIME_BETWEEN_READS);
+            }
+            result => return result,
+        }
+    }
+    read()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+
+    #[test]
+    fn a_file_that_is_held_for_a_moment_is_read_again() {
+        // How many reads it takes, when this is the error until the last one.
+        let reads = |kind: io::ErrorKind, failures: u32| {
+            let reads = Cell::new(0);
+            let result = patiently(|| {
+                reads.set(reads.get() + 1);
+                let is_ready = reads.get() > failures;
+                is_ready.then(Vec::new).ok_or(kind.into())
+            });
+            (reads.get(), result.is_ok())
+        };
+
+        assert_eq!(reads(io::ErrorKind::PermissionDenied, 2), (3, true));
+        assert_eq!(reads(io::ErrorKind::PermissionDenied, 99), (READS, false));
+        assert_eq!(reads(io::ErrorKind::NotFound, 99), (1, false));
     }
 }

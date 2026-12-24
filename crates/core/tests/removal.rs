@@ -208,3 +208,16 @@ async fn stops_when_the_cable_is_pulled() {
     assert_eq!(fates(&report), expected);
     assert_eq!(report.stopped_by, Some(DeviceError::Disconnected));
 }
+
+#[tokio::test]
+async fn does_not_say_that_an_app_stays_when_it_may_be_on_its_way_out() {
+    let day = Day::new();
+    day.iphone.add_fault(Fault::RemovesLate(FARM.into()));
+
+    let report = day.remove(&[FARM, RACE]).await;
+
+    assert_eq!(fates(&report), [&Fate::Unknown, &Fate::NotTried]);
+    let expected = Some(DeviceError::TimedOut(Duration::ZERO));
+    assert_eq!(report.stopped_by, expected);
+    assert!(!day.has(FARM).await);
+}

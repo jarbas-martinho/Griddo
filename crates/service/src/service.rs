@@ -112,8 +112,7 @@ impl fmt::Debug for Service {
 
 impl Service {
     pub fn new(computer: Computer) -> Self {
-        let settings_file = SettingsFile::new(computer.folder.clone());
-        let settings = settings_file.read();
+        let (settings_file, settings) = SettingsFile::open(computer.folder.clone());
         Self {
             gateway: RwLock::new((computer.cable)(&settings.cable)),
             cable: computer.cable,
@@ -522,6 +521,8 @@ impl Service {
             apps: plan.apps().to_vec(),
         };
         work.plan = Some(plan);
+        // Here and not when the removal starts, which may be after the person asks it to stop.
+        self.enough_removed.store(false, Ordering::Relaxed);
         Ok(view)
     }
 
@@ -530,7 +531,6 @@ impl Service {
         let mut work = self.work().await?;
         let plan = work.plan.take().ok_or(RemovalError::NotApproved)?;
         let approved = plan.approve(&fingerprint)?;
-        self.enough_removed.store(false, Ordering::Relaxed);
         let progress = |step| {
             let is_a_turn = matches!(step, RemovalStep::Removing { .. });
             if is_a_turn && self.enough_removed.load(Ordering::Relaxed) {
@@ -565,6 +565,7 @@ impl Service {
         Ok(About {
             version: env!("CARGO_PKG_VERSION"),
             grid: GridSpec::default(),
+            settings_lost: self.settings_file.was_lost(),
         })
     }
 

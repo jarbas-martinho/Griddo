@@ -39,6 +39,7 @@ export const ABOUT: About = {
     columns: 4, rows: 6, dockCapacity: 4, maxPages: 15, folderColumns: 3, folderRows: 3, folderMaxPages: 15,
     widgetSpans: { small: { columns: 2, rows: 2 }, medium: { columns: 4, rows: 2 }, large: { columns: 4, rows: 4 }, extraLarge: { columns: 4, rows: 6 } },
   },
+  settingsLost: false,
 };
 
 const item = (id: string): Entry => ({ type: 'item', id });

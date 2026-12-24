@@ -18,7 +18,7 @@ impl Service {
     pub async fn ai(&self) -> Result<AiView, Failure> {
         let settings = self.chosen().ai;
         let provider = griddo_ai::provider(&settings.provider)?;
-        let key = self.key_of(&provider.id).await;
+        let key = self.key_of(settings.key_name(provider)).await;
         let has_key = matches!(key, Ok(Some(_)));
         let model = settings.model(provider).map(str::to_owned);
         let has_address = settings.address(provider).is_ok();
@@ -32,39 +32,38 @@ impl Service {
         })
     }
 
-    /// Takes a key. When it is not to be kept, it lasts until the program closes and any other
-    /// that was kept is forgotten.
+    /// Takes a key, which is only good for the address that the provider has now. When it is not
+    /// to be kept, it lasts until the program closes and any other that was kept is forgotten.
     pub async fn set_ai_key(
         &self,
         provider: String,
         key: String,
         keep: bool,
     ) -> Result<AiView, Failure> {
-        let provider = &griddo_ai::provider(&provider)?.id;
+        let name = self.key_name(&provider)?;
         let key = ApiKey::new(&key).ok_or(AiError::NoKey)?;
         if keep {
-            self.ask_vault(move |vault| vault.set(provider, &key))
-                .await?;
-            self.passing_keys.forget(provider)?;
+            let kept = name.clone();
+            self.ask_vault(move |vault| vault.set(&kept, &key)).await?;
+            self.passing_keys.forget(&name)?;
         } else {
-            self.passing_keys.set(provider, &key)?;
+            self.passing_keys.set(&name, &key)?;
             // Without a password manager there is nothing kept to forget.
-            drop(self.ask_vault(|vault| vault.forget(provider)).await);
+            drop(self.ask_vault(move |vault| vault.forget(&name)).await);
         }
         self.ai().await
     }
 
     pub async fn forget_ai_key(&self, provider: String) -> Result<AiView, Failure> {
-        let provider = &griddo_ai::provider(&provider)?.id;
-        self.passing_keys.forget(provider)?;
-        self.ask_vault(|vault| vault.forget(provider)).await?;
+        let name = self.key_name(&provider)?;
+        self.passing_keys.forget(&name)?;
+        self.ask_vault(move |vault| vault.forget(&name)).await?;
         self.ai().await
     }
 
     /// The models that the key gives access to.
     pub async fn ai_models(&self) -> Result<Vec<ModelChoice>, Failure> {
-        let assistant = self.assistant().await?;
-        self.unless_given_up(async { Ok(assistant.models().await?) })
+        self.unless_given_up(async { Ok(self.assistant().await?.models().await?) })
             .await
     }
 
@@ -99,6 +98,15 @@ impl Service {
         wishes: Wishes,
         words: String,
     ) -> Result<AiSuggestion, Failure> {
+        self.unless_given_up(self.organize_with_ai(wishes, words))
+            .await
+    }
+
+    async fn organize_with_ai(
+        &self,
+        wishes: Wishes,
+        words: String,
+    ) -> Result<AiSuggestion, Failure> {
         let assistant = self.assistant().await?;
         // The answer may take minutes, and the rest of the program does not wait for it.
         let work = self.work().await?;
@@ -115,8 +123,7 @@ impl Service {
             words: &words,
             language: self.language(),
         };
-        let suggestion = async { Ok(griddo_ai::organize(&*assistant, &request).await?) };
-        let suggestion = self.unless_given_up(suggestion).await?;
+        let suggestion = griddo_ai::organize(&*assistant, &request).await?;
 
         let mut work = self.work().await?;
         if work.device.id != device {
@@ -139,11 +146,13 @@ impl Service {
             .into_iter()
             .map(|file| Picture::new(file.into_bytes()))
             .collect::<Result<_, _>>()?;
-        let assistant = self.assistant().await?;
-        let apps = self.work().await?.apps.clone();
-        let today = now().date();
-        let reading = griddo_ai::read_usage(&*assistant, pictures, &apps, today);
-        self.unless_given_up(async { Ok(reading.await?) }).await
+        self.unless_given_up(async {
+            let assistant = self.assistant().await?;
+            let apps = self.work().await?.apps.clone();
+            let today = now().date();
+            Ok(griddo_ai::read_usage(&*assistant, pictures, &apps, today).await?)
+        })
+        .await
     }
 
     /// Gives up on the AI, whatever it is doing.
@@ -152,6 +161,8 @@ impl Service {
         Ok(())
     }
 
+    /// Everything that waits has to be inside, since the password manager and the iPhone may take
+    /// long too, and a cancel that nobody waits for is lost.
     async fn unless_given_up<T>(
         &self,
         work: impl Future<Output = Result<T, Failure>>,
@@ -166,17 +177,22 @@ impl Service {
         let settings = self.chosen().ai;
         let provider = griddo_ai::provider(&settings.provider)?;
         // An AI on the computer itself needs neither a key nor the password manager.
-        let key = match self.key_of(&provider.id).await {
+        let key = match self.key_of(settings.key_name(provider)).await {
             Err(_) if !provider.needs_key => None,
             key => key?,
         };
         Ok(griddo_ai::connect(&settings, key.as_ref())?)
     }
 
-    async fn key_of(&self, provider: &'static str) -> Result<Option<ApiKey>, VaultError> {
-        match self.passing_keys.get(provider)? {
+    fn key_name(&self, provider: &str) -> Result<String, Failure> {
+        let provider = griddo_ai::provider(provider)?;
+        Ok(self.chosen().ai.key_name(provider))
+    }
+
+    async fn key_of(&self, name: String) -> Result<Option<ApiKey>, VaultError> {
+        match self.passing_keys.get(&name)? {
             Some(key) => Ok(Some(key)),
-            None => self.ask_vault(|vault| vault.get(provider)).await,
+            None => self.ask_vault(move |vault| vault.get(&name)).await,
         }
     }
 

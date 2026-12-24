@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{app, chosen, folder, stack, state, widget};
+use common::{app, chosen, chosen_as, folder, stack, state, widget};
 use griddo_core::{
     compare::{Outcome, outcome},
     item::ItemId,
@@ -61,8 +61,14 @@ fn apps_of_the_library_may_fill_the_gap_before_a_widget() {
 
 /// What is seen when the iPhone answers with `now` to a request for `page`.
 fn seen(page: Vec<Value>, now: Vec<Value>) -> Outcome {
-    let before = Snapshot::from_raw(&state(vec![vec![], page]));
-    let now = Snapshot::from_raw(&state(vec![vec![], now]));
+    seen_on_screens(vec![page], vec![now])
+}
+
+fn seen_on_screens(pages: Vec<Vec<Value>>, now: Vec<Vec<Value>>) -> Outcome {
+    let [before, now] = [pages, now].map(|mut pages| {
+        pages.insert(0, Vec::new());
+        Snapshot::from_raw(&state(pages))
+    });
     outcome(before.layout(), &before, &now)
 }
 
@@ -106,6 +112,70 @@ fn a_widget_that_lost_what_the_person_chose_in_it_is_told() {
 
     assert!(outcome.is_exact());
     assert_eq!(outcome.reset, [ItemId::new("widget:weather")]);
+}
+
+/// A widget equal to the others that this makes, except for the identifier and maybe for the city.
+fn twin(id: &str, city: Option<&str>) -> Value {
+    let widget = widget(id, "a", "kind", "small");
+    match city {
+        Some(city) => chosen_as(widget, city),
+        None => widget,
+    }
+}
+
+#[test]
+fn what_was_chosen_tells_equal_widgets_with_new_ids_apart() {
+    let [rome, none] = [Some("Rome"), None].map(|city| twin("old", city));
+    let new = |city| twin(&format!("new {city:?}"), city);
+
+    // The iPhone may list the widgets of a screen in any order.
+    let asked = vec![rome.clone(), none.clone()];
+    let on_a_screen = seen(asked, vec![new(None), new(Some("Rome"))]);
+    assert!(on_a_screen.is_as_asked());
+    assert_eq!(on_a_screen.adjusted, [0]);
+    assert_eq!(on_a_screen.reset, []);
+
+    // Each one is on the screen of the other, and none of them forgot anything.
+    let paris = twin("other", Some("Paris"));
+    for (other, new_other) in [(none, new(None)), (paris, new(Some("Paris")))] {
+        let pages = vec![vec![rome.clone()], vec![other]];
+        let exchanged = seen_on_screens(pages, vec![vec![new_other], vec![new(Some("Rome"))]]);
+        assert_eq!(exchanged.differences.len(), 2);
+        assert_eq!(exchanged.reset, []);
+    }
+}
+
+#[test]
+fn equal_widgets_that_forgot_what_was_chosen_are_told_by_their_place() {
+    let pages = vec![
+        vec![twin("one", None)],
+        vec![twin("two", Some("Rome"))],
+        vec![twin("three", None)],
+    ];
+    let new = |id| vec![twin(id, None)];
+
+    let outcome = seen_on_screens(pages, vec![new("new 1"), new("new 2"), new("new 3")]);
+
+    assert!(outcome.is_exact());
+    assert_eq!(outcome.reset, [ItemId::new("widget:new 2")]);
+}
+
+#[test]
+fn repeated_ids_do_not_say_which_one_of_equal_things_moved() {
+    let [a, b] = ["a", "b"].map(|id| app(id, id));
+    // Without an identifier of its own, the id of a widget is made of its content.
+    let nameless = widget("", "a", "kind", "small");
+    for twin in [a, nameless] {
+        let [twin, b] = [vec![twin], vec![b.clone()]];
+        let first = [twin.clone(), b.clone()].concat();
+        let before = Snapshot::from_raw(&state(vec![vec![], first, twin.clone()]));
+        let after = Snapshot::from_raw(&state(vec![vec![], b, twin.clone(), twin]));
+        let mut asked = before.layout().clone();
+        let first = asked.pages[0].remove(0);
+        asked.pages.push(vec![first]);
+
+        assert!(outcome(&asked, &before, &after).is_exact());
+    }
 }
 
 #[test]

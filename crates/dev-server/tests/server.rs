@@ -65,6 +65,32 @@ async fn a_request_that_does_not_exist_is_refused() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
+/// A page of someone else can make its own name lead to this computer.
+#[tokio::test]
+async fn answers_only_to_this_computer_or_to_an_address() {
+    let site = tempfile::tempdir().unwrap();
+    fs::write(site.path().join("index.html"), "<title>Griddo</title>").unwrap();
+    let options = Options {
+        site: Some(site.path().to_owned()),
+        ..Options::default()
+    };
+    let server = router(&options).unwrap();
+    let status = async |host: &str, path: &str| {
+        let request = Request::get(path).header(header::HOST, host);
+        let request = request.body(Body::empty()).unwrap();
+        server.clone().oneshot(request).await.unwrap().status()
+    };
+
+    for path in ["/api/main/events", "/"] {
+        for host in ["localhost:4870", "LOCALHOST", "127.0.0.1:4870", "[::1]:80"] {
+            assert_eq!(status(host, path).await, StatusCode::OK, "{host}");
+        }
+        for host in ["evil.example:4870", "localhost.example", "1.1.1.1.example"] {
+            assert_eq!(status(host, path).await, StatusCode::FORBIDDEN, "{host}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn the_iphone_looks_like_one_on_a_real_cable() {
     let devices = ask(&server(), "main", &json!({ "type": "devices" })).await;

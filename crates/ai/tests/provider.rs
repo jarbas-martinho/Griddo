@@ -67,6 +67,33 @@ fn accepts_plain_http_only_nearby() {
 }
 
 #[test]
+fn a_key_belongs_to_the_place_where_it_is_used() {
+    let other = provider("other").unwrap();
+    for (address, place) in [
+        ("https://ai.example.com/v1", "@https://ai.example.com"),
+        ("https://AI.example.com:443/v2/", "@https://ai.example.com"),
+        ("https://ai.example:8443", "@https://ai.example:8443"),
+        ("http://localhost:1234/v1", "@http://localhost:1234"),
+        ("", ""),
+        ("not an address", ""),
+    ] {
+        let name = with_address(address).key_name(other);
+        assert_eq!(name, format!("other{place}"), "{address}");
+    }
+
+    let openai = provider("openai").unwrap();
+    let mut settings = AiSettings::default();
+    assert_eq!(settings.key_name(openai), "openai");
+    for (address, name) in [
+        ("https://api.openai.com/v2", "openai"),
+        ("https://proxy.example/v1", "openai@https://proxy.example"),
+    ] {
+        settings.addresses = [("openai".to_owned(), address.to_owned())].into();
+        assert_eq!(settings.key_name(openai), name);
+    }
+}
+
+#[test]
 fn never_prints_the_key() {
     let key = ApiKey::new("sk-secret").unwrap();
     let assistant = connect(&AiSettings::default(), Some(&key)).unwrap();

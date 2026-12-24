@@ -1,6 +1,6 @@
 //! One read of the home screen, ready to be rearranged.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use plist::{Dictionary, Value};
 
@@ -159,6 +159,7 @@ struct Reader {
     items: BTreeMap<ItemId, Item>,
     folders: BTreeMap<FolderId, Dictionary>,
     repeats: HashMap<String, usize>,
+    given: HashSet<String>,
 }
 
 impl Reader {
@@ -201,13 +202,19 @@ impl Reader {
         id
     }
 
-    /// Two identical widgets are legitimate, so the second one gets a number.
+    /// Two identical widgets are legitimate, so the second one gets a number. A name may end like
+    /// an id with a number, so the next ones are tried until one is free.
     fn unique(&mut self, id: &str) -> String {
         let count = self.repeats.entry(id.to_owned()).or_default();
-        *count += 1;
-        match *count {
-            1 => id.to_owned(),
-            count => format!("{id}#{count}"),
+        loop {
+            *count += 1;
+            let unique = match *count {
+                1 => id.to_owned(),
+                count => format!("{id}#{count}"),
+            };
+            if self.given.insert(unique.clone()) {
+                return unique;
+            }
         }
     }
 }

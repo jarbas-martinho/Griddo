@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    carry::{match_items, with_ids},
+    carry::with_ids,
     item::{Item, ItemId, ItemKind},
     layout::{Entry, Folder, FolderId, Layout},
     snapshot::Snapshot,
@@ -172,7 +172,7 @@ impl Outcome {
 /// The iPhone may renew the ids of widgets, and it does not keep the ids of folders, so those
 /// do not count as a difference.
 pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
-    let matches = match_items(after, before);
+    let matches = match_written(after, before, asked);
     let known: BTreeSet<&ItemId> = matches.values().collect();
     let came_back = new_apps_at_the_end(after, |id| !matches.contains_key(id));
     let is_unexpected = |id: &ItemId| !matches.contains_key(id) && !came_back.contains(id);
@@ -221,6 +221,59 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
         adjusted,
         reset: reset.cloned().collect(),
     }
+}
+
+/// Pairs what is there after a write with what was there before it.
+///
+/// The id is only a clue when nothing else had the same one, since the numbers that tell equal ids
+/// apart follow the order of the screens. The rest is paired by what it is and by what the person
+/// chose in it, looking first where each thing was asked to be.
+fn match_written(after: &Snapshot, before: &Snapshot, asked: &Layout) -> BTreeMap<ItemId, ItemId> {
+    let repeated: BTreeSet<ItemId> = [after, before].into_iter().flat_map(repeated_ids).collect();
+    let is_known = |item: &&Item| {
+        let mut reads = [after, before].into_iter();
+        reads.all(|read| read.item(item.id()).is_some()) && !repeated.contains(&item.own_id())
+    };
+    let known = after.items().filter(is_known).map(Item::id);
+    let mut matches: BTreeMap<ItemId, ItemId> = known.map(|id| (id.clone(), id.clone())).collect();
+    let [places, asked_places] =
+        [after.layout(), asked].map(|layout| Placed::new(&folders_by_name(layout)).spots);
+    let is_in_place = |now: &Item, old: &Item| {
+        let place = places.get(&Key::Item(now.id().clone()));
+        place == asked_places.get(&Key::Item(old.id().clone()))
+    };
+    let new = after.layout().item_ids().filter_map(|id| after.item(id));
+    let mut new: Vec<&Item> = new.filter(|item| !is_known(item)).collect();
+    let free = asked.item_ids().filter_map(|id| before.item(id));
+    let mut free: Vec<&Item> = free.filter(|item| !is_known(item)).collect();
+    let clues: [fn(&Item, &Item) -> bool; 3] = [
+        |now, old| now.has_choice() && now.choice() == old.choice(),
+        |now, old| now.has_choice() && old.has_choice(),
+        |_, _| true,
+    ];
+    for is_alike in clues {
+        for anywhere in [false, true] {
+            new.retain(|now| {
+                let same = free.iter().position(|old| {
+                    now.signature() == old.signature()
+                        && is_alike(now, old)
+                        && (anywhere || is_in_place(now, old))
+                });
+                if let Some(index) = same {
+                    matches.insert(now.id().clone(), free.remove(index).id().clone());
+                }
+                same.is_none()
+            });
+        }
+    }
+    matches
+}
+
+/// The ids that more than one thing came with.
+fn repeated_ids(read: &Snapshot) -> BTreeSet<ItemId> {
+    let mut seen = BTreeSet::new();
+    let ids = read.items().map(Item::own_id);
+    ids.filter(|id| !seen.insert(id.clone())).collect()
 }
 
 /// The new icons of apps that were put after everything else, on the last screen or on others

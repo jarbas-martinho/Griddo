@@ -8,8 +8,11 @@ use reqwest::{Client, RequestBuilder, redirect::Policy};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-use crate::assistant::{
-    AiError, Answer, ApiKey, Assistant, ModelChoice, Picture, Question, Tokens, listing,
+use crate::{
+    assistant::{
+        AiError, Answer, ApiKey, Assistant, ModelChoice, Picture, Question, Tokens, listing,
+    },
+    provider::needs_no_proxy,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -67,14 +70,15 @@ impl Compatible {
         timeout: Duration,
     ) -> Result<Self, AiError> {
         // A redirect could take the names of the apps to a place that nobody chose.
-        let client = Client::builder()
+        let mut client = Client::builder()
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(timeout)
-            .redirect(Policy::none())
-            .build()
-            .map_err(|_| AiError::BadAddress)?;
+            .redirect(Policy::none());
+        if needs_no_proxy(&address) {
+            client = client.no_proxy();
+        }
         Ok(Self {
-            client,
+            client: client.build().map_err(|_| AiError::BadAddress)?,
             address,
             key,
             model,

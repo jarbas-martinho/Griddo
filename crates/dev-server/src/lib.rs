@@ -9,12 +9,13 @@
 
 mod desk;
 
-use std::{convert::Infallible, io, path::PathBuf, sync::Arc, time::Duration};
+use std::{convert::Infallible, io, net::IpAddr, path::PathBuf, sync::Arc, time::Duration};
 
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, Path, State, rejection::JsonRejection},
-    http::{HeaderValue, StatusCode, header},
+    extract::{self, DefaultBodyLimit, Path, State, rejection::JsonRejection},
+    http::{HeaderMap, HeaderValue, StatusCode, header, uri::Authority},
+    middleware::{self, Next},
     response::{IntoResponse, Response, Sse, sse},
     routing::{get, post},
 };
@@ -48,12 +49,32 @@ pub fn router(options: &Options) -> io::Result<Router> {
         .route("/api/{desk}/iphones/{number}", post(happen))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
         .with_state(Arc::new(Desks::new(options.delay)?));
-    let Some(site) = &options.site else {
-        return Ok(api);
+    let server = match &options.site {
+        Some(site) => {
+            let header = header::CONTENT_SECURITY_POLICY;
+            let policy = SetResponseHeaderLayer::overriding(header, policy()?);
+            let site = Router::new().fallback_service(ServeDir::new(site));
+            api.merge(site.layer(policy))
+        }
+        None => api,
     };
-    let policy = SetResponseHeaderLayer::overriding(header::CONTENT_SECURITY_POLICY, policy()?);
-    let site = Router::new().fallback_service(ServeDir::new(site));
-    Ok(api.merge(site.layer(policy)))
+    Ok(server.layer(middleware::from_fn(only_by_address)))
+}
+
+/// Refuses every name but `localhost`. A page of someone else can make its own name lead to this
+/// computer, and the browser would then take this server for a part of that page.
+async fn only_by_address(headers: HeaderMap, request: extract::Request, next: Next) -> Response {
+    let is_address = |host: &HeaderValue| {
+        Authority::try_from(host.as_bytes()).is_ok_and(|host| {
+            let host = host.host().trim_matches(['[', ']']);
+            host.eq_ignore_ascii_case("localhost") || host.parse::<IpAddr>().is_ok()
+        })
+    };
+    if headers.get(header::HOST).is_none_or(is_address) {
+        next.run(request).await
+    } else {
+        StatusCode::FORBIDDEN.into_response()
+    }
 }
 
 /// The same policy that the window has, so that what it forbids fails here too.

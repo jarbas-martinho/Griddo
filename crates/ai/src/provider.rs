@@ -110,6 +110,23 @@ impl AiSettings {
             .filter(|model| !model.is_empty())
     }
 
+    /// The name of the key of a provider in the vault.
+    ///
+    /// A key is only good for the place that it was given for, so an address of the person has a
+    /// name of its own.
+    pub fn key_name(&self, provider: &Provider) -> String {
+        let place = |address: &str| {
+            let url = Url::parse(address).ok()?;
+            Some(url.origin().ascii_serialization())
+        };
+        let usual = place(&provider.address);
+        let now = self.address(provider).ok();
+        match now.and_then(|address| place(&address)) {
+            Some(now) if Some(&now) != usual.as_ref() => format!("{}@{now}", provider.id),
+            _ => provider.id.clone(),
+        }
+    }
+
     /// Where the provider answers, without a slash at the end.
     pub fn address(&self, provider: &Provider) -> Result<String, AiError> {
         let own = self.addresses.get(&provider.id);
@@ -124,6 +141,13 @@ impl AiSettings {
             _ => Err(AiError::BadAddress),
         }
     }
+}
+
+/// Whether requests go straight to the address, whatever the proxy of the system. What is for this
+/// computer or for the house may have no encryption, and the person was told that it stays there.
+pub(crate) fn needs_no_proxy(address: &str) -> bool {
+    let url = Url::parse(address);
+    url.is_ok_and(|url| url.host().is_some_and(|host| is_nearby(&host)))
 }
 
 /// Whether the address is this computer or one in the same house.

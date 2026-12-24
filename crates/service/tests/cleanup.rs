@@ -168,6 +168,27 @@ async fn the_person_can_stop_between_two_removals() {
     assert_eq!(next.apps[0].fate, Fate::Removed);
 }
 
+#[tokio::test(start_paused = true)]
+async fn the_person_can_stop_a_removal_that_waits_for_its_turn() {
+    let iphone = SimulatedIphone::demo(Duration::from_millis(60));
+    let desk = Desk::with([iphone.into_shared()]);
+    desk.connect().await;
+    let chosen = ids(&[FLASHLIGHT, QR]);
+    let plan = desk.service.plan_removal(chosen, Vec::new()).await;
+
+    // The copy has the iPhone while the person asks for the removal and changes their mind.
+    let (copy, removed, stopped) = tokio::join!(
+        desk.service.save_backup(),
+        desk.service.remove(plan.unwrap().fingerprint),
+        desk.service.stop_removal(),
+    );
+
+    copy.unwrap();
+    stopped.unwrap();
+    let apps = removed.unwrap().apps;
+    assert!(apps.iter().all(|app| app.fate == Fate::NotTried));
+}
+
 #[tokio::test]
 async fn a_new_protection_takes_back_the_list() {
     let desk = Desk::new();

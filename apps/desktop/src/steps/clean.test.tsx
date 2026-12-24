@@ -222,6 +222,24 @@ describe('the removal', () => {
     stop();
   });
 
+  test('says that an app is gone only when the iPhone was asked again', async () => {
+    await start();
+    const stop = listenToWork();
+    const nothing = () => {
+      expect(screen.queryByText('Removido')).toBeNull();
+      expect(screen.getByText('0 KB')).toBeVisible();
+    };
+    act(() => { service.tell({ type: 'removal', step: { type: 'removing', number: 3, total: 3, name: 'Radio' } }); });
+    nothing();
+    act(() => { service.tell({ type: 'removal', step: { type: 'checking' } }); });
+    nothing();
+    await end({ apps: [fateOf('game', { type: 'removed' }), fateOf('atlas', { type: 'stillThere', code: null }), fateOf('radio', { type: 'notTried' })] });
+    expect(screen.getAllByText('Removido')).toHaveLength(1);
+    expect(row('Game').getByText('Removido')).toBeVisible();
+    expect(screen.getByText('1 GB', { selector: '.big-num b' })).toBeVisible();
+    stop();
+  });
+
   test('ends with what left, still on the list', async () => {
     await start();
     await end({ apps: ['game', 'atlas', 'radio'].map((name) => fateOf(name, { type: 'removed' })) });

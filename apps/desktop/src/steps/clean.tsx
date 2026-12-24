@@ -19,8 +19,8 @@ type Turn = 'waiting' | 'now' | Fate['type'];
 
 function turnOf({ step, result }: Clean, bundleId: string, place: number): Turn {
   if (result) return result.apps.find((app) => app.bundleId === bundleId)?.fate.type ?? 'unknown';
-  if (step?.type !== 'removing') return step?.type === 'checking' ? 'removed' : 'waiting';
-  return place + 1 < step.number ? 'removed' : place + 1 === step.number ? 'now' : 'waiting';
+  // What left is only known when the apps are listed again, in the end.
+  return step?.type === 'removing' && place + 1 === step.number ? 'now' : 'waiting';
 }
 
 function TurnMark({ turn }: { turn: Turn }) {

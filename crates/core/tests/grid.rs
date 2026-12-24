@@ -64,7 +64,7 @@ fn a_widget_starts_at_every_other_row_and_icons_give_way() {
         grid.arrange(&sizes)
     };
 
-    // It goes to the nearest start, so one icon moves on and five stay before it.
+    // It leaves no empty row above it, so one icon moves on and five stay before it.
     let one_icon = arrange(1, GridSize::Medium);
     assert_eq!(one_icon, [cell(0, 2, 1, 1), cell(0, 0, 4, 2)]);
     assert_eq!(arrange(5, GridSize::Medium)[5], cell(0, 2, 4, 2));
@@ -73,39 +73,71 @@ fn a_widget_starts_at_every_other_row_and_icons_give_way() {
     assert_eq!(arrange(9, GridSize::Large)[9], None);
 }
 
-/// An app, a small widget, a medium one and a medium stack, in every order that was sent to a real
-/// iPhone with iOS 27.3, and the order in which it answered.
+/// Screens that were sent to a real iPhone with iOS 27.3, and how it listed each one afterwards.
+///
+/// Each letter is one item. The small ones are icons, of apps and of folders. `S` to `U` are small
+/// widgets, `M` to `O` are medium ones, alone or in a stack, and `L` is a large one.
 #[test]
+#[rustfmt::skip]
 fn widgets_go_where_an_iphone_puts_them() {
     let measured = [
-        ("AMSK", "MASK"),
-        ("AMKS", "MKAS"),
-        ("MAKS", "MKAS"),
-        ("MSKA", "MSAK"),
-        ("SMAK", "SAMK"),
-        ("SMKA", "SAMK"),
-        ("ASMK", "ASMK"),
-        ("MASK", "MASK"),
-        ("MSAK", "MSAK"),
-        ("MKAS", "MKAS"),
-        ("MKSA", "MKSA"),
-        ("SAMK", "SAMK"),
+        // These told the rule.
+        ("aMSN", "MaSN"), ("aMNS", "MNaS"), ("aSMN", "aSMN"), ("MaSN", "MaSN"), ("MaNS", "MNaS"),
+        ("MSaN", "MSaN"), ("MSNa", "MSaN"), ("MNaS", "MNaS"), ("MNSa", "MNSa"), ("SaMN", "SaMN"),
+        ("SMaN", "SaMN"), ("SMNa", "SaMN"), ("aM", "Ma"), ("aMb", "Mab"), ("abcdM", "Mabcd"),
+        ("abcdMefgh", "Mabcdefgh"), ("abcdMef", "Mabcdef"), ("abcdefgMh", "abcdefghM"),
+        ("abcdefghMij", "abcdefghMij"), ("abcdefgM", "abcdefgM"), ("aS", "aS"), ("abS", "abS"),
+        ("abcdS", "abScd"), ("Sabcd", "Sabcd"), ("abScd", "abScd"), ("abcSdef", "abScdef"),
+        ("abcdeSfgh", "abcdefghS"), ("Sabcdef", "Sabcdef"), ("abcdSefgh", "abScdefgh"),
+        ("abcdefSgh", "abcdefghS"), ("abcdSMefg", "abScdMefg"), ("abSMcd", "abScdM"),
+        ("abcdefghijklSM", "abcdefghijSklM"), ("abcdSefghijklM", "abScdefghijklM"), ("ST", "ST"),
+        ("SaT", "SaT"), ("SabT", "SabT"), ("SabcT", "SabcT"), ("SabcdT", "SabcdT"),
+        ("SabcdeT", "SabcdeT"), ("aST", "aST"), ("abST", "abST"), ("abcST", "abScT"),
+        ("abcdST", "abScdT"), ("aSbT", "abST"), ("abScT", "abScT"), ("abScdT", "abScdT"),
+        ("abScdeT", "abScdeT"), ("abScdefT", "abScdefT"), ("STM", "STM"), ("SMT", "STM"),
+        ("MST", "MST"), ("SaMT", "SaMT"), ("STU", "STU"), ("STaU", "STaU"), ("SaTU", "SaTU"),
+        ("SaTM", "SaTM"), ("SabTM", "SabTM"), ("aSTM", "aSTM"), ("STabcdM", "STMabcd"),
+        ("STaM", "STMa"), ("MSaT", "MSaT"), ("MSabT", "MSabT"), ("L", "L"), ("aL", "La"),
+        ("abcdL", "Labcd"), ("abcdeL", "abcdeL"), ("abcdefgL", "abcdefgL"),
+        ("abcdefghL", "abcdefghL"), ("SL", "SL"), ("LS", "LS"), ("STL", "STL"), ("SaL", "SaL"),
+        // The answers to these were written down before they were sent.
+        ("abcdeM", "abcdeM"), ("abcdefM", "abcdefM"), ("abcdeMfghi", "abcdefghMi"),
+        ("abcdefMgh", "abcdefghM"), ("abcdeS", "abcdeS"), ("abcdefgS", "abcdefgS"),
+        ("abcdefghS", "abcdefghS"), ("abcdefghiS", "abcdefghiS"), ("abcdefghijkS", "abcdefghijSk"),
+        ("SabcdefghijklM", "SabcdefghijklM"), ("MabcdS", "MabScd"), ("MabcdeS", "MabcdeS"),
+        ("abcdefghijklmS", "abcdefghijklmS"), ("aSM", "aSM"), ("abcdMefghij", "Mabcdefghij"),
+        ("aMbNcd", "MNabcd"), ("abMcdefSghijk", "MabcdefghSijk"), ("abMcN", "MNabc"),
+        ("abScdefgh", "abScdefgh"), ("MSNabcd", "MSabcdN"), ("abcM", "Mabc"),
+        ("abcdSef", "abScdef"), ("abcMdNS", "MNabScd"), ("abcdeSf", "abcdefS"),
+        ("abcMdeSfgh", "MabcdefghS"), ("aMS", "MaS"), ("aMbN", "MNab"), ("abScMdef", "abScdMef"),
+        ("SaMNb", "SabMN"), ("aSbc", "abSc"), ("MaNSbcd", "MNabScd"), ("abcdeSMf", "abcdefSM"),
+        ("abcdeMNfg", "abcdefgMN"), ("abcMd", "Mabcd"), ("abcdefghSiMjk", "abcdefghSijkM"),
+        ("abcdefghijklmnopqS", "abcdefghijklmnopqS"),
+        ("abcdefghijklmnopqrS", "abcdefghijklmnopqrS"),
+        ("abcdefghijklmnopqrsS", "abcdefghijklmnopqrSs"),
+        ("abcdefghijklmnopqrstS", "abcdefghijklmnopqrSst"),
+        ("abcdefghijklmnST", "abcdefghijklmnST"), ("abcdefghijklmnopST", "abcdefghijklmnopST"),
+        ("abcdefghijklmM", "abcdefghijklmM"), ("abcdefghijklmnoM", "abcdefghijklmnoM"),
+        ("abcdefghijkSM", "abcdefghijSkM"), ("abcdLefgh", "Labcdefgh"), ("abcdefLgh", "abcdefghL"),
+        ("SabcdL", "SabcdL"), ("aSbcdL", "abScdL"), ("LabcdS", "LabScd"), ("STabcdUM", "STabUcdM"),
+        ("STabcdeM", "STabcdeM"), ("MaSTb", "MabST"), ("MNO", "MNO"), ("SLT", "STL"),
+        ("SabMNc", "SabcMN"), ("abcSLd", "abScdL"), ("SaTMbcUd", "SabcdTUM"), ("aSbTMc", "abScTM"),
+        ("LM", "LM"), ("SMNT", "STMN"), ("abLcS", "LabSc"), ("aSbcdefgTMh", "abScdefTghM"),
+        ("abcdMeSfTg", "MabcdefgST"), ("MNST", "MNST"), ("MSTaUbc", "MSTabUc"),
+        ("MSabcNd", "MSabcdN"), ("STMN", "STMN"), ("aSbcMN", "abScMN"), ("SabcTUM", "SabcTUM"),
+        ("abcdefgLh", "abcdefghL"), ("ML", "ML"), ("aSbMcdeTfg", "abScdMefTg"),
     ];
     let grid = GridSpec::default();
     for (sent, answered) in measured {
-        let sizes: Vec<GridSize> = sent
-            .chars()
-            .map(|letter| match letter {
-                'A' => GridSize::Icon,
-                'S' => GridSize::Small,
-                _ => GridSize::Medium,
-            })
-            .collect();
-        let order = grid.listed_order(&sizes).unwrap();
-        let listed: String = order
-            .iter()
-            .filter_map(|&index| sent.chars().nth(index))
-            .collect();
+        let letters: Vec<char> = sent.chars().collect();
+        let sizes = letters.iter().map(|letter| match letter {
+            'S'..='U' => &GridSize::Small,
+            'M'..='O' => &GridSize::Medium,
+            'L' => &GridSize::Large,
+            _ => &GridSize::Icon,
+        });
+        let order = grid.listed_order(sizes).unwrap();
+        let listed: String = order.iter().map(|&index| letters[index]).collect();
         assert_eq!(listed, answered, "sent {sent}");
     }
 }

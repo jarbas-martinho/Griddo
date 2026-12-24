@@ -1,6 +1,6 @@
 //! How many things fit on a screen, in the dock and in a folder.
 
-use std::{cmp::Reverse, collections::BTreeMap};
+use std::collections::BTreeMap;
 
 use plist::{Dictionary, Value};
 use serde::{Deserialize, Serialize};
@@ -133,10 +133,11 @@ impl GridSpec {
 
     /// Lays the items out in order, as an iPhone does when it takes new screens.
     ///
-    /// Icons fill the places from the top left corner. A widget goes to the start that is nearest
-    /// to where it comes, and the icons that are in its way move on. This agrees with what was
-    /// measured on iOS 27.3, but the iPhone has the last word, which is why Griddo always reads the
-    /// screens again after a write.
+    /// Icons fill the places from the top left corner. A widget goes to the first start with
+    /// nothing in its way. When there is none, or when that would leave a whole row empty above it,
+    /// the widget goes to the start before, and the icons that were there move on. This agrees with
+    /// what was measured on iOS 27.3, but the iPhone has the last word, which is why Griddo always
+    /// reads the screens again after a write.
     ///
     /// The result has one entry per item, with `None` for those that do not fit or whose
     /// size is unknown.
@@ -189,13 +190,19 @@ impl GridSpec {
         if span.slots() == 0 || icons + span.slots() > open.len() {
             return None;
         }
-        let next = open[icons];
-        self.cells(span, span.rows.min(WIDGET_STEP))
-            .filter(|cell| self.slots_of(*cell).all(|slot| open.contains(&slot)))
-            .min_by_key(|cell| {
-                let start = self.slot(cell.column, cell.row);
-                (start.abs_diff(next), Reverse(start))
-            })
+        let is_free = |slot: &usize| open[icons..].contains(slot);
+        let is_empty = |row| (0..self.columns).all(|column| is_free(&self.slot(column, row)));
+        let mut before = None;
+        for cell in self.cells(span, span.rows.min(WIDGET_STEP)) {
+            if self.slots_of(cell).all(|slot| is_free(&slot)) {
+                let leaves_a_gap = (0..cell.row).any(is_empty);
+                return before.filter(|_| leaves_a_gap).or(Some(cell));
+            }
+            if self.slots_of(cell).all(|slot| open.contains(&slot)) {
+                before = Some(cell);
+            }
+        }
+        before
     }
 
     /// The places where something of this size may start, by row and column.

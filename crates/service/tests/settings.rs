@@ -57,6 +57,12 @@ async fn after_an_unread_file() -> (Desk, Service, String) {
     let mut settings = Settings::default();
     settings.protections.words.push("wine".into());
     desk.service.save_settings(settings).await.unwrap();
+    let (service, content) = restarted_without_reading(&desk);
+    (desk, service, content)
+}
+
+/// The app opened again while its file could not be read, and what the file had.
+fn restarted_without_reading(desk: &Desk) -> (Service, String) {
     let file = desk.folder.path().join("settings.json");
     let content = fs::read_to_string(&file).unwrap();
     // A folder with that name is there and cannot be read, whoever runs the test.
@@ -65,7 +71,7 @@ async fn after_an_unread_file() -> (Desk, Service, String) {
     let service = desk.restarted();
     fs::remove_dir(&file).unwrap();
     fs::write(&file, &content).unwrap();
-    (desk, service, content)
+    (service, content)
 }
 
 #[tokio::test]
@@ -84,6 +90,27 @@ async fn a_file_that_could_not_be_read_is_kept_aside_before_the_first_save() {
         assert_eq!(kept().unwrap(), content);
         assert_eq!(desk.restarted().settings().await.unwrap(), settings);
     }
+}
+
+#[tokio::test]
+async fn a_file_that_was_kept_aside_stays_when_it_happens_again() {
+    let (desk, service, first) = after_an_unread_file().await;
+    let kept = |name| fs::read_to_string(desk.folder.path().join(name)).unwrap();
+    service.save_settings(Settings::default()).await.unwrap();
+    let (service, second) = restarted_without_reading(&desk);
+
+    service.save_settings(Settings::default()).await.unwrap();
+
+    assert_eq!(kept("settings.unread.json"), first);
+    assert_eq!(kept("settings.unread-2.json"), second);
+
+    for content in ["{", "[", "("] {
+        fs::write(desk.folder.path().join("settings.json"), content).unwrap();
+        desk.restarted();
+    }
+    assert_eq!(kept("settings.damaged.json"), "{");
+    assert_eq!(kept("settings.damaged-2.json"), "[");
+    assert_eq!(kept("settings.damaged-3.json"), "(");
 }
 
 #[tokio::test]

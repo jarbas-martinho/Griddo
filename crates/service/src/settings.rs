@@ -4,7 +4,7 @@ use std::{
     fs,
     io::{self, Write},
     net::SocketAddr,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
     thread,
     time::Duration,
@@ -194,7 +194,7 @@ impl SettingsFile {
                     // The message of the error may quote the file, which has apps of the person.
                     let (line, column) = (error.line(), error.column());
                     tracing::warn!(line, column, "the settings file is damaged");
-                    let kept = fs::rename(&path, folder.join("settings.damaged.json"));
+                    let kept = fs::rename(&path, aside(&folder, "damaged"));
                     if let Err(error) = &kept {
                         tracing::warn!(%error, "the damaged settings file could not be kept");
                     }
@@ -253,13 +253,24 @@ impl SettingsFile {
         drop(file);
 
         if *unread {
-            match fs::rename(&path, self.folder.join("settings.unread.json")) {
+            match fs::rename(&path, aside(&self.folder, "unread")) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
                 _ => *unread = false,
             }
         }
         fs::rename(&new, path)
     }
+}
+
+/// Where to keep a settings file that was not used. The ones that are there already stay.
+fn aside(folder: &Path, why: &str) -> PathBuf {
+    let mut path = folder.join(format!("settings.{why}.json"));
+    let mut number = 1;
+    while path.is_file() {
+        number += 1;
+        path = folder.join(format!("settings.{why}-{number}.json"));
+    }
+    path
 }
 
 /// Tries again for a moment when a file is there and cannot be read, since another program, such as

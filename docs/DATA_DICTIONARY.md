@@ -89,6 +89,8 @@ Um arquivo que não serve nunca é descartado em silêncio:
 | O conteúdo está danificado | Vira `settings.damaged.json` na hora |
 | O sistema não deixa ler, mesmo depois de algumas tentativas | Vira `settings.unread.json` antes da primeira gravação |
 
+Se já houver um com esse nome, o novo ganha um número: `settings.unread-2.json`. Nenhum é apagado nem trocado.
+
 Nos dois casos o app abre com os valores de sempre, e `about` responde `settingsLost: true`.
 
 `settings.json` pode dizer algo sobre a pessoa, por causa dos apps e das palavras que ela protegeu. A chave de IA nunca está nele.

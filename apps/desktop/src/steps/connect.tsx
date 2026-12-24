@@ -114,7 +114,9 @@ export function ConnectStep() {
   const open = link.type === 'open' ? home : null;
   const problem = link.type === 'searching' || link.type === 'failed' ? link.problem : null;
   const title = open ? t('connect.done', { name: open.device.name }) : link.type === 'choosing' ? t('connect.choose') : t('connect.title');
-  const lead = t(open ? 'connect.doneSub' : link.type === 'choosing' ? 'connect.chooseSub' : 'connect.sub');
+  const loses = home?.draft.changed && link.type === 'choosing' && !link.devices.some(({ id }) => id === home.device.id);
+  const lead = loses ? t('connect.loses', { name: home.device.name })
+    : t(open ? 'connect.doneSub' : link.type === 'choosing' ? 'connect.chooseSub' : 'connect.sub');
 
   return (
     <>

@@ -141,6 +141,7 @@
   "connect.leave": "Sair da demonstração",
   "connect.lib": "Só na Biblioteca de Apps",
   "connect.libV": "{n} {n|app|apps}",
+  "connect.loses": "Se abrir outro iPhone, você perde as mudanças ainda não gravadas de {name}.",
   "connect.lostS": "O desenho continua aqui. Ligue o cabo de novo para gravar.",
   "connect.reading": "Lendo as telas e os apps",
   "connect.retry": "Procurar de novo",

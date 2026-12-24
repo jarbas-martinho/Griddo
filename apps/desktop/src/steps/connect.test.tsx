@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { failure, fails, FakeService, homeOf, iphone, settle } from '../test/fake';
+import { draftOf, failure, fails, FakeService, homeOf, iphone, settle } from '../test/fake';
 import { arrive } from '../state/phone';
 import { get, set } from '../state/store';
 import { ConnectStep } from './connect';
@@ -41,6 +41,15 @@ describe('without an iPhone', () => {
     await userEvent.click(button(/iPhone B/));
     expect(service.requests('connect')).toEqual([{ type: 'connect', id: 'B' }]);
   });
+});
+
+test('says what is lost with another iPhone, when it is the only one on the cable', () => {
+  arrive(homeOf({ draft: draftOf(homeOf().draft.layout, { changed: true }) }));
+  set({ link: { type: 'choosing', devices: [iphone({ id: 'B', name: 'iPhone B' })] } });
+  render(<ConnectStep />);
+  expect(screen.getByRole('button', { name: /iPhone B/ })).toBeVisible();
+  expect(screen.queryByText(/Há mais de um no cabo/)).toBeNull();
+  expect(screen.getByText('Se abrir outro iPhone, você perde as mudanças ainda não gravadas de iPhone A.')).toBeVisible();
 });
 
 describe('an iPhone that has to do its part', () => {

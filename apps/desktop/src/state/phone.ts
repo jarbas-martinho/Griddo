@@ -60,7 +60,8 @@ function meet(devices: DetectedDevice[]): Link | DetectedDevice {
   const { link, home } = get();
   const device = devices.find(({ id }) => id === home?.device.id)
     ?? devices.find(({ id }) => 'device' in link && id === link.device.id)
-    ?? (devices.length === 1 ? devices[0] : undefined);
+    // Another iPhone takes the place of the draft, and losing changes is up to the person.
+    ?? (devices.length === 1 && !home?.draft.changed ? devices[0] : undefined);
   if (!device) return devices.length ? { type: 'choosing', devices } : { type: 'searching', problem: null };
 
   const known = 'device' in link && link.device.id === device.id;

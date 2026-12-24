@@ -141,6 +141,7 @@
   "connect.leave": "Leave the demonstration",
   "connect.lib": "Only in the App Library",
   "connect.libV": "{n} {n|app|apps}",
+  "connect.loses": "If you open another iPhone, you lose the changes to {name} that were not written yet.",
   "connect.lostS": "Your drawing is still here. Plug the cable back in to write.",
   "connect.reading": "Reading the screens and the apps",
   "connect.retry": "Search again",

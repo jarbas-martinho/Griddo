@@ -76,10 +76,7 @@ mod tests {
             (Error::DeviceLocked, DeviceError::Locked),
             (Error::PasswordProtected, DeviceError::Locked),
             (Error::InvalidHostID, DeviceError::NeedsTrust),
-            (
-                Error::PairingDialogResponsePending,
-                DeviceError::NeedsTrust,
-            ),
+            (Error::PairingDialogResponsePending, DeviceError::NeedsTrust),
             (Error::UserDeniedPairing, DeviceError::TrustDenied),
         ] {
             assert_eq!(translate(error), expected);
@@ -91,14 +88,9 @@ mod tests {
         for (error, reason) in [
             (Error::UnknownErrorType("Why".into()), "Why"),
             (Error::InternalError("Why".into()), "Why"),
+            (Error::ApplicationVerificationFailed("Why".into()), "Why"),
             (
-                Error::ApplicationVerificationFailed("Why".into()),
-                "Why",
-            ),
-            (
-                Error::InstallationProxy(InstallationProxyError::OperationFailed(
-                    "Why".into(),
-                )),
+                Error::InstallationProxy(InstallationProxyError::OperationFailed("Why".into())),
                 "Why",
             ),
             (Error::GetProhibited, "this request was prohibited"),

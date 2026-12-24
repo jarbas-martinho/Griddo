@@ -25,6 +25,8 @@ use tokio_rustls::{
 };
 
 pub const UDID: &str = "00008140-000A1B2C3D4E5F60";
+/// App Store genre of every made-up app.
+pub const PRODUCTIVITY: u32 = 6007;
 const LOCKDOWN_PORT: u16 = 62078;
 const SPRINGBOARD_PORT: u16 = 50_001;
 const INSTALLATION_PORT: u16 = 50_002;
@@ -60,6 +62,8 @@ pub enum WriteReply {
     Empty,
     /// It closes the connection.
     HangUp,
+    /// It says why it did not take them.
+    Refusal(&'static str),
 }
 
 /// Everything the pretend iPhone knows. Tests change it before or during a conversation.
@@ -283,7 +287,16 @@ pub fn installed(bundle_id: &str, name: &str, app_bytes: u64, data_bytes: u64) -
         ("DynamicDiskUsage", Value::Integer(data_bytes.into())),
         ("Path", text("/private/var/containers/made-up")),
         ("StaticDiskUsage", Value::Integer(app_bytes.into())),
+        ("iTunesMetadata", Value::Data(store_metadata())),
     ])
+}
+
+/// A property list inside another, as it comes from the iPhone.
+fn store_metadata() -> Vec<u8> {
+    xml(&Value::Dictionary(dict([
+        ("genreId", Value::Integer(PRODUCTIVITY.into())),
+        ("itemName", text("made-up item")),
+    ])))
 }
 
 pub fn offloaded(bundle_id: &str, name: &str, data_bytes: u64) -> Dictionary {
@@ -307,7 +320,10 @@ fn sample_apps() -> Vec<Dictionary> {
 // ---------------------------------------------------------------- pairing
 
 /// A pairing record and a TLS identity, both created for this run.
-#[allow(deprecated, reason = "a made-up iPhone needs no post-quantum algorithms")]
+#[allow(
+    deprecated,
+    reason = "a made-up iPhone needs no post-quantum algorithms"
+)]
 fn credentials() -> (Vec<u8>, TlsAcceptor) {
     let pair = rcgen::generate_simple_self_signed(["Device".to_owned()]).unwrap();
     let certificate = Value::Data(pair.cert.pem().into_bytes());
@@ -391,7 +407,11 @@ fn device_list(world: &World) -> Value {
                 ("SerialNumber", text(UDID)),
             ]);
             if *connection == "Network" {
-                let family = if cfg!(target_os = "macos") { 0x10 } else { 0x02 };
+                let family = if cfg!(target_os = "macos") {
+                    0x10
+                } else {
+                    0x02
+                };
                 let mut address = vec![family, 2, 0, 0, 192, 0, 2, 7];
                 address.resize(16, 0);
                 properties.insert("NetworkAddress".into(), Value::Data(address));
@@ -563,7 +583,8 @@ async fn springboard(stream: &mut impl Wire, world: &World) {
                     let screens = request.get("iconState").unwrap();
                     // A locked iPhone, or a date with fractions of a second, makes it ignore
                     // the request without saying so.
-                    if !phone.locked && !has_fractions(screens) {
+                    let refused = matches!(phone.write_reply, WriteReply::Refusal(_));
+                    if !phone.locked && !refused && !has_fractions(screens) {
                         phone.screens = screens.clone();
                     }
                     phone.write_reply
@@ -572,6 +593,10 @@ async fn springboard(stream: &mut impl Wire, world: &World) {
                     WriteReply::Silence => {}
                     WriteReply::Empty => stream.write_all(&[0; 4]).await.unwrap(),
                     WriteReply::HangUp => return,
+                    WriteReply::Refusal(reason) => {
+                        let refusal = dict([("Error", text(reason))]);
+                        write(stream, &Value::Dictionary(refusal)).await;
+                    }
                 }
                 continue;
             }
@@ -643,7 +668,9 @@ async fn installation(stream: &mut impl Wire, world: &World) {
                         ]);
                         write(stream, &Value::Dictionary(progress)).await;
                         let mut phone = world.phone();
-                        phone.apps.retain(|app| string(app, "CFBundleIdentifier") != id);
+                        phone
+                            .apps
+                            .retain(|app| string(app, "CFBundleIdentifier") != id);
                         dict([("Status", text("Complete"))])
                     }
                 };

@@ -11,6 +11,7 @@ mod config;
 mod error;
 mod gateway;
 mod link;
+mod service;
 mod session;
 
 pub use config::UsbConfig;

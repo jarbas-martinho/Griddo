@@ -135,6 +135,17 @@ pub fn apply(
     snapshot: &Snapshot,
     grid: &GridSpec,
 ) -> Result<Layout, EditError> {
+    Ok(preview(edit, layout, snapshot, grid)?.normalized())
+}
+
+/// The same as [`apply`], with the screens and the folders that the change leaves empty still
+/// there. The places of a [`Place`] go on meaning the same on what comes out.
+pub(crate) fn preview(
+    edit: &Edit,
+    layout: &Layout,
+    snapshot: &Snapshot,
+    grid: &GridSpec,
+) -> Result<Layout, EditError> {
     let mut editor = Editor {
         layout: layout.normalized(),
         snapshot,
@@ -147,7 +158,7 @@ pub fn apply(
         Edit::DissolveFolder { folder } => editor.dissolve(folder)?,
         Edit::MoveScreen { from, to } => editor.move_screen(*from, *to)?,
     }
-    Ok(editor.layout.normalized())
+    Ok(editor.layout)
 }
 
 /// An id for a folder created in Griddo that no other folder of the layout has.

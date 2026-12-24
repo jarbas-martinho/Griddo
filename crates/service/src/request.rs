@@ -20,7 +20,7 @@ use crate::{
     settings::Settings,
     view::{
         About, AiPreview, AiSuggestion, AiView, BackupLook, BackupsView, DraftView, Home, PlanView,
-        ProposalView, Removed, Restored, Written,
+        ProposalView, Removed, Restored, ScreensView, Written,
     },
 };
 
@@ -79,7 +79,7 @@ requests! {
     Wallpaper => wallpaper -> Option<String>;
     Condition => condition -> Condition;
 
-    Preview { edit: Edit } => preview -> DraftView;
+    Preview { edit: Edit } => preview -> ScreensView;
     Edit { edit: Edit, make_room: bool } => edit -> DraftView;
     Undo => undo -> DraftView;
     Redo => redo -> DraftView;

@@ -129,6 +129,28 @@ fn a_screen_and_a_folder_disappear_when_the_last_thing_leaves() {
 }
 
 #[test]
+fn a_preview_keeps_what_the_change_leaves_empty() {
+    // So the numbers go on meaning the same while the person drags.
+    let draft = Draft::new(small(), GridSpec::default());
+    let to = |screen, index| Place::Screen { screen, index };
+    let screen = move_to(vec![item("a0"), item("a1"), item("a2")], to(2, 9));
+    let folder = move_to(vec![item("f0"), item("f1"), item("f2")], to(1, 9));
+
+    let without_a_screen = draft.preview(&screen).unwrap();
+    let without_a_folder = draft.preview(&folder).unwrap();
+
+    assert_eq!(
+        draw(&without_a_screen),
+        "d0 d1 |  | Pasta(f0 f1 f2) b0 | widget:W c0 a0 a1 a2"
+    );
+    assert_eq!(
+        draw(&without_a_folder),
+        "d0 d1 | a0 a1 a2 | Pasta() b0 f0 f1 f2 | widget:W c0"
+    );
+    assert_eq!(draft.layout(), small().layout());
+}
+
+#[test]
 fn screen_numbers_are_those_from_before_the_change() {
     // The first screen becomes empty, and the third is still the third.
     let picked = vec![item("a0"), item("a1"), item("a2")];

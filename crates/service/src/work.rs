@@ -130,10 +130,7 @@ impl Work {
     }
 
     pub(crate) fn draft_view(&self) -> DraftView {
-        self.view_of(&self.draft)
-    }
-
-    pub(crate) fn view_of(&self, draft: &Draft) -> DraftView {
+        let draft = &self.draft;
         DraftView {
             layout: draft.layout().clone(),
             cells: draft.cells(),

@@ -39,7 +39,7 @@ use crate::{
     vault::{MemoryVault, SystemVault, Vault},
     view::{
         About, BackupLook, BackupsView, DraftView, Home, PlanView, ProposalView, Removed, Restored,
-        WriteOutcome, Written,
+        ScreensView, WriteOutcome, Written,
     },
     work::Work,
 };
@@ -252,12 +252,11 @@ impl Service {
 
 /// The draft. Nothing here reaches the iPhone.
 impl Service {
-    /// What a change would give, to show it while the person drags.
-    pub async fn preview(&self, edit: Edit) -> Result<DraftView, Failure> {
+    /// What a change would give, to show it while the person drags. What it leaves empty is
+    /// still there.
+    pub async fn preview(&self, edit: Edit) -> Result<ScreensView, Failure> {
         let work = self.work().await?;
-        let mut draft = work.draft.clone();
-        draft.apply(&edit)?;
-        Ok(work.view_of(&draft))
+        Ok(work.screens(work.draft.preview(&edit)?))
     }
 
     /// Makes a change. One that does not fit is refused, unless the person said that what is in
@@ -555,11 +554,14 @@ impl Service {
             let mut chosen = chosen.unwrap_or_else(PoisonError::into_inner);
             std::mem::replace(&mut *chosen, settings.clone())
         };
+        let mut open = self.work.lock().await;
         if old.cable != settings.cable {
+            // Each gateway only knows of its own changes, so a write or a removal going on has to
+            // end first.
             let gateway = (self.cable)(&settings.cable);
             *self.gateway.write().unwrap_or_else(PoisonError::into_inner) = gateway;
         }
-        if let Ok(mut work) = self.work().await {
+        if let Some(work) = open.as_mut() {
             // An app on the list may have become a protected one.
             work.plan = None;
         }

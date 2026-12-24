@@ -46,13 +46,21 @@ impl Draft {
     /// Makes one change. It is refused when something would not fit, and then the draft stays as
     /// it was.
     pub fn apply(&mut self, edit: &Edit) -> Result<(), EditError> {
-        let layout = edit::apply(edit, &self.layout, &self.snapshot, &self.grid)?;
-        let problems = check::problems(&self.snapshot, &layout, &self.grid);
-        if let Some(problem) = problems.into_iter().next() {
-            return Err(EditError::DoesNotFit(problem));
-        }
-        self.step_to(layout);
+        self.step_to(self.preview(edit)?.normalized());
         Ok(())
+    }
+
+    /// What a change would give, or why it would be refused.
+    ///
+    /// Screens and folders that it leaves empty are still there, so that their numbers and the
+    /// positions on them stay the same while the person drags.
+    pub fn preview(&self, edit: &Edit) -> Result<Layout, EditError> {
+        let layout = edit::preview(edit, &self.layout, &self.snapshot, &self.grid)?;
+        let problems = check::problems(&self.snapshot, &layout, &self.grid);
+        match problems.into_iter().next() {
+            Some(problem) => Err(EditError::DoesNotFit(problem)),
+            None => Ok(layout),
+        }
     }
 
     /// Makes one change, and what does not fit goes to the next screen with room.

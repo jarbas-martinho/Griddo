@@ -77,7 +77,7 @@ async fn a_change_can_be_seen_before_it_is_made() {
     let still = desk.service.refresh().await.unwrap();
     let made = desk.service.edit(edit, false).await.unwrap();
 
-    assert_eq!(preview, made);
+    assert_eq!((preview.layout, preview.cells), (made.layout, made.cells));
     assert_eq!(failure.code, "edit.dockTooFull");
     assert_eq!(still.draft, home.draft);
 }

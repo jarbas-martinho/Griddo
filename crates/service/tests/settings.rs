@@ -4,12 +4,17 @@
 
 mod common;
 
-use std::{fs, time::Duration};
+use std::{
+    fs,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
-use common::Desk;
+use common::{Desk, demo_id, move_to_last_screen};
 use griddo_core::{cleanup::CleanupPolicy, topics::Language, write::Patience};
 use griddo_device::UsbConfig;
-use griddo_service::{CableSettings, Settings, Theme};
+use griddo_service::{CableSettings, Computer, MemoryVault, Service, Settings, Theme};
+use griddo_simulator::{SimulatedGateway, SimulatedIphone};
 use pretty_assertions::assert_eq;
 
 #[tokio::test]
@@ -104,6 +109,40 @@ fn the_cable_follows_the_settings() {
         ..UsbConfig::default()
     };
     assert_eq!(UsbConfig::from(&own), expected);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_new_cable_waits_for_the_change_going_on() {
+    let iphone = SimulatedIphone::demo(Duration::from_millis(50)).into_shared();
+    let gateway = Arc::new(SimulatedGateway::new([iphone.clone()]));
+    let writes_so_far = Arc::new(Mutex::new(Vec::new()));
+    let folder = tempfile::tempdir().unwrap();
+    let service = Service::new(Computer {
+        folder: folder.path().to_owned(),
+        cable: Box::new({
+            let writes_so_far = writes_so_far.clone();
+            move |_| {
+                writes_so_far.lock().unwrap().push(iphone.writes());
+                gateway.clone()
+            }
+        }),
+        vault: Arc::new(MemoryVault::default()),
+    });
+    let home = service.connect(demo_id()).await.unwrap();
+    let edit = move_to_last_screen(&home, "com.waze.iphone");
+    service.edit(edit, false).await.unwrap();
+    let proposal = service.propose().await.unwrap();
+    let mut settings = Settings::default();
+    settings.cable.removal_seconds = 7;
+
+    let (written, saved) = tokio::join!(
+        service.write(proposal.fingerprint),
+        service.save_settings(settings),
+    );
+
+    written.unwrap();
+    saved.unwrap();
+    assert_eq!(*writes_so_far.lock().unwrap(), [0, 1]);
 }
 
 #[tokio::test]

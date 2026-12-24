@@ -114,8 +114,4 @@ async fn reads_everything_that_griddo_uses() {
     .await;
     println!("{} icons out of {}", icons.len(), ids.len());
     assert!(icons.iter().all(|png| png.starts_with(PNG_SIGNATURE)));
-
-    let wallpaper = timed("wallpaper", session.wallpaper_png()).await.unwrap();
-    println!("wallpaper offered: {}", wallpaper.is_some());
-    assert!(wallpaper.is_none_or(|png| png.starts_with(PNG_SIGNATURE)));
 }

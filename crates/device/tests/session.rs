@@ -154,17 +154,8 @@ async fn says_when_an_app_has_no_icon() {
 }
 
 #[tokio::test]
-async fn reads_the_wallpaper() {
+async fn does_not_take_a_picture_of_the_first_screen_for_the_wallpaper() {
     let usb = FakeUsb::start().await;
-
-    let wallpaper = session(&usb).await.wallpaper_png().await;
-
-    assert_eq!(wallpaper, Ok(Some(b"png of wallpaper".to_vec())));
-}
-
-#[tokio::test]
-async fn goes_without_a_wallpaper_that_the_iphone_does_not_offer() {
-    let usb = FakeUsb::with(|phone| phone.wallpaper = None).await;
 
     assert_eq!(session(&usb).await.wallpaper_png().await, Ok(None));
 }
@@ -316,6 +307,19 @@ async fn writes_the_screens_whatever_the_iphone_says_back() {
         assert_eq!(state.to_value(), rearranged(), "{reply:?}");
         assert_eq!(usb.count("setIconState"), 1, "{reply:?}");
     }
+}
+
+#[tokio::test]
+async fn sends_widgets_back_as_they_came() {
+    let usb = FakeUsb::start().await;
+    let session = session(&usb).await;
+    let screens = session.read_icon_state().await.unwrap();
+
+    let result = session.write_icon_state(ApprovedWrite::for_tests(screens));
+
+    assert_eq!(result.await, Ok(()));
+    let state = session.read_icon_state().await.unwrap();
+    assert_eq!(state.to_value(), sample_screens());
 }
 
 #[tokio::test]

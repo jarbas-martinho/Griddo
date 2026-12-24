@@ -28,6 +28,21 @@ test('opens the window and looks for an iPhone on the cable', async () => {
   expect(service.requests('connect')).toHaveLength(1);
 });
 
+test('says that the settings were lost, and takes the person to them', async () => {
+  new FakeService({ settings: SETTINGS, about: { ...ABOUT, settingsLost: true }, ai: AI, devices: [] });
+  await run();
+  expect(document.querySelector('.toast')).toHaveTextContent('Não deu para ler os seus ajustes');
+  await userEvent.click(screen.getByRole('button', { name: 'Ver ajustes' }));
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ajustes');
+  expect(screen.getByRole('main')).toHaveTextContent('Confira os apps e as palavras que você protegeu');
+});
+
+test('says nothing about settings that were read', async () => {
+  new FakeService({ settings: SETTINGS, about: ABOUT, ai: AI, devices: [] });
+  await run();
+  expect(document.querySelector('.toast')).toBeNull();
+});
+
 test('says why the window did not close', async () => {
   const service = new FakeService({ settings: SETTINGS, about: ABOUT, ai: AI, devices: [] });
   await run();

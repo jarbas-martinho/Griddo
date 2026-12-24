@@ -11,6 +11,7 @@ import { SettingsStep } from './settings';
 const APPS = [installed('mail'), installed('chess'), installed('bank', { protection: 'bank' })];
 let service: FakeService;
 const saved = () => service.requests('saveSettings').at(-1)?.settings;
+const CLAUDE = { ...AI, providers: AI.providers.map((one) => ({ ...one, protocol: 'anthropic' as const })) };
 const button = (name: string) => screen.getByRole('button', { name });
 const radio = (name: string) => screen.getByRole('radio', { name });
 const toggle = (name: string) => screen.getByRole('switch', { name });
@@ -56,6 +57,17 @@ describe('the AI', () => {
     expect(get().dialog).toBe('key');
   });
 
+  test('has nothing to choose where the choice would do nothing', async () => {
+    show();
+    await userEvent.click(button('Avançado'));
+    const effort = () => screen.queryByRole('radiogroup', { name: 'Quanto a IA pensa' });
+    const size = () => screen.queryByRole('textbox', { name: 'Tamanho máximo' });
+    expect([effort(), size()]).toEqual([null, null]);
+    act(() => { set({ ai: CLAUDE }); });
+    expect(effort()).toBeVisible();
+    expect(size()).toBeVisible();
+  });
+
   test('says which one is in use, and how it can be changed', async () => {
     set({ ai: { ...AI, hasKey: true, ready: true } });
     show();
@@ -67,6 +79,7 @@ describe('the AI', () => {
   });
 
   test('thinks as much as the person wants', async () => {
+    set({ ai: CLAUDE });
     show();
     await userEvent.click(radio('Muito'));
     await act(settle);
@@ -163,6 +176,7 @@ describe('what is advanced', () => {
   });
 
   test('has everything that Griddo waits for or limits', async () => {
+    set({ ai: CLAUDE });
     show();
     await userEvent.click(button('Avançado'));
     const numbers = [

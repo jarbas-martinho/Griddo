@@ -8,23 +8,28 @@ const DECISION_MS = 9000;
 let count = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-/** Says something to who uses a screen reader. */
-export const say = (text: string) => set({ spoken: text });
+/** Says something to who uses a screen reader. The same text twice in a row only counts as new when it is not the same. */
+export const say = (text: string) => set(({ spoken }) => ({ spoken: spoken === text ? `${text}\u00a0` : text }));
 
 export function closeToast() {
   clearTimeout(timer);
   if (get().toast) set({ toast: null });
 }
 
+/** Keeps the message for as long as someone is on it. */
+export const holdToast = () => clearTimeout(timer);
+
+export function releaseToast() {
+  clearTimeout(timer);
+  timer = setTimeout(closeToast, get().toast?.action ? DECISION_MS : TOAST_MS);
+}
+
 /** Shows a short message at the foot of the window, with at most one thing to do about it. */
 export function toast(text: string, action: Toast['action'] = null) {
-  clearTimeout(timer);
   count += 1;
-  const id = count;
-  set({ toast: { id, text, action }, spoken: text });
-  timer = setTimeout(() => {
-    if (get().toast?.id === id) set({ toast: null });
-  }, action ? DECISION_MS : TOAST_MS);
+  set({ toast: { id: count, text, action } });
+  say(text);
+  releaseToast();
 }
 
 export const complain = (problem: ServiceError, action: Toast['action'] = null) => toast(texts().failure(problem), action);

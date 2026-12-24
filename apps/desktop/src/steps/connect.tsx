@@ -1,0 +1,132 @@
+import { Button } from '../parts/button';
+import { cx } from '../parts/cx';
+import { Icon } from '../parts/icon';
+import { Details, Note, Sheet } from '../parts/panel';
+import { platform } from '../parts/platform';
+import { CableScene } from '../scene/cable';
+import type { PhoneState } from '../scene/phone';
+import type { DetectedDevice, Home } from '../service/types';
+import { countApps } from '../state/draft';
+import { go } from '../state/navigation';
+import { connect, leave, lookAgain, startDemo } from '../state/phone';
+import { type Link, useApp, useTexts } from '../state/store';
+
+/** How much of the way is ready: nothing, the cable, the lock and the trust. */
+const DONE: Record<Link['type'], 0 | 1 | 2 | 3> = { searching: 0, choosing: 1, locked: 1, failed: 1, asking: 2, opening: 3, open: 3 };
+
+function phoneOf(link: Link): PhoneState {
+  if (link.type === 'open') return 'on';
+  if (link.type === 'searching') return 'off';
+  return link.type === 'asking' && link.asked ? 'trust' : 'locked';
+}
+
+/** The three things that have to happen, and what to do about the one of now. */
+function Checks({ link }: { link: Link }) {
+  const { t } = useTexts();
+  const done = DONE[link.type];
+  const rows = [
+    { name: t('connect.c1'), how: t('connect.w1') },
+    { name: t('connect.c2'), how: t('connect.w2') },
+    { name: t('connect.c3'), how: t(link.type === 'asking' && !link.asked ? 'connect.w3ask' : 'connect.w3') },
+  ];
+  return (
+    <ol className="checks">
+      {rows.map(({ name, how }, index) => (
+        <li key={name} className={cx(index < done && 'is-ok', index === done && 'is-now')} aria-current={index === done ? 'step' : undefined}>
+          <span className="ck"><Icon name={index < done ? 'check' : 'circle'} size={14} /></span>
+          <div><b>{name}</b>{index === done && link.type !== 'failed' && <span>{how}</span>}</div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Devices({ devices }: { devices: DetectedDevice[] }) {
+  const { t } = useTexts();
+  return (
+    <ul className="device-list">
+      {devices.map((device) => (
+        <li key={device.id}>
+          <button type="button" onClick={() => void connect(device)}>
+            <Icon name="device-mobile" size={20} />
+            <span><b>{device.name ?? 'iPhone'}</b><i>{t(device.connection === 'network' ? 'connect.wifi' : 'connect.usb')}</i></span>
+            <Icon name="caret-right" size={14} />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Tips({ open }: { open: boolean }) {
+  const { t } = useTexts();
+  return (
+    <Details key={String(open)} title={t('connect.help')} startOpen={open}>
+      <ul className="tips">
+        <li>{t('connect.t1')}</li><li>{t('connect.t2')}</li><li>{t('connect.t3')}</li><li>{t(`connect.tos.${platform()}`)}</li>
+      </ul>
+    </Details>
+  );
+}
+
+function Facts({ home }: { home: Home }) {
+  const { t, size } = useTexts();
+  const items = useApp((state) => state.items);
+  const condition = useApp((state) => state.condition);
+  const { freeBytes: free = null, totalBytes: total = null } = condition ?? {};
+  return (
+    <dl className="facts">
+      <div><dt>{t('connect.sys')}</dt><dd>iOS {home.device.iosVersion}</dd></div>
+      <div><dt>{t('connect.apps')}</dt><dd>{t('connect.appsV', { n: countApps(home.now.layout, items), p: home.now.layout.pages.length })}</dd></div>
+      {home.library.length > 0 && <div><dt>{t('connect.lib')}</dt><dd>{t('connect.libV', { n: home.library.length })}</dd></div>}
+      {free !== null && total !== null && <div><dt>{t('connect.free')}</dt><dd>{t('connect.freeV', { f: size(free), t: size(total) })}</dd></div>}
+    </dl>
+  );
+}
+
+/** What to do next, by how far the computer got with the iPhone. */
+function Next({ link }: { link: Link }) {
+  const { t } = useTexts();
+  const demo = <Button kind="ghost" onClick={() => void startDemo()}>{t('connect.demo')}</Button>;
+  switch (link.type) {
+    case 'open': return <Button kind="ink" size="lg" icon="archive" onClick={() => { go('copy'); }}>{t('connect.cta')}</Button>;
+    case 'opening': return <Button size="lg" disabled><span className="spin" />{t('connect.reading')}</Button>;
+    case 'asking': return (
+      <Button kind={link.asked ? 'line' : 'ink'} size="lg" icon={link.asked ? 'check' : 'usb'} onClick={() => void connect(link.device)}>
+        {t(link.asked ? 'connect.trusted' : 'connect.ask')}
+      </Button>
+    );
+    case 'failed': return <Button size="lg" icon="arrow-counter-clockwise" onClick={() => void lookAgain()}>{t('connect.again')}</Button>;
+    case 'choosing': return demo;
+    default: return <><Button size="lg" icon="arrow-counter-clockwise" onClick={() => void lookAgain()}>{t('connect.retry')}</Button>{demo}</>;
+  }
+}
+
+export function ConnectStep() {
+  const texts = useTexts();
+  const { t } = texts;
+  const link = useApp((state) => state.link);
+  const home = useApp((state) => state.home);
+  const open = link.type === 'open' ? home : null;
+  const problem = link.type === 'searching' || link.type === 'failed' ? link.problem : null;
+  const title = open ? t('connect.done', { name: open.device.name }) : link.type === 'choosing' ? t('connect.choose') : t('connect.title');
+  const lead = t(open ? 'connect.doneSub' : link.type === 'choosing' ? 'connect.chooseSub' : 'connect.sub');
+
+  return (
+    <>
+      <main className="stage"><CableScene done={DONE[link.type]} phone={phoneOf(link)} screens={open?.now ?? null} /></main>
+      <Sheet label={t('nav.connect')} title={title} lead={lead} foot={<Next link={link} />}>
+        {home && !open && <Note icon="plugs" tone="warn" title={t('side.lost')}>{t('connect.lostS')}</Note>}
+        {problem && <Note icon="warning" tone={link.type === 'failed' ? 'danger' : 'warn'}>{texts.failure(problem)}</Note>}
+        {open?.device.connection === 'simulated' && (
+          <Note icon="flask" title={t('connect.demoT')}>
+            {t('connect.demoS')}
+            <div className="row"><Button kind="line" size="sm" onClick={() => void leave()}>{t('connect.leave')}</Button></div>
+          </Note>
+        )}
+        {link.type === 'choosing' ? <Devices devices={link.devices} /> : <Checks link={link} />}
+        {open ? <Facts home={open} /> : link.type !== 'choosing' && <Tips open={problem !== null} />}
+      </Sheet>
+    </>
+  );
+}

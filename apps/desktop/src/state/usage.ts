@@ -53,6 +53,9 @@ export async function readPictures(): Promise<void> {
   }
 }
 
+/** Gives up while the AI reads. */
+export const stopReading = (): void => { void ask({ type: 'aiCancel' }).catch(() => undefined); };
+
 /** Changes a date that the AI read, or leaves the app without one. */
 export const correct = (bundleId: string, date: string | null): void => patch('usage', ({ read: reading }): Partial<Usage> => ({
   read: reading && {
@@ -79,7 +82,7 @@ export const answerByHand = (): void => patch('usage', { state: 'answers' });
 export const morePictures = (): void => patch('usage', { state: 'start', read: null, problem: null });
 
 /** The day of the computer, as `2026-12-24`. */
-function today(): string {
+export function today(): string {
   const now = new Date();
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
 }

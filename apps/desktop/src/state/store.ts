@@ -157,6 +157,8 @@ export interface OneIphone {
   wishes: Wishes;
   /** What the person works with, in their own words. */
   work: string;
+  /** Whether the person said that there is a complete backup of the iPhone, which Griddo does not make. */
+  fullBackup: boolean;
   board: Board;
   usage: Usage;
   clean: Clean;
@@ -190,7 +192,7 @@ export const WRITING: Writing = { job: 'apply', undoable: false, state: 'review'
 const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null };
 
 export const noIphone = (ai: AiView): OneIphone => ({
-  home: null, items: {}, condition: null, wallpaper: null, apps: null, wishes: { dock: [], daily: [], work: [] }, work: '',
+  home: null, items: {}, condition: null, wallpaper: null, apps: null, wishes: { dock: [], daily: [], work: [] }, work: '', fullBackup: false,
   board: BOARD, usage: USAGE, clean: CLEAN, suggestion: { ...SUGGESTION, by: ai.ready ? 'ai' : 'rules' }, writing: WRITING, copies: COPIES,
 });
 

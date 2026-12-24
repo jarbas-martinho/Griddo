@@ -1,0 +1,21 @@
+import { expect, test } from 'vitest';
+import { AI, SETTINGS } from '../test/fake';
+import { aiPlace } from './ai';
+
+const place = (provider: string, addresses: Record<string, string> = {}) => aiPlace({ ...AI, provider }, { ...SETTINGS.ai, addresses });
+
+test('tells a program of this computer from a company', () => {
+  expect(place('one')).toEqual({ name: 'One', here: false });
+  expect(place('here')).toEqual({ name: 'Here', here: true });
+});
+
+test('follows the address that the person chose', () => {
+  expect(place('here', { here: 'http://192.168.0.5:11434/v1' })).toEqual({ name: 'Here', here: false });
+  expect(place('one', { one: 'http://127.0.0.1:9/v1' }).here).toBe(true);
+});
+
+test('names by its address the one that the person describes', () => {
+  const ai = { ...AI, provider: 'other', providers: [...AI.providers, { ...AI.providers[1]!, id: 'other', name: null, address: '' }] };
+  expect(aiPlace(ai, { ...SETTINGS.ai, addresses: { other: 'http://box.lan:8080/v1' } })).toEqual({ name: 'box.lan:8080', here: false });
+  expect(aiPlace(ai, SETTINGS.ai)).toEqual({ name: '', here: false });
+});

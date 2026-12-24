@@ -1,0 +1,94 @@
+import { Logo } from '../parts/brand';
+import { cx } from '../parts/cx';
+import { Icon, type IconName } from '../parts/icon';
+import type { Translator } from '../i18n';
+import { go, isBusy, stepDone } from '../state/navigation';
+import { EXTRA, type State, type StepId, STEPS, useApp, useTexts } from '../state/store';
+
+const ICON: Record<StepId, IconName> = {
+  connect: 'usb', copy: 'archive', usage: 'clock', clean: 'broom', screens: 'squares-four', write: 'device-mobile',
+  copies: 'arrow-counter-clockwise', settings: 'gear-six', help: 'question',
+};
+
+/** What the computer and the iPhone are doing with each other, in two or three words. */
+function status({ link, home, condition, writing, clean }: State, { t }: Translator): string {
+  if (writing.state === 'running') return t('side.writing');
+  if (clean.state === 'running') return t('side.removing');
+  if (link.type === 'searching') return t('nav.connect');
+  if (link.type === 'opening') return t('side.reading');
+  if (link.type !== 'open' || !home) return t('side.wait');
+  const { connection } = home.device;
+  const where = t(connection === 'simulated' ? 'connect.demoT' : connection === 'network' ? 'connect.wifi' : 'connect.usb');
+  const battery = condition?.batteryPercent ?? null;
+  return battery === null ? where : t('side.on', { a: where, b: battery });
+}
+
+function StepButton({ id }: { id: StepId }) {
+  const { t } = useTexts();
+  const here = useApp(({ step }) => step === id);
+  const done = useApp((state) => stepDone(state, id));
+  return (
+    <li>
+      <button
+        type="button" className={cx('step', here && 'is-here', done && 'is-done')} title={t(`nav.${id}`)} aria-current={here ? 'step' : undefined}
+        onClick={() => { go(id); }}
+      >
+        <span className="node">
+          <Icon name={ICON[id]} weight={here ? 'fill' : 'bold'} size={17} />
+          {done && <i><Icon name="check" size={9} /></i>}
+        </span>
+        <span className="step-t">{t(`nav.${id}`)}</span>
+        {done && <span className="sr"> {t('nav.done')}</span>}
+      </button>
+    </li>
+  );
+}
+
+function ExtraButton({ id }: { id: StepId }) {
+  const { t } = useTexts();
+  const here = useApp(({ step }) => step === id);
+  const count = useApp(({ copies }) => (id === 'copies' ? (copies.view?.backups.length ?? 0) : 0));
+  return (
+    <li>
+      <button
+        type="button" className={cx('xtra', here && 'is-here')} title={t(`nav.${id}`)} aria-current={here ? 'page' : undefined}
+        onClick={() => { go(id); }}
+      >
+        <Icon name={ICON[id]} weight={here ? 'fill' : 'bold'} size={17} />
+        <span className="step-t">{t(`nav.${id}`)}</span>
+        {count > 0 && <em>{count}</em>}
+      </button>
+    </li>
+  );
+}
+
+/** The cable goes down beside the steps and ends at the iPhone. */
+export function Side() {
+  const texts = useTexts();
+  const { t } = texts;
+  const text = useApp((state) => status(state, texts));
+  const busy = useApp(isBusy);
+  const link = useApp((state) => state.link.type);
+  const name = useApp(({ home }) => home?.device.name ?? null);
+  const open = link === 'open' && name !== null;
+  return (
+    <>
+      <div className="brand"><Logo size={26} height={18} /></div>
+      <nav
+        className={cx('side', link !== 'searching' && 'is-live', open && 'is-on', busy && 'is-down', link === 'opening' && 'is-up')}
+        aria-label={t('nav.label')}
+      >
+        <div className="cable" aria-hidden="true">
+          <svg className="cable-end" viewBox="0 0 60 62" width="60" height="62"><path d="M14 -2V38a12 12 0 0 0 24 0V31" /></svg>
+        </div>
+        <ol className="steps">{STEPS.map((id) => <StepButton key={id} id={id} />)}</ol>
+        <button type="button" className="device" onClick={() => { go('connect'); }}>
+          <span className="dev-phone"><i /></span>
+          <span><b>{open ? name : t(name === null ? 'side.off' : 'side.lost')}</b><i>{text}</i></span>
+        </button>
+        <span className="grow" />
+        <ul className="extra" aria-label={t('nav.more')}>{EXTRA.map((id) => <ExtraButton key={id} id={id} />)}</ul>
+      </nav>
+    </>
+  );
+}

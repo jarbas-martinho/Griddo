@@ -27,7 +27,7 @@ export function go(step: StepId): void {
   set({ step, dialog: null });
   if (!get().home) return;
   if (step === 'write') void propose();
-  if (step === 'copies') void openCopies();
+  if (step === 'copies' || step === 'copy') void openCopies();
 }
 
 /** Whether a step already gave what it is for. */

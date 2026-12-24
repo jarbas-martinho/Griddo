@@ -238,10 +238,9 @@ pub async fn write(
     let seen = Snapshot::from_raw(&after);
     let result = outcome(&asked, &before, &seen);
     let (came_back, reset) = (result.came_back.clone(), result.reset.clone());
-    let is_the_same = || outcome(before.layout(), &before, &seen).is_exact();
     let (result, adjusted) = if result.is_exact() {
         (WriteResult::Done, Vec::new())
-    } else if came_back.is_empty() && is_the_same() {
+    } else if seen.layout() == before.layout() {
         (WriteResult::Ignored, Vec::new())
     } else if result.is_as_asked() {
         (WriteResult::Done, result.adjusted)

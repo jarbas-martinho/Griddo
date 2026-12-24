@@ -1,0 +1,279 @@
+//! Reading the home screen and building it back.
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use common::{app, dict, folder, sample, stack, state, text, web_clip, widget};
+use griddo_core::{
+    CoreError,
+    item::{GridSize, ItemId, ItemKind},
+    layout::{Entry, Folder, FolderId, Layout},
+    raw::RawIconState,
+    snapshot::Snapshot,
+};
+use plist::Value;
+use pretty_assertions::assert_eq;
+
+fn ids(layout: &Layout) -> Vec<String> {
+    layout.item_ids().map(ToString::to_string).collect()
+}
+
+#[test]
+fn rebuilding_an_untouched_layout_gives_back_the_same_bytes() {
+    let raw = sample();
+    let snapshot = Snapshot::from_raw(&raw);
+
+    let rebuilt = snapshot.compose(snapshot.layout()).unwrap();
+
+    assert_eq!(rebuilt, raw);
+    assert_eq!(
+        rebuilt.to_plist_bytes().unwrap(),
+        raw.to_plist_bytes().unwrap()
+    );
+}
+
+#[test]
+fn tells_apps_web_clips_widgets_and_stacks_apart() {
+    let snapshot = Snapshot::from_raw(&sample());
+    let kind = |id: &str| snapshot.item(&ItemId::new(id)).unwrap().kind();
+
+    assert_eq!(kind("app:com.apple.mobilemail"), ItemKind::App);
+    assert_eq!(kind("clip:C-1"), ItemKind::WebClip);
+    assert_eq!(kind("widget:W-1"), ItemKind::Widget);
+    assert_eq!(kind("stack:W-2"), ItemKind::WidgetStack);
+}
+
+#[test]
+fn a_widget_with_an_empty_icon_list_is_not_a_folder() {
+    let raw = state(vec![
+        vec![],
+        vec![stack("W", "medium", &[("com.a", "one"), ("com.b", "two")])],
+    ]);
+
+    let snapshot = Snapshot::from_raw(&raw);
+
+    assert_eq!(snapshot.layout().folders().count(), 0);
+    let item = snapshot.item(&ItemId::new("stack:W")).unwrap();
+    assert_eq!(item.size(), &GridSize::Medium);
+    assert_eq!(item.owners(), ["com.a", "com.b"]);
+}
+
+#[test]
+fn a_widget_listed_as_a_single_element_keeps_its_owner() {
+    let raw = state(vec![
+        vec![],
+        vec![stack("W", "small", &[("com.apple.weather", "today")])],
+    ]);
+
+    let snapshot = Snapshot::from_raw(&raw);
+
+    let item = snapshot.item(&ItemId::new("widget:W")).unwrap();
+    assert_eq!(item.kind(), ItemKind::Widget);
+    assert_eq!(item.owners(), ["com.apple.weather"]);
+    assert_eq!(item.bundle_id(), None);
+}
+
+#[test]
+fn unknown_items_are_kept_and_go_back_untouched() {
+    let strange = dict([("futureField", text("value")), ("gridSize", text("huge"))]);
+    let raw = state(vec![
+        vec![],
+        vec![strange.clone(), text("just text"), app("com.a", "A")],
+    ]);
+    let snapshot = Snapshot::from_raw(&raw);
+
+    assert_eq!(snapshot.compose(snapshot.layout()).unwrap(), raw);
+    let unknown: Vec<_> = snapshot
+        .items()
+        .filter(|item| item.kind() == ItemKind::Unknown)
+        .collect();
+    assert_eq!(unknown.len(), 2);
+    assert!(unknown.iter().any(|item| item.raw() == &strange));
+}
+
+#[test]
+fn identical_widgets_get_different_ids() {
+    let twin = || {
+        dict([
+            ("containerBundleIdentifier", text("com.a")),
+            ("elementType", text("widget")),
+            ("gridSize", text("small")),
+            ("widgetIdentifier", text("w")),
+        ])
+    };
+    let raw = state(vec![vec![], vec![twin(), twin()]]);
+
+    let snapshot = Snapshot::from_raw(&raw);
+
+    let ids = ids(snapshot.layout());
+    assert_eq!(ids.len(), 2);
+    assert_ne!(ids[0], ids[1]);
+    assert!(ids[1].ends_with("#2"));
+    assert_eq!(snapshot.compose(snapshot.layout()).unwrap(), raw);
+}
+
+#[test]
+fn ids_do_not_change_when_only_the_icon_date_changes() {
+    let mut later = app("com.a", "A");
+    let clip = |name| web_clip("", name, "https://example.com");
+    later.as_dictionary_mut().unwrap().insert(
+        "iconModDate".into(),
+        common::modified("2027-01-01T00:00:00Z"),
+    );
+
+    let before = Snapshot::from_raw(&state(vec![vec![], vec![app("com.a", "A"), clip("C")]]));
+    let after = Snapshot::from_raw(&state(vec![vec![], vec![later, clip("C")]]));
+
+    assert_eq!(ids(before.layout()), ids(after.layout()));
+}
+
+#[test]
+fn moving_an_app_reuses_the_value_that_came_from_the_iphone() {
+    let raw = sample();
+    let snapshot = Snapshot::from_raw(&raw);
+    let mut layout = snapshot.layout().clone();
+    let alone = layout.pages.pop().unwrap().remove(0);
+    layout.pages[0].push(alone);
+
+    let rebuilt = snapshot.compose(&layout).unwrap();
+
+    assert_eq!(rebuilt.pages().len(), 2);
+    assert_eq!(rebuilt.pages()[0].last(), raw.pages()[2].first());
+}
+
+#[test]
+fn a_new_folder_has_exactly_the_three_fields_of_a_folder() {
+    let raw = state(vec![vec![], vec![app("com.a", "A"), app("com.b", "B")]]);
+    let snapshot = Snapshot::from_raw(&raw);
+    let layout = Layout {
+        dock: vec![],
+        pages: vec![vec![Entry::Folder(Folder {
+            id: FolderId::new("new:1"),
+            name: "Letras".into(),
+            pages: vec![vec![ItemId::new("app:com.b"), ItemId::new("app:com.a")]],
+        })]],
+    };
+
+    let rebuilt = snapshot.compose(&layout).unwrap();
+
+    assert_eq!(
+        rebuilt.pages()[0],
+        [folder(
+            "Letras",
+            vec![vec![app("com.b", "B"), app("com.a", "A")]]
+        )]
+    );
+}
+
+#[test]
+fn renaming_a_folder_keeps_the_fields_griddo_does_not_know() {
+    let mut original = folder("Antigo", vec![vec![app("com.a", "A")]]);
+    original
+        .as_dictionary_mut()
+        .unwrap()
+        .insert("futureField".into(), Value::Boolean(true));
+    let snapshot = Snapshot::from_raw(&state(vec![vec![], vec![original]]));
+    let mut layout = snapshot.layout().clone();
+    if let Entry::Folder(folder) = &mut layout.pages[0][0] {
+        folder.name = "Novo".into();
+    }
+
+    let rebuilt = snapshot.compose(&layout).unwrap();
+
+    let fields = rebuilt.pages()[0][0].as_dictionary().unwrap();
+    assert_eq!(fields.get("displayName"), Some(&text("Novo")));
+    assert_eq!(fields.get("futureField"), Some(&Value::Boolean(true)));
+}
+
+#[test]
+fn refuses_a_layout_that_loses_repeats_or_invents_items() {
+    let snapshot = Snapshot::from_raw(&state(vec![
+        vec![app("com.dock", "Dock")],
+        vec![app("com.a", "A"), app("com.b", "B")],
+    ]));
+    let layout = Layout {
+        dock: vec![Entry::item(ItemId::new("app:com.dock"))],
+        pages: vec![vec![
+            Entry::item(ItemId::new("app:com.a")),
+            Entry::item(ItemId::new("app:com.a")),
+            Entry::item(ItemId::new("app:com.ghost")),
+        ]],
+    };
+
+    let error = snapshot.compose(&layout).unwrap_err();
+
+    assert_eq!(
+        error,
+        CoreError::ItemsDoNotMatch {
+            missing: vec![ItemId::new("app:com.b")],
+            repeated: vec![ItemId::new("app:com.a")],
+            unknown: vec![ItemId::new("app:com.ghost")],
+        }
+    );
+}
+
+#[test]
+fn drops_empty_screens_and_folders_when_building() {
+    let snapshot = Snapshot::from_raw(&state(vec![vec![], vec![app("com.a", "A")]]));
+    let mut layout = snapshot.layout().clone();
+    layout.pages.insert(0, vec![]);
+    layout.pages.push(vec![Entry::Folder(Folder {
+        id: FolderId::new("new:1"),
+        name: "Vazia".into(),
+        pages: vec![vec![]],
+    })]);
+
+    let rebuilt = snapshot.compose(&layout).unwrap();
+
+    assert_eq!(rebuilt.pages(), [vec![app("com.a", "A")]]);
+}
+
+#[test]
+fn the_signature_of_a_widget_survives_a_new_identifier() {
+    let read = |id| {
+        let raw = state(vec![vec![], vec![widget(id, "com.a", "w", "small")]]);
+        Snapshot::from_raw(&raw)
+    };
+    let signature = |snapshot: &Snapshot| {
+        let item = snapshot.items().next().unwrap();
+        item.signature().to_owned()
+    };
+
+    assert_eq!(signature(&read("before")), signature(&read("after")));
+}
+
+#[test]
+fn reads_xml_and_binary_property_lists() {
+    let raw = sample();
+    let mut binary = Vec::new();
+    raw.to_value().to_writer_binary(&mut binary).unwrap();
+
+    assert_eq!(RawIconState::from_plist_bytes(&binary).unwrap(), raw);
+    assert_eq!(
+        RawIconState::from_plist_bytes(&raw.to_plist_bytes().unwrap()).unwrap(),
+        raw
+    );
+}
+
+#[test]
+fn refuses_files_that_are_not_a_home_screen() {
+    let error = |value: Value| RawIconState::from_value(value).unwrap_err();
+
+    assert!(matches!(
+        error(text("text")),
+        CoreError::UnexpectedFormat(_)
+    ));
+    assert!(matches!(
+        error(Value::Array(vec![])),
+        CoreError::UnexpectedFormat(_)
+    ));
+    assert!(matches!(
+        error(Value::Array(vec![Value::Array(vec![]), text("page")])),
+        CoreError::UnexpectedFormat(_)
+    ));
+    assert!(matches!(
+        RawIconState::from_plist_bytes(b"not a plist"),
+        Err(CoreError::InvalidPlist(_))
+    ));
+}

@@ -1,0 +1,79 @@
+//! The home screen exactly as the iPhone sends it.
+
+use plist::Value;
+
+use crate::error::CoreError;
+
+/// Home screen as read from the iPhone: the dock first, then one list per screen.
+///
+/// Items are kept as the property list values that arrived. Griddo only moves them, so
+/// fields it does not know about go back to the iPhone untouched.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RawIconState {
+    lists: Vec<Vec<Value>>,
+}
+
+impl RawIconState {
+    /// Checks that the value is a list of lists and keeps it as is.
+    pub fn from_value(value: Value) -> Result<Self, CoreError> {
+        let Value::Array(outer) = value else {
+            return Err(CoreError::UnexpectedFormat(
+                "expected a list with the dock and the screens".into(),
+            ));
+        };
+        if outer.is_empty() {
+            return Err(CoreError::UnexpectedFormat("the dock is missing".into()));
+        }
+        let lists = outer
+            .into_iter()
+            .enumerate()
+            .map(|(index, list)| match list {
+                Value::Array(items) => Ok(items),
+                _ => Err(CoreError::UnexpectedFormat(format!(
+                    "entry {index} is not a list of icons"
+                ))),
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self { lists })
+    }
+
+    /// Reads a property list file, either XML or binary.
+    ///
+    /// This is also the format of the `backup-telas.plist` written by the original script.
+    pub fn from_plist_bytes(bytes: &[u8]) -> Result<Self, CoreError> {
+        let value = plist::from_bytes::<Value>(bytes)
+            .map_err(|error| CoreError::InvalidPlist(error.to_string()))?;
+        Self::from_value(value)
+    }
+
+    /// Writes an XML property list.
+    pub fn to_plist_bytes(&self) -> Result<Vec<u8>, CoreError> {
+        let mut bytes = Vec::new();
+        self.to_value()
+            .to_writer_xml(&mut bytes)
+            .map_err(|error| CoreError::InvalidPlist(error.to_string()))?;
+        Ok(bytes)
+    }
+
+    /// The value to send to the iPhone.
+    pub fn to_value(&self) -> Value {
+        Value::Array(self.lists.iter().cloned().map(Value::Array).collect())
+    }
+
+    /// Items of the dock.
+    pub fn dock(&self) -> &[Value] {
+        self.lists.first().map_or(&[], Vec::as_slice)
+    }
+
+    /// Items of each screen, in order.
+    pub fn pages(&self) -> &[Vec<Value>] {
+        self.lists.get(1..).unwrap_or_default()
+    }
+
+    pub(crate) fn from_lists(dock: Vec<Value>, pages: Vec<Vec<Value>>) -> Self {
+        let mut lists = Vec::with_capacity(pages.len() + 1);
+        lists.push(dock);
+        lists.extend(pages);
+        Self { lists }
+    }
+}

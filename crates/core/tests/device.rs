@@ -1,0 +1,71 @@
+//! The data carried by the device contract.
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use common::{dict, text};
+use griddo_core::device::{AppSource, DeviceError, DeviceId, InstalledApp};
+use plist::Value;
+use pretty_assertions::assert_eq;
+
+fn read(attributes: Value) -> Option<InstalledApp> {
+    InstalledApp::from_attributes(attributes.as_dictionary().unwrap())
+}
+
+#[test]
+fn reads_an_app_from_the_installation_list() {
+    let app = read(dict([
+        ("ApplicationType", text("User")),
+        ("CFBundleDisplayName", text("Notas")),
+        ("CFBundleIdentifier", text("com.example.notes")),
+        ("CFBundleShortVersionString", text("4.2")),
+        ("CFBundleVersion", text("4200")),
+        ("DynamicDiskUsage", Value::Integer(2_000.into())),
+        ("StaticDiskUsage", Value::Integer(50_000.into())),
+    ]))
+    .unwrap();
+
+    assert_eq!(
+        app,
+        InstalledApp {
+            bundle_id: "com.example.notes".into(),
+            name: "Notas".into(),
+            version: Some("4.2".into()),
+            source: AppSource::User,
+            app_bytes: Some(50_000),
+            data_bytes: Some(2_000),
+        }
+    );
+    assert_eq!(app.total_bytes(), Some(52_000));
+}
+
+#[test]
+fn an_app_with_little_information_still_shows_up() {
+    let app = read(dict([("CFBundleIdentifier", text("com.example.bare"))])).unwrap();
+
+    assert_eq!(app.name, "com.example.bare");
+    assert_eq!(app.total_bytes(), None);
+    // Without a type, treat it as part of iOS: that is the choice that cannot remove it.
+    assert_eq!(app.source, AppSource::System);
+}
+
+#[test]
+fn an_entry_without_a_bundle_id_is_skipped() {
+    assert_eq!(read(dict([("CFBundleDisplayName", text("Notas"))])), None);
+}
+
+#[test]
+fn a_log_never_shows_the_whole_identifier_of_the_iphone() {
+    let id = DeviceId::new("00008140-001A2B3C4D5E6F70");
+
+    let logged = format!("{id:?}");
+
+    assert_eq!(logged, "DeviceId(…6F70)");
+}
+
+#[test]
+fn every_error_has_a_code_for_the_interface() {
+    assert_eq!(DeviceError::Locked.code(), "device.locked");
+    assert_eq!(DeviceError::NeedsTrust.code(), "device.needsTrust");
+}

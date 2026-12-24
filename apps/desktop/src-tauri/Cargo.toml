@@ -1,0 +1,53 @@
+[package]
+name = "griddo-app"
+description = "The window of Griddo, which organizes the home screens of an iPhone over the USB cable"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+# On Windows only the tests of the folder `tests` can start (see build.rs).
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "griddo"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+griddo-ai.workspace = true
+griddo-core.workspace = true
+griddo-service.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The default features without the one that changes the permissions while the program runs.
+tauri = { version = "2.13.1", default-features = false, features = [
+  "common-controls-v6",
+  "compression",
+  "dbus",
+  "wry",
+  "x11",
+] }
+tauri-plugin-log = "2.10.2"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-single-instance = "2.5.5"
+tokio = { workspace = true, features = ["sync", "time"] }
+# Every crate writes with it, and the feature takes the records to the log of the window.
+tracing = { workspace = true, features = ["log"] }
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dev-dependencies]
+griddo-simulator.workspace = true
+plist.workspace = true
+pretty_assertions.workspace = true
+tauri = { version = "2.13.1", default-features = false, features = ["test"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { ScreensText } from '../board/as-text';
 import { useBox } from '../board/box';
 import { rowUnit } from '../board/fit';
@@ -87,6 +87,9 @@ function Checked({ saved }: { saved: boolean }) {
   );
 }
 
+/** The second click of a double click on the step before lands on the buttons of the review, which nobody has read yet. */
+const onFirstClick = (run: () => void) => ({ detail }: MouseEvent) => { if (detail < 2) run(); };
+
 /** What would be written, for the person to say yes to exactly that. */
 function Review() {
   const texts = useTexts();
@@ -106,8 +109,8 @@ function Review() {
         label={t('nav.write')} title={t(copy ? 'cp.check' : 'w.title')} lead={t(copy ? 'cp.checkS' : 'w.sub')}
         foot={(
           <>
-            <Button kind="cable" size="lg" icon="usb" disabled={!open || !proposal || !home?.copy} onClick={() => void write()}>{t(copy ? 'cp.write' : 'w.cta')}</Button>
-            <Button kind="ghost" size="lg" onClick={() => { go(copy ? 'copies' : 'screens'); }}>{t(copy ? 'cp.back' : 'w.back')}</Button>
+            <Button kind="cable" size="lg" icon="usb" disabled={!open || !proposal || !home?.copy} onClick={onFirstClick(() => void write())}>{t(copy ? 'cp.write' : 'w.cta')}</Button>
+            <Button kind="ghost" size="lg" onClick={onFirstClick(() => { go(copy ? 'copies' : 'screens'); })}>{t(copy ? 'cp.back' : 'w.back')}</Button>
           </>
         )}
       >

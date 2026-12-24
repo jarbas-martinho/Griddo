@@ -82,16 +82,17 @@ fn widgets_in_another_place_of_the_same_screen_are_told_apart() {
 
     assert!(asked("SaFMb").is_exact());
 
-    let widgets_first = asked("SMaFb");
-    assert!(widgets_first.is_as_asked() && !widgets_first.is_exact());
-    assert_eq!(widgets_first.adjusted, [0]);
-
-    // Icons in another order, or widgets, are not something that the iPhone does by itself.
-    for answer in ["SFaMb", "MaFSb"] {
-        let different = asked(answer);
-        assert!(!different.is_as_asked(), "{answer}");
-        assert!(different.adjusted.is_empty(), "{answer}");
+    // An iPhone may even change the order of the widgets among themselves.
+    for answer in ["SMaFb", "MaFSb"] {
+        let moved = asked(answer);
+        assert!(moved.is_as_asked() && !moved.is_exact(), "{answer}");
+        assert_eq!(moved.adjusted, [0], "{answer}");
     }
+
+    // What it never does by itself is to change the order of the icons.
+    let different = asked("SFaMb");
+    assert!(!different.is_as_asked());
+    assert!(different.adjusted.is_empty());
 }
 
 #[test]

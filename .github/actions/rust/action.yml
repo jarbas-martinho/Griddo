@@ -1,0 +1,63 @@
+name: Rust
+description: The Rust of Griddo, what it needs on each system and what was compiled before
+
+inputs:
+  components:
+    description: Parts of Rust besides the compiler, separated by commas
+    default: ""
+  target:
+    description: The system to compile for, when it is not the one of the runner
+    default: ""
+  window:
+    description: Whether the crate of the window is compiled, which needs the libraries of Tauri
+    default: "false"
+  cache:
+    description: Name of the cache of what is compiled. Without one, everything is compiled again.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rust
+      shell: bash
+      env:
+        # The same one of the Dockerfile.
+        VERSION: 1.97.0
+        COMPONENTS: ${{ inputs.components }}
+        TARGET: ${{ inputs.target }}
+      run: |
+        rustup toolchain install "$VERSION" --no-self-update --profile minimal \
+          ${COMPONENTS:+--component "$COMPONENTS"} ${TARGET:+--target "$TARGET"}
+        {
+          echo "RUSTUP_TOOLCHAIN=$VERSION"
+          echo "CARGO_TERM_COLOR=always"
+          # Nobody debugs what is built here, and it makes the cache a lot smaller.
+          echo "CARGO_INCREMENTAL=0"
+          echo "CARGO_PROFILE_DEV_DEBUG=0"
+          echo "CARGO_PROFILE_TEST_DEBUG=0"
+        } >> "$GITHUB_ENV"
+
+    - name: Install the libraries of Tauri
+      if: runner.os == 'Linux' && inputs.window == 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+    # aws-lc-sys, which encrypts the talk with the AI, has parts in assembly. Without NASM, Windows
+    # needs this to use the ones that come compiled in the crate. With NASM it changes nothing.
+    - name: Use the assembly that comes compiled
+      if: runner.os == 'Windows'
+      shell: bash
+      run: echo "AWS_LC_SYS_PREBUILT_NASM=1" >> "$GITHUB_ENV"
+
+    - name: Recover what was compiled before
+      if: inputs.cache != ''
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          target
+        key: ${{ inputs.cache }}-${{ runner.os }}-${{ runner.arch }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: ${{ inputs.cache }}-${{ runner.os }}-${{ runner.arch }}-${{ env.RUSTUP_TOOLCHAIN }}-

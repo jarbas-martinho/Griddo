@@ -1,0 +1,12 @@
+# What "cargo audit" lets pass, and why. Both come from idevice, the library that talks to the
+# iPhone (see crates/device/README.md). An exception goes away with the reason for it.
+
+[advisories]
+ignore = [
+  # rsa: the time of an operation with the private key can give the key away to whoever measures it
+  # from a distance. Here it only makes and signs the keys of the pairing, on the computer of the
+  # person. The rsa 0.9 that idevice asks for has no correction.
+  "RUSTSEC-2023-0071",
+  # chrono: no longer maintained. Griddo itself uses the crate time.
+  "RUSTSEC-2026-0543",
+]

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures_util::future::join_all;
 use griddo_core::device::{DetectedDevice, DeviceError, DeviceGateway, DeviceId, DeviceSession};
+use tokio::sync::Mutex;
 
 use crate::{config::UsbConfig, link::Link, session::UsbSession};
 
@@ -10,11 +11,16 @@ use crate::{config::UsbConfig, link::Link, session::UsbSession};
 #[derive(Debug)]
 pub struct UsbGateway {
     config: UsbConfig,
+    /// Held by a session while it changes something, so that two of them never do it together.
+    changing: Arc<Mutex<()>>,
 }
 
 impl UsbGateway {
     pub fn new(config: UsbConfig) -> Self {
-        Self { config }
+        Self {
+            config,
+            changing: Arc::default(),
+        }
     }
 }
 
@@ -37,6 +43,7 @@ impl DeviceGateway for UsbGateway {
             Err(DeviceError::NeedsTrust) => link.pair().await?,
             Err(error) => return Err(error),
         }
-        Ok(Arc::new(UsbSession::new(link)))
+        let changing = Arc::clone(&self.changing);
+        Ok(Arc::new(UsbSession::new(link, changing)))
     }
 }

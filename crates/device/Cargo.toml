@@ -20,7 +20,6 @@ idevice = { version = "=0.1.68", default-features = false, features = [
 ] }
 plist.workspace = true
 tokio = { workspace = true, features = ["net", "sync", "time"] }
-tracing = "0.1.41"
 uuid = { version = "1.18", features = ["v4"] }
 
 [dev-dependencies]

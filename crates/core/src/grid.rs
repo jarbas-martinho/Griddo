@@ -52,7 +52,7 @@ pub struct GridSpec {
     pub folder_rows: u8,
     pub folder_max_pages: u16,
     /// Space taken by each widget size.
-    #[cfg_attr(feature = "ts", ts(type = "Record<string, Span>"))]
+    #[cfg_attr(feature = "ts", ts(as = "BTreeMap<String, Span>"))]
     pub widget_spans: BTreeMap<GridSize, Span>,
 }
 

@@ -1,0 +1,46 @@
+import { asServiceError, type Bridge } from './bridge';
+import type { Provider, Replies, ServiceEvent, ServiceRequest } from './types';
+
+export { ServiceError } from './bridge';
+
+let bridge: Bridge | undefined;
+
+/** Chooses who answers. It happens once, before the first request. */
+export function connectBridge(chosen: Bridge): void {
+  bridge = chosen;
+}
+
+function connected(): Bridge {
+  if (!bridge) throw new Error('connectBridge was not called');
+  return bridge;
+}
+
+/** Asks for something. What goes wrong comes as a `ServiceError`. */
+export async function ask<R extends ServiceRequest>(request: R): Promise<Replies[R['type']]> {
+  try {
+    return (await connected().ask(request)) as Replies[R['type']];
+  } catch (problem) {
+    throw asServiceError(problem);
+  }
+}
+
+/** Hears what is being done during a write or a removal. Returns what stops it. */
+export const listen = (handler: (event: ServiceEvent) => void): (() => void) => connected().listen(handler);
+
+/** Opens the page where a provider gives keys. */
+export async function openKeyPage(provider: Provider): Promise<void> {
+  try {
+    await connected().openKeyPage(provider);
+  } catch (problem) {
+    throw asServiceError(problem);
+  }
+}
+
+/** Shows the folder with the copies in the file manager. */
+export async function openCopiesFolder(): Promise<void> {
+  try {
+    await connected().openCopiesFolder();
+  } catch (problem) {
+    throw asServiceError(problem);
+  }
+}

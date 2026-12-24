@@ -1,0 +1,80 @@
+/* Design tokens of Griddo.
+   Orange is only for what goes through the cable and reaches the iPhone (writing, restoring).
+   Planning is neutral. Red is only for what cannot be undone. */
+:root {
+  color-scheme: light dark;
+
+  /* surfaces */
+  --table: light-dark(#86d6da, #0f3a40);
+  --table-ink: light-dark(#1b4044, #b4cfd1);
+  --slot: light-dark(rgba(255, 255, 255, .36), rgba(255, 255, 255, .055));
+  --tile: light-dark(#ffffff, #1c4d54);
+  --panel: light-dark(#ffffff, #132326);
+  --panel-2: light-dark(#f4f8f7, #1a2e31);
+  --side: light-dark(#eff5f4, #0c1a1c);
+  --glass: light-dark(rgba(255, 255, 255, .74), rgba(19, 35, 38, .78));
+  --glass-edge: light-dark(rgba(10, 35, 38, .14), rgba(232, 244, 243, .16));
+  --glass-shine: light-dark(rgba(255, 255, 255, .9), rgba(255, 255, 255, .1));
+  --scrim: light-dark(rgba(8, 38, 42, .42), rgba(2, 10, 11, .62));
+
+  /* text */
+  --ink: light-dark(#0a2326, #e8f4f3);
+  --ink-2: light-dark(#47595c, #a3bbbd);
+  --ink-3: light-dark(#5f7376, #82999c);
+  --on-ink: light-dark(#ffffff, #0a1e20);
+
+  /* lines and supports */
+  --line: light-dark(rgba(10, 35, 38, .11), rgba(232, 244, 243, .12));
+  --line-2: light-dark(rgba(10, 35, 38, .24), rgba(232, 244, 243, .26));
+  --tray: light-dark(rgba(10, 35, 38, .065), rgba(232, 244, 243, .08));
+  --hover: light-dark(rgba(10, 35, 38, .05), rgba(232, 244, 243, .07));
+  --sel: light-dark(#d9f2f3, #1d3f44);
+  --focus: light-dark(#00707a, #7fdde2);
+
+  /* meaning */
+  --cable: light-dark(#f15a05, #ff7a2b);
+  --cable-ink: #0a2326;
+  --cable-off: light-dark(#a9bcbe, #46676c);
+  --danger: light-dark(#c2183b, #ff8494);
+  --danger-fill: light-dark(#c2183b, #cf2a48);
+  --danger-bg: light-dark(#fde9ec, #3b1a22);
+  --warn: light-dark(#ffc02e, #ffc93d);
+  --warn-bg: light-dark(#fff0c7, #3a2e10);
+  --warn-ink: light-dark(#5a3f00, #ffdb8a);
+  --ok: light-dark(#0b6b5a, #7fe0c2);
+  --ok-bg: light-dark(#ddf3ec, #123a33);
+
+  /* type: one family, two voices (ROND 100 for what is touched, ROND 0 for what is read) */
+  --font: "Google Sans Flex", "Segoe UI Variable", "SF Pro Text", system-ui, sans-serif;
+  --round: "ROND" 100;
+  --straight: "ROND" 0;
+  --fs-xs: 12.5px;
+  --fs-s: 13.5px;
+  --fs-m: 15px;
+  --fs-l: 18px;
+  --fs-xl: 24px;
+  --fs-2xl: 34px;
+
+  /* sizes */
+  --side-w: 208px;
+  --panel-w: 322px;
+  --bar-h: 56px;
+  --gap: 14px;
+  --r-s: 9px;
+  --r-m: 12px;
+  --r-l: 20px;
+  --shadow-1: 0 1px 2px light-dark(rgba(8, 38, 42, .10), rgba(0, 0, 0, .35)), 0 6px 18px light-dark(rgba(8, 38, 42, .10), rgba(0, 0, 0, .28));
+  --shadow-2: 0 2px 6px light-dark(rgba(8, 38, 42, .14), rgba(0, 0, 0, .4)), 0 18px 48px light-dark(rgba(8, 38, 42, .24), rgba(0, 0, 0, .5));
+
+  /* movement: springs written with linear() */
+  --spring: linear(0,0.046,0.156,0.2964,0.4439,0.5832,0.7055,0.8068,0.8864,0.9457,0.9872,1.0142,1.0298,1.037,1.0383,1.0359,1.0313,1.0258,1.0201,1.0149,1.0104,1.0067,1.0038,1.0017,1.0002,0.9993,0.9988,0.9986,1);
+  --spring-soft: linear(0,0.0296,0.1008,0.1932,0.2937,0.3934,0.4873,0.5725,0.6477,0.7128,0.7681,0.8144,0.8528,0.8842,0.9096,0.93,0.9463,0.9591,0.9692,0.977,0.983,0.9875,0.991,0.9936,0.9956,0.997,0.998,0.9987,1);
+  --t-fast: 150ms;
+  --t-mid: 260ms;
+  --t-move: 460ms;
+}
+/* corners: where the engine knows squircles, the radius grows to keep the same visual weight */
+:root { --q: 1; }
+@supports (corner-shape: squircle) { :root { --q: 1.7; } }
+:root[data-theme="light"], .app[data-look="light"] { color-scheme: light; }
+:root[data-theme="dark"], .app[data-look="dark"] { color-scheme: dark; }

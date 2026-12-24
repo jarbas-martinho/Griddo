@@ -88,11 +88,13 @@ describe('an open iPhone', () => {
     arrive(homeOf());
     await settle();
     const { unmount } = render(<ConnectStep />);
-    expect(screen.queryByText('Espaço livre')).toBeNull();
+    expect(screen.queryByText('Espaço livre agora')).toBeNull();
+    expect(screen.queryByText(/Os Ajustes do iPhone podem mostrar mais/)).toBeNull();
     unmount();
     set({ condition: { batteryPercent: null, totalBytes: 128e9, freeBytes: 10.7e9 } });
     render(<ConnectStep />);
     expect(screen.getByText(/10,7 GB de 128 GB/)).toBeVisible();
+    expect(screen.getByText(/Os Ajustes do iPhone podem mostrar mais/)).toBeVisible();
   });
 
   test('that is made up says so, and can be left', async () => {

@@ -239,7 +239,10 @@ async fn every_style_changes_nothing_the_second_time() {
         assert_eq!(drawn(&written, &again(&written)), drawn(&snapshot, &layout));
         screens.push(layout.pages.len());
     }
-    assert!(screens[2] <= screens[1] && screens[1] <= screens[0], "{screens:?}");
+    assert!(
+        screens[2] <= screens[1] && screens[1] <= screens[0],
+        "{screens:?}"
+    );
 }
 
 #[test]

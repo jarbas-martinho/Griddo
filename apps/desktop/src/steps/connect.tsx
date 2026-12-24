@@ -74,13 +74,17 @@ function Facts({ home }: { home: Home }) {
   const items = useApp((state) => state.items);
   const condition = useApp((state) => state.condition);
   const { freeBytes: free = null, totalBytes: total = null } = condition ?? {};
+  const known = free !== null && total !== null;
   return (
-    <dl className="facts">
-      <div><dt>{t('connect.sys')}</dt><dd>iOS {home.device.iosVersion}</dd></div>
-      <div><dt>{t('connect.apps')}</dt><dd>{t('connect.appsV', { n: countApps(home.now.layout, items), p: home.now.layout.pages.length })}</dd></div>
-      {home.library.length > 0 && <div><dt>{t('connect.lib')}</dt><dd>{t('connect.libV', { n: home.library.length })}</dd></div>}
-      {free !== null && total !== null && <div><dt>{t('connect.free')}</dt><dd>{t('connect.freeV', { f: size(free), t: size(total) })}</dd></div>}
-    </dl>
+    <>
+      <dl className="facts">
+        <div><dt>{t('connect.sys')}</dt><dd>iOS {home.device.iosVersion}</dd></div>
+        <div><dt>{t('connect.apps')}</dt><dd>{t('connect.appsV', { n: countApps(home.now.layout, items), p: home.now.layout.pages.length })}</dd></div>
+        {home.library.length > 0 && <div><dt>{t('connect.lib')}</dt><dd>{t('connect.libV', { n: home.library.length })}</dd></div>}
+        {known && <div><dt>{t('connect.free')}</dt><dd>{t('connect.freeV', { f: size(free), t: size(total) })}</dd></div>}
+      </dl>
+      {known && <p className="small">{t('connect.freeS')}</p>}
+    </>
   );
 }
 

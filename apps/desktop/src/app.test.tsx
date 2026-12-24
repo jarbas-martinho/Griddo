@@ -29,7 +29,7 @@ describe('the side column', () => {
 
   test('marks what is done', async () => {
     await show();
-    expect(step(/Cópia/)).toHaveAccessibleName('Cópia feita');
+    expect(step(/Cópia/)).toHaveAccessibleName('Cópia, feita');
     expect(step(/Gravar/)).toHaveAccessibleName('Gravar');
   });
 
@@ -145,7 +145,10 @@ describe('the keyboard', () => {
   });
 
   test('undoes and does again on the screens', async () => {
-    await show();
+    const steps = { canUndo: true, canRedo: true };
+    service.answers.undo = draftOf(layoutOf(['phone'], ['mail']), steps);
+    service.answers.redo = draftOf(layoutOf(['phone'], ['maps']), steps);
+    await show({ draft: draftOf(homeOf().draft.layout, steps) });
     press('z', { ctrlKey: true });
     expect(service.requests('undo')).toHaveLength(0);
     act(() => { set({ step: 'screens' }); });

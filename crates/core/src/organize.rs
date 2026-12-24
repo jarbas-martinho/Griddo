@@ -124,7 +124,10 @@ pub fn organize(
     let mut groups = match options.style {
         Style::Routine => vec![pick(&wishes.daily, all), pick(&wishes.work, all)],
         Style::Subject => vec![pick(&wishes.daily, all)],
-        Style::Minimal => vec![pick(&wishes.daily, ESSENTIAL_ROWS * usize::from(grid.columns))],
+        Style::Minimal => vec![pick(
+            &wishes.daily,
+            ESSENTIAL_ROWS * usize::from(grid.columns),
+        )],
     };
     groups.push(rest(
         snapshot, apps, grid, &placed, wishes, options, language,

@@ -14,7 +14,7 @@ export const SETTINGS: Settings = {
   language: 'pt-BR',
   theme: 'system',
   reduceMotion: true,
-  organize: { keepFolders: false, smallestFolder: 2 },
+  organize: { style: 'routine', keepFolders: false, smallestFolder: 2 },
   cleanup: { unusedDays: 21, offloaded: true },
   protections: { bundleIds: [], words: [] },
   patience: { reads: 20, waitMs: 500 },

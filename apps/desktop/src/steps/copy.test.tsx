@@ -74,7 +74,7 @@ describe('a copy that could not be made', () => {
 
 test('tells how to make a complete backup, and remembers that there is one', async () => {
   await show();
-  expect(screen.getByText('A cópia não guarda os dados dos apps. Antes de remover qualquer um, faça um backup completo do iPhone.')).toBeVisible();
+  expect(screen.getByText(/Antes de remover qualquer app, faça um backup completo do iPhone/)).toBeVisible();
   expect(screen.getByText('Backup do iCloud')).toBeVisible();
   await userEvent.click(screen.getByRole('checkbox', { name: 'Já tenho um backup completo recente' }));
   expect(get().fullBackup).toBe(true);

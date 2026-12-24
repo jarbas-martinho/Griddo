@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { AiView, ServiceRequest } from '../service/types';
@@ -42,8 +42,9 @@ async function show(ai: AiView = READY) {
 async function choose(container: HTMLElement, ...files: File[]) {
   const input = container.querySelector<HTMLInputElement>('input[type="file"]');
   if (!input) throw new Error('there is no place for the files');
+  const before = get().usage.pictures.length;
   await userEvent.upload(input, files);
-  await act(settle);
+  await waitFor(() => { expect(get().usage.pictures).toHaveLength(before + files.length); });
 }
 
 describe('before the pictures', () => {
@@ -86,8 +87,7 @@ describe('before the pictures', () => {
     fireEvent.dragEnter(place);
     expect(place).toHaveClass('is-over');
     fireEvent.drop(place, { dataTransfer: { files: [picture()] } });
-    await act(settle);
-    expect(get().usage.pictures).toHaveLength(1);
+    await waitFor(() => { expect(get().usage.pictures).toHaveLength(1); });
   });
 });
 

@@ -1654,6 +1654,29 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
 
 /* ---------- suggestion ---------- */
 .ask { display: grid; gap: 14px; }
+.styles { display: grid; gap: 7px; }
+.styles button {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 6px;
+  border-radius: calc(15px * var(--q));
+  corner-shape: squircle;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  text-align: left;
+  line-height: 1.3;
+}
+.styles button:hover { box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.styles [aria-checked="true"] { background: var(--sel); box-shadow: inset 0 0 0 2px var(--focus); }
+.styles b { display: block; font-weight: 640; font-size: 14px; font-variation-settings: var(--round); }
+.styles i { font-size: var(--fs-xs); color: var(--ink-2); }
+.styles svg { width: 82px; }
+.sa-page { fill: #1c50cf; }
+.sa-w { fill: #ffd84d; }
+.sa-a { fill: #fff; }
+.sa-b { fill: #86efb4; }
+.sa-f { fill: #9dbcf7; }
 .who { display: grid; gap: 6px; }
 .who legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
 .who label {
@@ -1751,9 +1774,7 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   background: var(--panel-2);
 }
 .dlg-apps span { display: flex; align-items: center; gap: 9px; font-weight: 560; min-width: 0; }
-.provs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
-.provs button { grid-column: span 2; }
-.provs button:nth-last-child(-n + 2) { grid-column: span 3; }
+.provs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 .provs button {
   padding: 10px 11px;
   border-radius: calc(13px * var(--q));

@@ -38,7 +38,7 @@ function StepButton({ id }: { id: StepId }) {
           {done && <i><Icon name="check" size={9} /></i>}
         </span>
         <span className="step-t">{t(`nav.${id}`)}</span>
-        {done && <span className="sr"> {t('nav.done')}</span>}
+        {done && <span className="sr">, {t('nav.done')}</span>}
       </button>
     </li>
   );

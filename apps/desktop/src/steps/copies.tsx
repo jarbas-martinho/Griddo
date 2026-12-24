@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBox } from '../board/box';
-import { rowUnit } from '../board/fit';
+import { smallFit } from '../board/fit';
 import { ScreensRow } from '../board/mini';
 import { Button } from '../parts/button';
 import { walk } from '../parts/choice';
@@ -54,7 +54,7 @@ function Card({ copy, name, original, picked, width, home: { grid } }: CardProps
     if (seen && look === undefined) void lookAt(copy.id);
   }, [seen, look, copy.id]);
   const screens = look && 'screens' in look ? look.screens : null;
-  const unit = rowUnit({ width, height: SMALL.height }, Math.max(SMALL.screens, screens?.layout.pages.length ?? 0), grid, SMALL.icon);
+  const fit = smallFit({ width, height: SMALL.height }, Math.max(SMALL.screens, screens?.layout.pages.length ?? 0), grid, SMALL.icon);
   return (
     <button ref={watch} type="button" role="radio" aria-checked={picked} tabIndex={picked ? 0 : -1} className="copy-card" onClick={() => void pickCopy(copy.id)}>
       <span className="cc-head">
@@ -62,7 +62,7 @@ function Card({ copy, name, original, picked, width, home: { grid } }: CardProps
         {original && <span role="img" aria-label={t('cp.lock')} title={t('cp.lock')}><Icon name="lock-simple" weight="fill" size={15} /></span>}
         <i>{stamp(copy.createdAt)}</i>
       </span>
-      {seen && screens && width > 0 && <ScreensRow screens={screens} unit={unit} />}
+      {seen && screens && width > 0 && <ScreensRow screens={screens} fit={fit} />}
     </button>
   );
 }

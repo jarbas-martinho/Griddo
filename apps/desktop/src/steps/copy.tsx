@@ -1,5 +1,5 @@
 import { useBox } from '../board/box';
-import { rowUnit } from '../board/fit';
+import { smallFit } from '../board/fit';
 import { ScreensRow } from '../board/mini';
 import { Button } from '../parts/button';
 import { Check } from '../parts/choice';
@@ -14,8 +14,8 @@ import { go } from '../state/navigation';
 import { set, useApp, useTexts } from '../state/store';
 import { NeedIphone } from './need-iphone';
 
-/** The largest icon of the small screens, and the height that they may take. */
-const SMALL = { icon: 34, height: 520, sides: 64 };
+/** The largest icon of the small screens, the height that they may take, and what is around them on the stage. */
+const SMALL = { icon: 34, height: 520, sides: 92, around: 206 };
 
 const openFolder = () => { openCopiesFolder().catch((problem: unknown) => { complain(problem as ServiceError); }); };
 
@@ -25,9 +25,9 @@ function Paper({ home }: { home: Home }) {
   const [box, measure] = useBox();
   const folder = useApp(({ copies }) => copies.view?.folder ?? null);
   const { copy, now, grid } = home;
-  const unit = rowUnit({ width: box.width - SMALL.sides, height: SMALL.height }, now.layout.pages.length, grid, SMALL.icon);
+  const fit = smallFit({ width: box.width - SMALL.sides, height: Math.min(SMALL.height, box.height - SMALL.around) }, now.layout.pages.length, grid, SMALL.icon);
   return (
-    <div ref={measure} className="paper copy-paper">
+    <main ref={measure} className="stage is-pad"><div className="paper copy-paper">
       <header>
         <span className="tab-ico"><Icon name={copy ? 'lock-simple' : 'archive'} weight="fill" size={18} /></span>
         <div>
@@ -35,7 +35,7 @@ function Paper({ home }: { home: Home }) {
           {copy && <span>{t('cp.meta', amountOf(copy))}</span>}
         </div>
       </header>
-      {box.width > 0 && <ScreensRow screens={now} unit={unit} className={copy ? undefined : 'is-ghost'} />}
+      {box.width > 0 && <ScreensRow screens={now} fit={fit} className={copy ? undefined : 'is-ghost'} />}
       <footer>
         {copy && folder !== null ? (
           <>
@@ -44,7 +44,7 @@ function Paper({ home }: { home: Home }) {
           </>
         ) : <span>{t(copy ? 'copy.warn' : 'copy.failS')}</span>}
       </footer>
-    </div>
+    </div></main>
   );
 }
 
@@ -67,7 +67,7 @@ export function CopyStep() {
 
   return (
     <>
-      <main className="stage is-pad">{home && <Paper home={home} />}</main>
+      {home ? <Paper home={home} /> : <main className="stage is-pad" />}
       <Sheet label={t('nav.copy')} title={t(done ? 'copy.done' : 'copy.title')} lead={t(done ? 'copy.doneSub' : 'copy.sub')} foot={next}>
         {!home && <NeedIphone />}
         <Note icon="warning" tone="warn" title={t('copy.warnT')}>{t('copy.warn')}</Note>

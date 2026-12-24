@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { ScreensText } from '../board/as-text';
 import { useBox } from '../board/box';
-import { rowUnit } from '../board/fit';
+import { smallFit } from '../board/fit';
 import { ScreensRow } from '../board/mini';
 import type { TextKey } from '../i18n';
 import { AppIcon } from '../parts/app-icon';
@@ -33,11 +33,13 @@ function Compare({ home: { now, grid }, after, marked }: CompareProps) {
   const list = useApp(({ writing }) => writing.list);
   const [box, measure] = useBox();
   const room = { width: box.width - SMALL.sides, height: (box.height - SMALL.around) / 2 };
-  const unit = Math.min(...[now, after].map(({ layout }) => rowUnit(room, layout.pages.length, grid, SMALL.icon)));
+  const fitOf = ({ layout }: ScreensView) => smallFit(room, layout.pages.length, grid, SMALL.icon);
+  /** The same size in both, so that they can be compared. */
+  const unit = Math.min(fitOf(now).unit, fitOf(after).unit);
   const half = (title: string, screens: ScreensView, className?: string) => (
     <section className={cx('cmp', className)}>
       <h2>{title}</h2>
-      {box.width > 0 && <ScreensRow screens={screens} unit={unit} marked={screens === after ? marked : undefined} />}
+      {box.width > 0 && <ScreensRow screens={screens} fit={{ ...fitOf(screens), unit }} marked={screens === after ? marked : undefined} />}
     </section>
   );
   return (

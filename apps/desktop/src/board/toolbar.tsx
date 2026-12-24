@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { IconButton } from '../parts/button';
 import { Choice } from '../parts/choice';
 import { cx } from '../parts/cx';
@@ -7,7 +7,7 @@ import { canEdit, redo, shown, undo } from '../state/draft';
 import { isFound } from '../state/search';
 import { get, patch, useApp, useTexts } from '../state/store';
 import { clamp } from './aim';
-import { capture } from './flip';
+import { capture, still } from './flip';
 import { scrollToScreen } from './scroll';
 
 export const ZOOM = { least: 0.6, most: 1.6, step: 0.15 };
@@ -49,12 +49,22 @@ function useSeen(scroller: RefObject<HTMLElement | null>): number[] {
   return seen;
 }
 
+/** From this many screens on, their numbers do not fit beside the other tools, and the row scrolls. */
+const LONG = 8;
+
 function Pager({ screens, scroller }: { screens: number; scroller: RefObject<HTMLElement | null> }) {
   const { t } = useTexts();
   const seen = useSeen(scroller);
+  const row = useRef<HTMLDivElement>(null);
+  const first = seen[0];
+  useEffect(() => {
+    const element = row.current;
+    const chip = element?.querySelector<HTMLElement>(`[data-chip="${first}"]`);
+    if (element && chip) element.scrollTo({ left: chip.offsetLeft - (element.clientWidth - chip.offsetWidth) / 2, behavior: still() ? 'auto' : 'smooth' });
+  }, [first]);
   const over = useApp(({ board: { drag } }) => (drag?.target?.type === 'chip' ? drag.target.screen : null));
   return (
-    <div className="pager" role="group" aria-label={t('scr.pager')}>
+    <div ref={row} className={cx('pager', screens >= LONG && 'is-long')} role="group" aria-label={t('scr.pager')}>
       {Array.from({ length: screens }, (_, screen) => (
         <button
           key={screen} type="button" data-chip={screen} className={cx(seen.includes(screen) && 'is-on', over === screen && 'is-hot')}

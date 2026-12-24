@@ -2,6 +2,7 @@ import { cx } from '../parts/cx';
 import type { Cell, Entry, ScreensView } from '../service/types';
 import { keyOf } from '../state/layout';
 import { cellStyle, Face } from './face';
+import type { SmallFit } from './fit';
 
 export const dockCell = (column: number): Cell => ({ column, row: 0, span: { columns: 1, rows: 1 } });
 
@@ -38,13 +39,12 @@ export const MiniDock = ({ screens: { layout }, ...rest }: MiniProps) => (
 );
 
 interface ScreensRowProps extends MiniProps {
-  /** Size of an icon, in pixels. */
-  unit: number;
+  fit: SmallFit;
 }
 
 /** Every screen, small, with the dock below. Only to be seen. */
-export const ScreensRow = ({ screens, unit, className, marked }: ScreensRowProps) => (
-  <div className={cx('prow', className)} style={{ '--u': `${unit.toFixed(2)}px` }} aria-hidden="true">
+export const ScreensRow = ({ screens, fit: { unit, inRow }, className, marked }: ScreensRowProps) => (
+  <div className={cx('prow', className)} style={{ '--u': `${unit.toFixed(2)}px`, '--in-row': inRow }} aria-hidden="true">
     <div className="prow-pages">
       {screens.layout.pages.map((_, index) => (
         <div key={index} className="sheet is-mini is-in"><MiniScreen screens={screens} screen={index} marked={marked} /></div>

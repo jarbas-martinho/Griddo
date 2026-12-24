@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import type { Settings } from '../service/types';
+import type { AiView, ModelChoice, Settings } from '../service/types';
 import { AI, fails, FakeService, homeOf, SETTINGS, settle } from '../test/fake';
 import { arrive } from './phone';
 import { changeAi, forgetKey, listModels, saveKey, saveSettings } from './settings';
@@ -60,6 +60,26 @@ describe('the AI', () => {
     expect(get().ai).toMatchObject({ provider: 'here', ready: true });
   });
 
+  test('is the one of the last change, also when the answer about an earlier one comes after it', async () => {
+    const answers: ((ai: AiView) => void)[] = [];
+    service.answers.ai = () => new Promise((resolve) => { answers.push(resolve); });
+    const one = changeAi({ provider: 'one' });
+    await settle();
+    const here = changeAi({ provider: 'here' });
+    await settle();
+    answers[1]?.({ ...AI, provider: 'here' });
+    await here;
+    answers[0]?.(AI);
+    await one;
+    expect(get()).toMatchObject({ settings: { ai: { provider: 'here' } }, ai: { provider: 'here' } });
+  });
+
+  test('says whether a change was kept', async () => {
+    expect(await changeAi({ effort: 'low' })).toBe(true);
+    service.answers.saveSettings = fails('settings.notSaved');
+    expect(await changeAi({ effort: 'high' })).toBe(false);
+  });
+
   test('takes a key that works, and says which models there are', async () => {
     service.answers.setAiKey = { ...AI, hasKey: true, ready: true };
     service.answers.aiModels = [{ id: 'model-1', name: 'Model 1' }];
@@ -100,6 +120,26 @@ describe('the AI', () => {
     await listModels();
     service.answers.ai = { ...AI, provider: 'here' };
     await changeAi({ provider: 'here' });
+    expect(get().models).toBeNull();
+  });
+
+  test('does not take the models of a provider that is no longer the one in use', async () => {
+    let answer: (models: ModelChoice[]) => void = () => undefined;
+    service.answers.aiModels = () => new Promise((resolve) => { answer = resolve; });
+    const asking = listModels();
+    service.answers.ai = { ...AI, provider: 'here' };
+    await changeAi({ provider: 'here' });
+    answer([{ id: 'model-1', name: 'Model 1' }]);
+    await asking;
+    expect(get().models).toBeNull();
+  });
+
+  test('does not show the models of one address for another', async () => {
+    service.answers.aiModels = [{ id: 'model-1', name: 'Model 1' }];
+    await listModels();
+    await changeAi({ effort: 'low' });
+    expect(get().models).toHaveLength(1);
+    await changeAi({ addresses: { one: 'https://two.example/v1' } });
     expect(get().models).toBeNull();
   });
 });

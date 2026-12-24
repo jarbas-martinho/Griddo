@@ -1,5 +1,5 @@
 import { ask, type ServiceError } from '../service';
-import type { AiSettings, Settings } from '../service/types';
+import type { AiSettings, AiView, Settings } from '../service/types';
 import { reviewApps } from './apps';
 import { complain } from './messages';
 import { get, set } from './store';
@@ -30,22 +30,34 @@ export async function saveSettings(change: Partial<Settings>): Promise<boolean> 
   return saved;
 }
 
-/** Changes the choices about the AI and learns what is left to set up. */
-export async function changeAi(change: Partial<AiSettings>): Promise<void> {
-  const { provider } = get().settings.ai;
-  if (!await saveSettings({ ai: { ...get().settings.ai, ...change } })) return;
+let questions = 0;
+
+/** Shows what the Rust side says about the AI. Each answer may wait for the password manager, so an older one may come last. */
+async function learn(question: Promise<AiView>): Promise<void> {
+  questions += 1;
+  const mine = questions;
+  const ai = await question;
+  if (mine === questions) set((state) => ({ ai, models: ai.provider === state.ai.provider ? state.models : null }));
+}
+
+/** Changes the choices about the AI and learns what is left to set up. Returns whether the choices were kept. */
+export async function changeAi(change: Partial<AiSettings>): Promise<boolean> {
+  if (!await saveSettings({ ai: { ...get().settings.ai, ...change } })) return false;
+  if (change.addresses) set({ models: null });
   try {
-    const ai = await ask({ type: 'ai' });
-    set({ ai, ...(ai.provider === provider ? {} : { models: null }) });
+    await learn(ask({ type: 'ai' }));
   } catch (problem) {
     complain(problem as ServiceError);
   }
+  return true;
 }
 
 /** Asks the provider for its models, which is also the test of the key. */
 export async function listModels(): Promise<ServiceError | null> {
+  const { provider } = get().ai;
   try {
-    set({ models: await ask({ type: 'aiModels' }) });
+    const models = await ask({ type: 'aiModels' });
+    if (get().ai.provider === provider) set({ models });
     return null;
   } catch (problem) {
     return problem as ServiceError;
@@ -56,9 +68,10 @@ export async function listModels(): Promise<ServiceError | null> {
 export async function saveKey(key: string, keep: boolean): Promise<ServiceError | null> {
   const { provider } = get().ai;
   try {
-    set({ ai: await ask({ type: 'setAiKey', provider, key: key.trim(), keep }), models: null });
+    await learn(ask({ type: 'setAiKey', provider, key: key.trim(), keep }));
+    set({ models: null });
     const problem = await listModels();
-    if (problem?.code === 'ai.wrongKey') set({ ai: await ask({ type: 'forgetAiKey', provider }) });
+    if (problem?.code === 'ai.wrongKey') await learn(ask({ type: 'forgetAiKey', provider }));
     return problem;
   } catch (problem) {
     return problem as ServiceError;
@@ -67,7 +80,8 @@ export async function saveKey(key: string, keep: boolean): Promise<ServiceError 
 
 export async function forgetKey(): Promise<void> {
   try {
-    set({ ai: await ask({ type: 'forgetAiKey', provider: get().ai.provider }), models: null });
+    await learn(ask({ type: 'forgetAiKey', provider: get().ai.provider }));
+    set({ models: null });
   } catch (problem) {
     complain(problem as ServiceError);
   }

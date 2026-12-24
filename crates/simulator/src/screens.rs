@@ -1,0 +1,114 @@
+//! What an iPhone does to its own screens.
+
+use griddo_core::raw::RawIconState;
+use plist::{Dictionary, Value};
+
+/// Drops empty screens, folders and folder pages, which an iPhone does not keep.
+pub(crate) fn without_empty_places(screens: &RawIconState) -> RawIconState {
+    rebuilt(screens, |mut lists| {
+        for list in &mut lists {
+            list.retain_mut(|value| {
+                let Some(pages) = folder_pages(value) else {
+                    return true;
+                };
+                pages.retain(|page| page.as_array().is_some_and(|page| !page.is_empty()));
+                !pages.is_empty()
+            });
+        }
+        let mut lists = lists.into_iter();
+        let dock = lists.next().unwrap_or_default();
+        let screens = lists.filter(|list| !list.is_empty());
+        std::iter::once(dock).chain(screens).collect()
+    })
+}
+
+/// Gives every widget an identifier that it did not have before.
+pub(crate) fn with_new_widget_ids(screens: &RawIconState, write: u32) -> RawIconState {
+    rebuilt(screens, |mut lists| {
+        for value in lists.iter_mut().flatten() {
+            if let Some(fields) = value.as_dictionary_mut().filter(|fields| is_widget(fields)) {
+                let old = text(fields, "displayIdentifier").unwrap_or_default();
+                let new = format!("{old}+{write}");
+                fields.insert("displayIdentifier".into(), Value::String(new));
+            }
+        }
+        lists
+    })
+}
+
+/// Puts the last thing of the last screen on a new screen.
+pub(crate) fn with_last_item_apart(screens: &RawIconState) -> RawIconState {
+    rebuilt(screens, |mut lists| {
+        let last = lists.last_mut().and_then(Vec::pop);
+        lists.push(last.into_iter().collect());
+        lists
+    })
+}
+
+/// Takes an app away, along with its widgets.
+pub(crate) fn without_app(screens: &RawIconState, bundle_id: &str) -> RawIconState {
+    let screens = rebuilt(screens, |mut lists| {
+        for list in &mut lists {
+            list.retain_mut(|value| match folder_pages(value) {
+                Some(pages) => {
+                    for page in pages.iter_mut().filter_map(Value::as_array_mut) {
+                        page.retain_mut(|value| survives(value, bundle_id));
+                    }
+                    true
+                }
+                None => survives(value, bundle_id),
+            });
+        }
+        lists
+    });
+    without_empty_places(&screens)
+}
+
+fn survives(value: &mut Value, bundle_id: &str) -> bool {
+    let Some(fields) = value.as_dictionary_mut() else {
+        return true;
+    };
+    if let Some(elements) = fields.get_mut("elements").and_then(Value::as_array_mut) {
+        elements.retain(|element| {
+            let fields = element.as_dictionary();
+            fields.is_none_or(|fields| !belongs_to(fields, bundle_id))
+        });
+        return !elements.is_empty();
+    }
+    !belongs_to(fields, bundle_id)
+}
+
+fn belongs_to(fields: &Dictionary, bundle_id: &str) -> bool {
+    let owner = if is_widget(fields) {
+        text(fields, "containerBundleIdentifier")
+    } else {
+        text(fields, "bundleIdentifier").or(text(fields, "displayIdentifier"))
+    };
+    owner == Some(bundle_id)
+}
+
+fn is_widget(fields: &Dictionary) -> bool {
+    text(fields, "iconType") == Some("custom") || fields.contains_key("elementType")
+}
+
+fn folder_pages(value: &mut Value) -> Option<&mut Vec<Value>> {
+    let fields = value.as_dictionary_mut()?;
+    if text(fields, "listType") != Some("folder") {
+        return None;
+    }
+    fields.get_mut("iconLists")?.as_array_mut()
+}
+
+fn text<'a>(fields: &'a Dictionary, key: &str) -> Option<&'a str> {
+    fields.get(key).and_then(Value::as_string)
+}
+
+fn rebuilt(
+    screens: &RawIconState,
+    change: impl FnOnce(Vec<Vec<Value>>) -> Vec<Vec<Value>>,
+) -> RawIconState {
+    let mut lists = vec![screens.dock().to_vec()];
+    lists.extend(screens.pages().iter().cloned());
+    let value = Value::Array(change(lists).into_iter().map(Value::Array).collect());
+    RawIconState::from_value(value).unwrap_or_else(|_| screens.clone())
+}

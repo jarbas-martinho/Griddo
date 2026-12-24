@@ -1,0 +1,178 @@
+//! The simulated iPhone answers like a real one, also when things go wrong.
+
+#![allow(clippy::unwrap_used)]
+
+use std::{collections::BTreeSet, sync::Arc, time::Duration};
+
+use griddo_core::{
+    approval::{ApprovedRemoval, ApprovedWrite},
+    check::problems,
+    device::{DeviceError, DeviceGateway, DeviceId, DeviceSession, Readiness},
+    item::{ItemId, ItemKind},
+    layout::Layout,
+    raw::RawIconState,
+    snapshot::Snapshot,
+};
+use griddo_simulator::{Fault, SimulatedGateway, SimulatedIphone};
+use pretty_assertions::{assert_eq, assert_ne};
+
+fn demo() -> Arc<SimulatedIphone> {
+    SimulatedIphone::demo(Duration::ZERO).into_shared()
+}
+
+/// The screens of the iPhone in the opposite order.
+fn reversed(iphone: &SimulatedIphone) -> RawIconState {
+    let snapshot = Snapshot::from_raw(&iphone.screens());
+    let mut layout: Layout = snapshot.layout().clone();
+    layout.pages.reverse();
+    snapshot.compose(&layout).unwrap()
+}
+
+async fn write(iphone: &SimulatedIphone, screens: RawIconState) -> Result<(), DeviceError> {
+    iphone
+        .write_icon_state(ApprovedWrite::for_tests(screens))
+        .await
+}
+
+#[tokio::test]
+async fn the_demonstration_has_a_bit_of_everything_and_fits_the_grid() {
+    let iphone = demo();
+    let snapshot = Snapshot::from_raw(&iphone.read_icon_state().await.unwrap());
+    let grid = iphone.grid().await.unwrap();
+
+    assert_eq!(problems(&snapshot, snapshot.layout(), &grid), []);
+    for kind in [
+        ItemKind::App,
+        ItemKind::WebClip,
+        ItemKind::Widget,
+        ItemKind::WidgetStack,
+    ] {
+        assert!(snapshot.items().any(|item| item.kind() == kind), "{kind:?}");
+    }
+    let mut kinds = snapshot.items().map(|item| item.kind());
+    assert!(kinds.all(|kind| kind != ItemKind::Unknown));
+    assert_eq!(snapshot.layout().folders().count(), 2);
+    for (screen, entries) in snapshot.layout().pages.iter().enumerate() {
+        let sizes = entries.iter().map(|entry| match entry {
+            griddo_core::layout::Entry::Item { id } => snapshot.item(id).unwrap().size(),
+            griddo_core::layout::Entry::Folder(_) => &griddo_core::item::GridSize::Icon,
+        });
+        assert!(grid.fits(sizes), "screen {screen}");
+    }
+}
+
+#[tokio::test]
+async fn every_app_on_the_screens_is_installed_and_has_an_icon() {
+    let iphone = demo();
+    let apps = iphone.apps().await.unwrap();
+    let installed: BTreeSet<&str> = apps.iter().map(|app| app.bundle_id.as_str()).collect();
+    let snapshot = Snapshot::from_raw(&iphone.screens());
+
+    for id in snapshot.items().filter_map(|item| item.bundle_id()) {
+        assert!(installed.contains(id), "{id}");
+    }
+    let icon = iphone.icon_png("notion.id").await.unwrap();
+    assert!(icon.starts_with(b"\x89PNG"));
+    assert_eq!(icon, iphone.icon_png("notion.id").await.unwrap());
+    assert_ne!(icon, iphone.icon_png("com.spotify.client").await.unwrap());
+    let wallpaper = iphone.wallpaper_png().await.unwrap().unwrap();
+    assert!(wallpaper.starts_with(b"\x89PNG"));
+}
+
+#[tokio::test]
+async fn shows_the_screens_that_were_written() {
+    let iphone = demo();
+    let screens = reversed(&iphone);
+
+    write(&iphone, screens.clone()).await.unwrap();
+
+    assert_eq!(iphone.read_icon_state().await.unwrap(), screens);
+}
+
+#[tokio::test]
+async fn removing_an_app_takes_its_icon_its_widgets_and_its_data() {
+    let iphone = demo();
+    let has = |snapshot: &Snapshot, id: &str| snapshot.item(&ItemId::new(id)).is_some();
+    let removed = "com.example.blocos3d";
+
+    let removal = ApprovedRemoval::for_tests(removed);
+    iphone.remove_app(removal).await.unwrap();
+
+    let after = Snapshot::from_raw(&iphone.read_icon_state().await.unwrap());
+    assert!(!has(&after, "app:com.example.blocos3d"));
+    assert!(has(&after, "app:com.example.xadrezmestre"));
+    let mut apps = iphone.apps().await.unwrap().into_iter();
+    assert!(apps.all(|app| app.bundle_id != removed));
+    let asked = [removed.to_owned(), "notion.id".to_owned()];
+    let sizes = iphone.data_sizes(&asked).await.unwrap();
+    assert_eq!(sizes.into_keys().collect::<Vec<_>>(), ["notion.id"]);
+}
+
+#[tokio::test]
+async fn does_not_remove_what_is_part_of_ios() {
+    let iphone = demo();
+    let before = iphone.screens();
+
+    let result = iphone
+        .remove_app(ApprovedRemoval::for_tests("com.apple.mobilesafari"))
+        .await;
+
+    assert!(matches!(result, Err(DeviceError::Refused(_))));
+    assert_eq!(iphone.screens(), before);
+}
+
+#[tokio::test]
+async fn fails_in_the_ways_that_it_was_told_to() {
+    let faulty = |fault: Fault| {
+        let iphone = demo();
+        iphone.add_fault(fault);
+        let screens = reversed(&iphone);
+        (iphone, screens)
+    };
+
+    let (locked, screens) = faulty(Fault::Locked);
+    assert_eq!(write(&locked, screens).await, Err(DeviceError::Locked));
+    assert_eq!(locked.writes(), 0);
+
+    let (ignores, screens) = faulty(Fault::IgnoresWrites);
+    write(&ignores, screens.clone()).await.unwrap();
+    assert_ne!(ignores.screens(), screens);
+
+    let (before, screens) = faulty(Fault::DropsBeforeWrite);
+    let result = write(&before, screens.clone()).await;
+    assert_eq!(result, Err(DeviceError::Disconnected));
+    assert_ne!(before.screens(), screens);
+    assert_eq!(before.info().await, Err(DeviceError::Disconnected));
+
+    let (after, screens) = faulty(Fault::DropsAfterWrite);
+    let result = write(&after, screens.clone()).await;
+    assert_eq!(result, Err(DeviceError::Disconnected));
+    assert_eq!(after.screens(), screens);
+
+    let (slow, screens) = faulty(Fault::TakesReads(2));
+    write(&slow, screens.clone()).await.unwrap();
+    assert_ne!(slow.read_icon_state().await.unwrap(), screens);
+    assert_ne!(slow.read_icon_state().await.unwrap(), screens);
+    assert_eq!(slow.read_icon_state().await.unwrap(), screens);
+}
+
+#[tokio::test]
+async fn is_found_and_opened_through_the_gateway() {
+    let iphone = demo();
+    let gateway = SimulatedGateway::new([iphone.clone()]);
+    let devices = gateway.devices().await.unwrap();
+    let id = &devices[0].id;
+    assert!(gateway.connect(id).await.is_ok());
+
+    iphone.set_readiness(Readiness::NeedsTrust);
+    assert_eq!(
+        gateway.connect(id).await.unwrap_err(),
+        DeviceError::NeedsTrust
+    );
+    assert_eq!(
+        gateway.connect(&DeviceId::new("other")).await.unwrap_err(),
+        DeviceError::Disconnected
+    );
+    iphone.set_connected(false);
+    assert!(gateway.devices().await.unwrap().is_empty());
+}

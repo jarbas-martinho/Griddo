@@ -20,13 +20,13 @@ use crate::{
     draft::Draft,
     error::CoreError,
     grid::GridSpec,
-    item::{Item, content_hash},
+    item::{Item, ItemId, content_hash},
     layout::Layout,
     raw::RawIconState,
     snapshot::Snapshot,
 };
 
-/// How patient to be while the iPhone shows the new screens.
+/// How patient to be while the iPhone shows the new screens, which can take some seconds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -40,7 +40,7 @@ pub struct Patience {
 impl Default for Patience {
     fn default() -> Self {
         Self {
-            reads: 6,
+            reads: 20,
             wait_ms: 500,
         }
     }
@@ -139,6 +139,8 @@ pub enum WriteResult {
 #[derive(Clone, Debug, PartialEq)]
 pub struct WriteReport {
     pub result: WriteResult,
+    /// Apps that were only in the App Library and now have an icon on the last screen.
+    pub came_back: Vec<ItemId>,
     /// The copy to go back to.
     pub backup: Backup,
     /// The screens as the iPhone shows them now.
@@ -221,22 +223,25 @@ pub async fn write(
         return Err(error.into());
     }
 
-    let after = read_until_done(iphone, &asked, &before, patience, progress).await;
+    let after = read_until_settled(iphone, &asked, &before, patience, progress).await;
     let after = after.map_err(|error| WriteError::Unconfirmed {
         backup: Box::new(backup.clone()),
         error,
     })?;
     let seen = Snapshot::from_raw(&after);
-    let outcome = outcome(&asked, &before, &seen);
-    let result = if outcome.is_as_asked() {
+    let result = outcome(&asked, &before, &seen);
+    let came_back = result.came_back.clone();
+    let is_the_same = || outcome(before.layout(), &before, &seen).is_as_asked();
+    let result = if result.is_as_asked() {
         WriteResult::Done
-    } else if crate::compare::outcome(before.layout(), &before, &seen).is_as_asked() {
+    } else if came_back.is_empty() && is_the_same() {
         WriteResult::Ignored
     } else {
-        WriteResult::Different(outcome)
+        WriteResult::Different(result)
     };
     Ok(WriteReport {
         result,
+        came_back,
         backup,
         after,
     })
@@ -279,7 +284,9 @@ fn may_have_arrived(error: &DeviceError) -> bool {
     )
 }
 
-async fn read_until_done(
+/// Reads until the iPhone shows what was asked for and stops changing, because the apps of the
+/// App Library may take longer to get their icons.
+async fn read_until_settled(
     iphone: &dyn DeviceSession,
     asked: &Layout,
     before: &Snapshot,
@@ -287,13 +294,16 @@ async fn read_until_done(
     progress: &(dyn Fn(WriteStep) + Send + Sync),
 ) -> Result<RawIconState, DeviceError> {
     let mut read = 1;
+    let mut last = None;
     loop {
         progress(WriteStep::Checking { read });
         let screens = iphone.read_icon_state().await?;
-        let done = outcome(asked, before, &Snapshot::from_raw(&screens)).is_as_asked();
-        if done || read >= patience.reads {
+        let is_settled = last.as_ref() == Some(&screens);
+        let is_done = || outcome(asked, before, &Snapshot::from_raw(&screens)).is_as_asked();
+        if (is_settled && is_done()) || read >= patience.reads {
             return Ok(screens);
         }
+        last = Some(screens);
         read += 1;
         tokio::time::sleep(Duration::from_millis(patience.wait_ms)).await;
     }

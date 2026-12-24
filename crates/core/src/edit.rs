@@ -137,14 +137,6 @@ pub fn apply(
     Ok(editor.layout.normalized())
 }
 
-/// Splits items into folder pages.
-pub(crate) fn folder_pages(items: &[ItemId], grid: &GridSpec) -> Vec<Vec<ItemId>> {
-    items
-        .chunks(grid.folder_page_slots().max(1))
-        .map(<[ItemId]>::to_vec)
-        .collect()
-}
-
 /// An id for a folder created in Griddo that no other folder of the layout has.
 pub(crate) fn new_folder_id(layout: &Layout) -> FolderId {
     let taken: BTreeSet<&FolderId> = layout.folders().map(|folder| &folder.id).collect();
@@ -232,7 +224,7 @@ impl Editor<'_> {
         let folder = Entry::Folder(Folder {
             id: new_folder_id(&self.layout),
             name: name.to_owned(),
-            pages: folder_pages(&items, self.grid),
+            pages: self.grid.folder_pages(&items),
         });
         let index = position.index - gone_before + usize::from(inside_a_folder);
         insert(self.entries_mut(position.screen), index, [folder]);

@@ -88,7 +88,10 @@
     {"name": "Palavras Cruzadas", "id": "com.example.palavrascruzadas", "genre": 6014, "appMb": 88, "dataMb": 17, "lastUsedDays": 22},
     {"name": "Evento 2024", "id": "com.example.evento2024", "genre": 6000, "appMb": 46, "dataMb": 8, "lastUsedDays": null, "offloaded": true},
     {"name": "Hotel Mar Azul", "id": "com.example.hotelmarazul", "genre": 6003, "appMb": 61, "dataMb": 7, "lastUsedDays": 305, "offloaded": true},
-    {"name": "Loja de Sapatos", "id": "com.example.lojadesapatos", "genre": 6024, "appMb": 83, "dataMb": 15, "lastUsedDays": 164, "offloaded": true}
+    {"name": "Loja de Sapatos", "id": "com.example.lojadesapatos", "genre": 6024, "appMb": 83, "dataMb": 15, "lastUsedDays": 164, "offloaded": true},
+    {"name": "Quiz da Firma", "id": "com.example.quizdafirma", "genre": 6014, "appMb": 39, "dataMb": 3, "lastUsedDays": null},
+    {"name": "Clube de Vinhos", "id": "com.example.clubedevinhos", "genre": 6023, "appMb": 71, "dataMb": 6, "lastUsedDays": 88},
+    {"name": "Dicas", "id": "com.apple.tips", "system": true}
   ],
   "dock": ["Telefone", "WhatsApp", "Safari", "Câmera"],
   "screens": [

@@ -9,13 +9,14 @@ use async_trait::async_trait;
 use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
     device::{
-        AppSource, Connection, DataSizes, DeviceError, DeviceId, DeviceInfo, DeviceSession,
-        InstalledApp, Readiness,
+        Connection, DataSizes, DeviceError, DeviceId, DeviceInfo, DeviceSession, InstalledApp,
+        Readiness,
     },
     grid::GridSpec,
     raw::RawIconState,
     snapshot::Snapshot,
 };
+use plist::Value;
 
 use crate::{demo, icon, screens};
 
@@ -51,6 +52,8 @@ struct State {
     screens: RawIconState,
     /// Screens that were written but do not show up yet, and the reads left until they do.
     pending: Option<(RawIconState, u32)>,
+    /// Icons of the apps that are only in the App Library.
+    library: Vec<Value>,
     apps: Vec<InstalledApp>,
     data_sizes: DataSizes,
     faults: Vec<Fault>,
@@ -72,7 +75,12 @@ impl SimulatedIphone {
     /// Every answer takes the given time, so that waiting looks like it does with a cable.
     pub fn demo(delay: Duration) -> Self {
         let demo = demo::load();
-        Self::new(demo.info, demo.screens, demo.apps, demo.data_sizes, delay)
+        let iphone = Self::new(demo.info, demo.screens, demo.apps, delay);
+        let mut state = iphone.state();
+        state.library = demo.library;
+        state.data_sizes = demo.data_sizes;
+        drop(state);
+        iphone
     }
 
     /// Days since each app of the demonstration was last used, or `None` for never.
@@ -91,28 +99,18 @@ impl SimulatedIphone {
             product_type: "iPhone17,1".into(),
             ios_version: "27.3".into(),
         };
-        let apps = Snapshot::from_raw(&screens)
-            .items()
-            .filter_map(|item| {
-                Some(InstalledApp {
-                    bundle_id: item.bundle_id()?.to_owned(),
-                    name: item.title().to_owned(),
-                    version: None,
-                    source: AppSource::User,
-                    offloaded: false,
-                    app_bytes: None,
-                    genres: Vec::new(),
-                })
-            })
-            .collect();
-        Self::new(info, screens, apps, DataSizes::new(), Duration::ZERO)
+        let snapshot = Snapshot::from_raw(&screens);
+        let apps = snapshot.items().filter_map(|item| {
+            let bundle_id = item.bundle_id().filter(|id| !is_part_of_ios(id))?;
+            Some(demo::installed(bundle_id, item.title()))
+        });
+        Self::new(info, screens, apps.collect(), Duration::ZERO)
     }
 
     fn new(
         info: DeviceInfo,
         screens: RawIconState,
         apps: Vec<InstalledApp>,
-        data_sizes: DataSizes,
         delay: Duration,
     ) -> Self {
         Self {
@@ -124,8 +122,9 @@ impl SimulatedIphone {
                 readiness: Readiness::Ready,
                 screens,
                 pending: None,
+                library: Vec::new(),
                 apps,
-                data_sizes,
+                data_sizes: DataSizes::new(),
                 faults: Vec::new(),
                 writes: 0,
             }),
@@ -156,6 +155,15 @@ impl SimulatedIphone {
     /// Changes the screens as if the person had done it with a finger.
     pub fn set_screens(&self, screens: RawIconState) {
         self.state().screens = screens;
+    }
+
+    /// Installs an app that stays only in the App Library, until the next write brings it back.
+    pub fn add_to_library(&self, bundle_id: &str, name: &str) {
+        let mut state = self.state();
+        state.library.push(demo::icon(bundle_id, name, false));
+        if !is_part_of_ios(bundle_id) {
+            state.apps.push(demo::installed(bundle_id, name));
+        }
     }
 
     /// The screens as they are, whether or not the cable is there.
@@ -198,6 +206,11 @@ impl SimulatedIphone {
     }
 }
 
+/// The iPhone does not list these among the installed apps.
+fn is_part_of_ios(bundle_id: &str) -> bool {
+    bundle_id.starts_with("com.apple.")
+}
+
 impl State {
     fn has(&self, fault: &Fault) -> bool {
         self.faults.contains(fault)
@@ -213,7 +226,7 @@ impl State {
             .unwrap_or(0)
     }
 
-    fn receive(&mut self, screens: RawIconState) {
+    fn receive(&mut self, screens: RawIconState, grid: &GridSpec) {
         self.writes += 1;
         if self.has(&Fault::IgnoresWrites) {
             return;
@@ -225,6 +238,8 @@ impl State {
         if self.has(&Fault::MovesTheLastItem) {
             screens = screens::with_last_item_apart(&screens);
         }
+        let library = std::mem::take(&mut self.library);
+        screens = screens::with_icons_at_the_end(&screens, library, grid);
         match self.reads_until_shown() {
             0 => self.screens = screens,
             reads => self.pending = Some((screens, reads)),
@@ -265,7 +280,7 @@ impl DeviceSession for SimulatedIphone {
             state.connected = false;
             return Err(DeviceError::Disconnected);
         }
-        state.receive(write.into_state());
+        state.receive(write.into_state(), &self.grid);
         if state.has(&Fault::DropsAfterWrite) {
             state.connected = false;
             return Err(DeviceError::Disconnected);
@@ -299,13 +314,16 @@ impl DeviceSession for SimulatedIphone {
             state.connected = false;
             return Err(DeviceError::Disconnected);
         }
-        let mut apps = state.apps.iter();
-        let removable = apps.any(|app| app.bundle_id == bundle_id && app.source == AppSource::User);
-        if !removable || state.has(&Fault::RefusesRemoval(bundle_id.to_owned())) {
+        let is_installed = state.apps.iter().any(|app| app.bundle_id == bundle_id);
+        if !is_installed || state.has(&Fault::RefusesRemoval(bundle_id.to_owned())) {
             return Err(DeviceError::Refused(format!("cannot remove {bundle_id}")));
         }
         state.apps.retain(|app| app.bundle_id != bundle_id);
         state.data_sizes.remove(bundle_id);
+        state.library.retain(|icon| {
+            let fields = icon.as_dictionary();
+            fields.is_none_or(|fields| !screens::belongs_to(fields, bundle_id))
+        });
         state.screens = screens::without_app(&state.screens, bundle_id);
         Ok(())
     }

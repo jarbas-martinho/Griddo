@@ -10,6 +10,7 @@ use common::{app, sample};
 use griddo_core::{
     backup::BackupStore,
     compare::Change,
+    device::{DeviceId, DeviceSession},
     draft::Draft,
     edit::{Edit, Picked, Place},
     grid::GridSpec,
@@ -96,7 +97,7 @@ impl Day {
     }
 
     fn saved_screens(&self, report: &WriteReport) -> RawIconState {
-        let id = griddo_core::device::DeviceId::new("SIMULATED-0000");
+        let id = DeviceId::new("SIMULATED-0000");
         self.copies().read(&id, &report.backup.id).unwrap()
     }
 }
@@ -122,6 +123,7 @@ async fn writes_what_was_approved_after_making_a_copy() {
             WriteStep::Copying,
             WriteStep::Writing,
             WriteStep::Checking { read: 1 },
+            WriteStep::Checking { read: 2 },
         ]
     );
 }
@@ -259,6 +261,27 @@ async fn waits_for_an_iphone_that_takes_a_while() {
 }
 
 #[tokio::test]
+async fn tells_which_apps_came_back_from_the_library() {
+    let day = Day::new();
+    day.iphone.add_to_library("com.example.hidden", "Escondido");
+    day.iphone.add_to_library("com.apple.tips", "Dicas");
+    let apps = day.iphone.apps().await.unwrap();
+    let hidden = |screens: &RawIconState| -> Vec<String> {
+        let snapshot = Snapshot::from_raw(screens);
+        let apps = snapshot.only_in_library(&apps).into_iter();
+        apps.map(|app| app.name.clone()).collect()
+    };
+    assert_eq!(hidden(&day.iphone.screens()), ["Escondido"]);
+
+    let report = day.write(&day.proposal()).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Done);
+    let came_back = ["app:com.example.hidden", "app:com.apple.tips"].map(ItemId::new);
+    assert_eq!(report.came_back, came_back);
+    assert!(hidden(&report.after).is_empty());
+}
+
+#[tokio::test]
 async fn new_widget_ids_are_not_a_difference() {
     let day = Day::with(Fault::RenewsWidgets);
 
@@ -270,6 +293,7 @@ async fn new_widget_ids_are_not_a_difference() {
 #[tokio::test]
 async fn says_what_the_iphone_did_differently() {
     let day = Day::with(Fault::MovesTheLastItem);
+    day.iphone.add_to_library("com.example.hidden", "Escondido");
 
     let report = day.write(&day.proposal()).await.unwrap();
 
@@ -281,6 +305,7 @@ async fn says_what_the_iphone_did_differently() {
         [Change::ItemMoved { item, .. }] if item.as_str() == "app:com.example.notes"
     ));
     assert!(outcome.missing.is_empty() && outcome.unexpected.is_empty());
+    assert_eq!(report.came_back, [ItemId::new("app:com.example.hidden")]);
 }
 
 #[tokio::test]
@@ -305,7 +330,7 @@ async fn a_pulled_cable_never_causes_a_second_write() {
         let WriteError::Unconfirmed { backup, .. } = error else {
             unreachable!()
         };
-        let id = griddo_core::device::DeviceId::new("SIMULATED-0000");
+        let id = DeviceId::new("SIMULATED-0000");
         assert_eq!(day.copies().read(&id, &backup.id).unwrap(), sample());
     }
 }

@@ -1,0 +1,59 @@
+//! What an iPhone may do on its own after a write, and what it may not.
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use common::{app, folder, state, widget};
+use griddo_core::{
+    compare::{Outcome, outcome},
+    item::ItemId,
+    snapshot::Snapshot,
+};
+use plist::Value;
+use pretty_assertions::assert_eq;
+
+/// What is seen when the screens that were asked for are followed by other things.
+fn after(screens: Vec<Vec<Value>>) -> Outcome {
+    let before = Snapshot::from_raw(&state(vec![vec![], vec![app("a", "A"), app("b", "B")]]));
+    let mut lists = vec![Vec::new()];
+    lists.extend(screens);
+    let after = Snapshot::from_raw(&state(lists));
+    outcome(before.layout(), &before, &after)
+}
+
+fn ids(ids: &[&str]) -> Vec<ItemId> {
+    let ids = ids.iter().map(|id| ItemId::new(format!("app:{id}")));
+    ids.collect()
+}
+
+#[test]
+fn apps_of_the_library_may_come_after_everything_else() {
+    let [a, b, c, d] = ["a", "b", "c", "d"].map(|id| app(id, id));
+
+    let same_screen = after(vec![vec![a.clone(), b.clone(), c.clone(), d.clone()]]);
+    assert!(same_screen.is_as_asked());
+    assert_eq!(same_screen.came_back, ids(&["c", "d"]));
+
+    let new_screens = after(vec![vec![a, b, c], vec![d]]);
+    assert!(new_screens.is_as_asked());
+    assert_eq!(new_screens.came_back, ids(&["c", "d"]));
+}
+
+#[test]
+fn anything_else_that_appears_is_unexpected() {
+    let [a, b, c] = ["a", "b", "c"].map(|id| app(id, id));
+
+    let in_the_middle = after(vec![vec![a.clone(), c.clone(), b.clone()]]);
+    assert!(!in_the_middle.is_as_asked());
+    assert_eq!(in_the_middle.unexpected, ids(&["c"]));
+    assert_eq!(in_the_middle.came_back, []);
+
+    let in_a_folder = folder("Pasta", vec![vec![c]]);
+    let in_a_folder = after(vec![vec![a.clone(), b.clone(), in_a_folder]]);
+    assert_eq!(in_a_folder.unexpected, ids(&["c"]));
+
+    let new_widget = widget("W", "a", "kind", "small");
+    let new_widget = after(vec![vec![a, b, new_widget]]);
+    assert_eq!(new_widget.unexpected, [ItemId::new("widget:W")]);
+}

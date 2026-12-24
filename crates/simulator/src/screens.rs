@@ -1,6 +1,6 @@
 //! What an iPhone does to its own screens.
 
-use griddo_core::raw::RawIconState;
+use griddo_core::{check::problems, grid::GridSpec, raw::RawIconState, snapshot::Snapshot};
 use plist::{Dictionary, Value};
 
 /// Drops empty screens, folders and folder pages, which an iPhone does not keep.
@@ -19,6 +19,34 @@ pub(crate) fn without_empty_places(screens: &RawIconState) -> RawIconState {
         let dock = lists.next().unwrap_or_default();
         let screens = lists.filter(|list| !list.is_empty());
         std::iter::once(dock).chain(screens).collect()
+    })
+}
+
+/// Gives an icon to apps that had none, after everything else.
+pub(crate) fn with_icons_at_the_end(
+    screens: &RawIconState,
+    icons: Vec<Value>,
+    grid: &GridSpec,
+) -> RawIconState {
+    icons.into_iter().fold(screens.clone(), |screens, icon| {
+        let last_screen = |lists: &mut Vec<Vec<Value>>| {
+            if let Some(last) = lists.last_mut() {
+                last.push(icon.clone());
+            }
+        };
+        let together = rebuilt(&screens, |mut lists| {
+            last_screen(&mut lists);
+            lists
+        });
+        let snapshot = Snapshot::from_raw(&together);
+        if !screens.pages().is_empty() && problems(&snapshot, snapshot.layout(), grid).is_empty() {
+            return together;
+        }
+        rebuilt(&screens, |mut lists| {
+            lists.push(Vec::new());
+            last_screen(&mut lists);
+            lists
+        })
     })
 }
 
@@ -78,7 +106,7 @@ fn survives(value: &mut Value, bundle_id: &str) -> bool {
     !belongs_to(fields, bundle_id)
 }
 
-fn belongs_to(fields: &Dictionary, bundle_id: &str) -> bool {
+pub(crate) fn belongs_to(fields: &Dictionary, bundle_id: &str) -> bool {
     let owner = if is_widget(fields) {
         text(fields, "containerBundleIdentifier")
     } else {

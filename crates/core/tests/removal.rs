@@ -6,7 +6,7 @@ use std::{sync::Mutex, time::Duration};
 
 use griddo_core::{
     backup::BackupStore,
-    device::{DeviceError, DeviceId, DeviceSession, InstalledApp},
+    device::{AppSource, DeviceError, DeviceId, DeviceSession, InstalledApp},
     protect::{Protection, Protections},
     removal::{Fate, RemovalError, RemovalPlan, RemovalReport, RemovalStep, remove},
 };
@@ -112,7 +112,10 @@ async fn accepts_only_apps_that_can_leave() {
     assert_eq!(error(day.plan(&[], &[]).await), "removal.nothingChosen");
     let missing = day.plan(&["com.example.missing"], &[]).await;
     assert_eq!(error(missing), "removal.notInstalled");
-    let of_ios = day.plan(&["com.apple.camera"], &["com.apple.camera"]).await;
+    let mut of_ios = day.installed().await;
+    of_ios[0].source = AppSource::System;
+    let chosen = [of_ios[0].bundle_id.clone()];
+    let of_ios = RemovalPlan::new(&chosen, &chosen, &of_ios, &Protections::default());
     assert_eq!(error(of_ios), "removal.partOfIos");
     assert!(matches!(
         day.plan(&[FARM, WHATSAPP], &[]).await,

@@ -217,7 +217,8 @@ fn recognizes_a_write_that_the_iphone_changed() {
     let outcome = outcome(&asked, &before, &after);
 
     assert_eq!(outcome.missing, [id("app:b")]);
-    assert_eq!(outcome.unexpected, [id("app:x")]);
+    assert_eq!(outcome.unexpected, []);
+    assert_eq!(outcome.came_back, [id("app:x")]);
     assert_eq!(
         outcome.differences,
         [Change::ItemMoved {

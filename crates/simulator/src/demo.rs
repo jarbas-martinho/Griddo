@@ -60,6 +60,9 @@ enum Place {
 pub(crate) struct Demo {
     pub(crate) info: DeviceInfo,
     pub(crate) screens: RawIconState,
+    /// Icons of the apps that are on no screen.
+    pub(crate) library: Vec<Value>,
+    /// What the person installed. The iPhone does not list what is part of iOS.
     pub(crate) apps: Vec<InstalledApp>,
     pub(crate) data_sizes: DataSizes,
     /// Days since each app was last used. `None` means never.
@@ -89,23 +92,18 @@ pub(crate) fn load() -> Demo {
     let screens = RawIconState::from_value(Value::Array(lists)).expect("valid screens");
     let bytes = |megabytes: Option<u64>| megabytes.map(|megabytes| megabytes * MEGABYTE);
     let of_the_person = || file.apps.iter().filter(|app| !app.system);
+    let places = file.screens.iter().chain([&file.dock]).flatten();
+    let shown: Vec<&String> = places.flat_map(Place::apps).collect();
+    let hidden = file.apps.iter().filter(|app| !shown.contains(&&app.name));
     Demo {
         screens,
-        apps: file
-            .apps
-            .iter()
+        library: hidden.map(|app| app_value(&app.name, &file.apps)).collect(),
+        apps: of_the_person()
             .map(|app| InstalledApp {
-                bundle_id: app.id.clone(),
-                name: app.name.clone(),
-                version: None,
-                source: if app.system {
-                    AppSource::System
-                } else {
-                    AppSource::User
-                },
                 offloaded: app.offloaded,
                 app_bytes: bytes(app.app_mb),
                 genres: app.genre.into_iter().collect(),
+                ..installed(&app.id, &app.name)
             })
             .collect(),
         data_sizes: of_the_person()
@@ -118,7 +116,29 @@ pub(crate) fn load() -> Demo {
     }
 }
 
+/// An app about which nothing else is known.
+pub(crate) fn installed(bundle_id: &str, name: &str) -> InstalledApp {
+    InstalledApp {
+        bundle_id: bundle_id.to_owned(),
+        name: name.to_owned(),
+        version: None,
+        source: AppSource::User,
+        offloaded: false,
+        app_bytes: None,
+        genres: Vec::new(),
+    }
+}
+
 impl Place {
+    /// Names of the apps with an icon here.
+    fn apps(&self) -> Vec<&String> {
+        match self {
+            Self::App(name) => vec![name],
+            Self::Folder { pages, .. } => pages.iter().flatten().collect(),
+            Self::Widget { .. } | Self::Stack { .. } | Self::WebClip { .. } => Vec::new(),
+        }
+    }
+
     /// The same fields that an iPhone sends for each kind of item.
     fn to_value(&self, index: usize, apps: &[App], id_of: &impl Fn(&str) -> String) -> Value {
         match self {
@@ -169,16 +189,20 @@ impl Place {
     }
 }
 
-/// Offloaded apps come without a bundle id, as on a real iPhone.
 fn app_value(name: &str, apps: &[App]) -> Value {
     let app = apps.iter().find(|app| app.name == name);
     let id = app.map_or(name, |app| &app.id);
+    icon(id, name, app.is_some_and(|app| app.offloaded))
+}
+
+/// The icon of an app. Offloaded apps come without a bundle id, as on a real iPhone.
+pub(crate) fn icon(bundle_id: &str, name: &str, offloaded: bool) -> Value {
     let mut fields = vec![
-        ("displayIdentifier", string(id)),
+        ("displayIdentifier", string(bundle_id)),
         ("displayName", string(name)),
     ];
-    if app.is_some_and(|app| !app.offloaded) {
-        fields.push(("bundleIdentifier", string(id)));
+    if !offloaded {
+        fields.push(("bundleIdentifier", string(bundle_id)));
     }
     dictionary(fields)
 }

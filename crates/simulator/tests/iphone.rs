@@ -20,6 +20,13 @@ fn demo() -> Arc<SimulatedIphone> {
     SimulatedIphone::demo(Duration::ZERO).into_shared()
 }
 
+/// The demonstration after a write, when no app is only in the App Library any more.
+async fn settled() -> Arc<SimulatedIphone> {
+    let iphone = demo();
+    write(&iphone, iphone.screens()).await.unwrap();
+    iphone
+}
+
 /// The screens of the iPhone in the opposite order.
 fn reversed(iphone: &SimulatedIphone) -> RawIconState {
     let snapshot = Snapshot::from_raw(&iphone.screens());
@@ -68,7 +75,8 @@ async fn every_app_on_the_screens_is_installed_and_has_an_icon() {
     let installed: BTreeSet<&str> = apps.iter().map(|app| app.bundle_id.as_str()).collect();
     let snapshot = Snapshot::from_raw(&iphone.screens());
 
-    for id in snapshot.items().filter_map(|item| item.bundle_id()) {
+    let ids = snapshot.items().filter_map(|item| item.bundle_id());
+    for id in ids.filter(|id| !id.starts_with("com.apple.")) {
         assert!(installed.contains(id), "{id}");
     }
     let icon = iphone.icon_png("notion.id").await.unwrap();
@@ -81,12 +89,32 @@ async fn every_app_on_the_screens_is_installed_and_has_an_icon() {
 
 #[tokio::test]
 async fn shows_the_screens_that_were_written() {
-    let iphone = demo();
+    let iphone = settled().await;
     let screens = reversed(&iphone);
 
     write(&iphone, screens.clone()).await.unwrap();
 
     assert_eq!(iphone.read_icon_state().await.unwrap(), screens);
+}
+
+#[tokio::test]
+async fn a_write_brings_back_the_apps_that_were_only_in_the_library() {
+    let iphone = demo();
+    let names = |iphone: &SimulatedIphone| -> Vec<String> {
+        let snapshot = Snapshot::from_raw(&iphone.screens());
+        let ids = snapshot.layout().item_ids();
+        let items = ids.filter_map(|id| snapshot.item(id));
+        items.map(|item| item.title().to_owned()).collect()
+    };
+    let before = names(&iphone);
+
+    write(&iphone, iphone.screens()).await.unwrap();
+
+    let after = names(&iphone);
+    let (old, new) = after.split_at(before.len());
+    assert_eq!(old, before);
+    let library = "Loja de Sapatos, Quiz da Firma, Clube de Vinhos, Dicas";
+    assert_eq!(new.join(", "), library);
 }
 
 #[tokio::test]
@@ -123,33 +151,33 @@ async fn does_not_remove_what_is_part_of_ios() {
 
 #[tokio::test]
 async fn fails_in_the_ways_that_it_was_told_to() {
-    let faulty = |fault: Fault| {
-        let iphone = demo();
+    let faulty = async |fault: Fault| {
+        let iphone = settled().await;
         iphone.add_fault(fault);
         let screens = reversed(&iphone);
         (iphone, screens)
     };
 
-    let (locked, screens) = faulty(Fault::Locked);
+    let (locked, screens) = faulty(Fault::Locked).await;
     assert_eq!(write(&locked, screens).await, Err(DeviceError::Locked));
-    assert_eq!(locked.writes(), 0);
+    assert_eq!(locked.writes(), 1);
 
-    let (ignores, screens) = faulty(Fault::IgnoresWrites);
+    let (ignores, screens) = faulty(Fault::IgnoresWrites).await;
     write(&ignores, screens.clone()).await.unwrap();
     assert_ne!(ignores.screens(), screens);
 
-    let (before, screens) = faulty(Fault::DropsBeforeWrite);
+    let (before, screens) = faulty(Fault::DropsBeforeWrite).await;
     let result = write(&before, screens.clone()).await;
     assert_eq!(result, Err(DeviceError::Disconnected));
     assert_ne!(before.screens(), screens);
     assert_eq!(before.info().await, Err(DeviceError::Disconnected));
 
-    let (after, screens) = faulty(Fault::DropsAfterWrite);
+    let (after, screens) = faulty(Fault::DropsAfterWrite).await;
     let result = write(&after, screens.clone()).await;
     assert_eq!(result, Err(DeviceError::Disconnected));
     assert_eq!(after.screens(), screens);
 
-    let (slow, screens) = faulty(Fault::TakesReads(2));
+    let (slow, screens) = faulty(Fault::TakesReads(2)).await;
     write(&slow, screens.clone()).await.unwrap();
     assert_ne!(slow.read_icon_state().await.unwrap(), screens);
     assert_ne!(slow.read_icon_state().await.unwrap(), screens);

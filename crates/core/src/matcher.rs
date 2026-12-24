@@ -94,7 +94,7 @@ impl Words {
 }
 
 /// Whether two names have the same words, whatever the accents and capital letters.
-pub(crate) fn is_same_name(one: &str, other: &str) -> bool {
+pub fn is_same_name(one: &str, other: &str) -> bool {
     words_of(one) == words_of(other)
 }
 

@@ -114,6 +114,12 @@ impl GridSpec {
         Span::new(self.folder_columns, self.folder_rows).slots()
     }
 
+    /// Splits the apps of a folder into pages.
+    pub fn folder_pages<T: Clone>(&self, apps: &[T]) -> Vec<Vec<T>> {
+        let pages = apps.chunks(self.folder_page_slots().max(1));
+        pages.map(<[T]>::to_vec).collect()
+    }
+
     /// Space taken by a size, or `None` when this version does not know the size.
     pub fn span(&self, size: &GridSize) -> Option<Span> {
         match size {

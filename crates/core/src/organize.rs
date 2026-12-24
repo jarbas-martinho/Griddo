@@ -10,7 +10,6 @@ use serde::{Deserialize, Serialize};
 use crate::{
     check::size_of,
     device::InstalledApp,
-    edit::folder_pages,
     error::CoreError,
     grid::GridSpec,
     item::{Item, ItemId, ItemKind},
@@ -177,7 +176,7 @@ fn rest(
                     None => FolderId::new(format!("topic:{}", topic.id())),
                 },
                 name: topic.name(options.language).to_owned(),
-                pages: folder_pages(&ids().collect::<Vec<_>>(), grid),
+                pages: grid.folder_pages(&ids().collect::<Vec<_>>()),
             });
         }
     }

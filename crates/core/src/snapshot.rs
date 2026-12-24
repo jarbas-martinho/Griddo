@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use plist::{Dictionary, Value};
 
 use crate::{
+    device::{AppSource, InstalledApp},
     error::CoreError,
     item::{self, Item, ItemId},
     layout::{Entry, Folder, FolderId, Layout},
@@ -54,6 +55,34 @@ impl Snapshot {
     /// All the items, ordered by id.
     pub fn items(&self) -> impl Iterator<Item = &Item> {
         self.items.values()
+    }
+
+    /// The name to show for an item. A widget comes without one, so it gets those of its apps.
+    pub fn name_of(&self, item: &Item, apps: &[InstalledApp]) -> String {
+        if !item.kind().is_widget() {
+            return item.title().to_owned();
+        }
+        let names = item.owners().iter().map(|owner| {
+            let app = apps.iter().find(|app| app.bundle_id == *owner);
+            let mut icons = self.items.values();
+            let icon = icons.find(|icon| icon.bundle_id() == Some(owner));
+            app.map(|app| app.name.as_str())
+                .or(icon.map(Item::title))
+                .or(owner.split('.').next_back())
+                .unwrap_or_default()
+        });
+        names.collect::<Vec<_>>().join(", ")
+    }
+
+    /// Apps that the person installed and that are only in the App Library, on no screen.
+    ///
+    /// Any write puts them on the last screen, and only the person can take them off again, on
+    /// the iPhone. The same happens to apps of iOS, which `apps` may not have.
+    pub fn only_in_library<'a>(&self, apps: &'a [InstalledApp]) -> Vec<&'a InstalledApp> {
+        let on_screens: BTreeSet<&str> = self.items().filter_map(Item::bundle_id).collect();
+        let apps = apps.iter().filter(|app| app.source == AppSource::User);
+        apps.filter(|app| !on_screens.contains(app.bundle_id.as_str()))
+            .collect()
     }
 
     /// Whether the layout holds every item exactly once and nothing else.

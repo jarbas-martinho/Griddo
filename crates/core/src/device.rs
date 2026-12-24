@@ -295,7 +295,9 @@ pub trait DeviceSession: fmt::Debug + Send + Sync {
     /// Returns [`DeviceError::Locked`] without sending anything when the screen is locked.
     async fn write_icon_state(&self, write: ApprovedWrite) -> Result<(), DeviceError>;
 
-    /// Lists the installed apps, including the offloaded ones.
+    /// Lists the apps that the person installed, including the offloaded ones.
+    ///
+    /// Apps of iOS may be missing: what is on the screens and not in this list is one of them.
     async fn apps(&self) -> Result<Vec<InstalledApp>, DeviceError>;
 
     /// Measures the documents and data of some apps.

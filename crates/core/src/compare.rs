@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     carry::{match_items, with_ids},
-    item::ItemId,
+    item::{ItemId, ItemKind},
     layout::{Entry, Folder, FolderId, Layout},
     snapshot::Snapshot,
 };
@@ -139,6 +139,11 @@ pub struct Outcome {
     pub missing: Vec<ItemId>,
     /// Items that appeared, by their new ids.
     pub unexpected: Vec<ItemId>,
+    /// Apps that got an icon after everything else, by their new ids.
+    ///
+    /// The iPhone does this on every write to the apps that were only in the App Library, so it
+    /// is not a difference.
+    pub came_back: Vec<ItemId>,
 }
 
 impl Outcome {
@@ -154,6 +159,8 @@ impl Outcome {
 pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
     let matches = match_items(after, before);
     let known: BTreeSet<&ItemId> = matches.values().collect();
+    let came_back = new_apps_at_the_end(after, |id| !matches.contains_key(id));
+    let is_unexpected = |id: &ItemId| !matches.contains_key(id) && !came_back.contains(id);
     let found = with_ids(after.layout(), |id| matches.get(id).cloned());
     Outcome {
         differences: changes(&folders_by_name(asked), &folders_by_name(&found)),
@@ -166,10 +173,25 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
         unexpected: after
             .layout()
             .item_ids()
-            .filter(|id| !matches.contains_key(id))
+            .filter(|id| is_unexpected(id))
             .cloned()
             .collect(),
+        came_back,
     }
+}
+
+/// The new icons of apps that come after everything else, on the last screen or on others that
+/// were created for them.
+fn new_apps_at_the_end(screens: &Snapshot, is_new: impl Fn(&ItemId) -> bool) -> Vec<ItemId> {
+    let entries = screens.layout().pages.iter().flatten().rev();
+    let items = entries.map_while(|entry| match entry {
+        Entry::Item { id } if is_new(id) => screens.item(id),
+        _ => None,
+    });
+    let apps = items.take_while(|item| item.kind() == ItemKind::App);
+    let mut ids: Vec<ItemId> = apps.map(|item| item.id().clone()).collect();
+    ids.reverse();
+    ids
 }
 
 /// The same layout with folder ids made of the names, the only thing that survives a write.

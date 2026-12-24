@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use crate::{
     check::{lacks_name, only_lost_entries, problems, size_of, was_a_screen},
-    edit::{folder_pages, new_folder_id},
+    edit::new_folder_id,
     error::CoreError,
     grid::GridSpec,
     item::ItemId,
@@ -116,7 +116,7 @@ impl Repair<'_> {
         let items = std::mem::take(&mut folder.pages).concat();
         let (widgets, apps): (Vec<_>, Vec<_>) =
             items.into_iter().partition(|id| self.is_widget(id));
-        folder.pages = folder_pages(&apps, self.grid);
+        folder.pages = self.grid.folder_pages(&apps);
         self.waiting
             .extend(widgets.into_iter().map(|id| (screen, Entry::item(id))));
     }

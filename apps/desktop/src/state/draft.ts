@@ -16,7 +16,7 @@ export const canEdit = ({ home, step, board, suggestion }: State): boolean =>
 
 const draft = (): Layout => get().home?.draft.layout ?? { dock: [], pages: [] };
 
-/** Puts another draft on the board. What was about to be written no longer is. */
+/** Puts another draft on the board. What was about to be written no longer is, and what was already written stays told. */
 export function showDraft(next: DraftView, motion?: Motion): void {
   const { home } = get();
   if (!home) return;
@@ -25,12 +25,12 @@ export function showDraft(next: DraftView, motion?: Motion): void {
   set((state) => ({
     home: { ...home, draft: next },
     board: { ...state.board, picked: [], menu: null, drag: null },
-    writing: { ...state.writing, proposal: null, problem: null, result: null, state: 'review' },
+    writing: state.writing.state === 'review' ? { ...state.writing, proposal: null, problem: null } : state.writing,
   }));
 }
 
 /** One change after the other, in the order in which the person made them. */
-const inTurn = oneByOne();
+export const inTurn = oneByOne();
 
 const NO_ROOM = ['edit.screenTooFull', 'edit.screenDoesNotFit'];
 

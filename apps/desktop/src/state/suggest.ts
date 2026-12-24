@@ -2,6 +2,7 @@ import { ask, type ServiceError } from '../service';
 import { canEdit, showDraft, undo } from './draft';
 import { complain, toast } from './messages';
 import { get, patch, set, type Suggestion, texts } from './store';
+import { reviewAgain } from './write';
 
 const BIG = { big: true };
 
@@ -33,6 +34,7 @@ export async function suggest(): Promise<void> {
     const changed = JSON.stringify(before.draft.layout) !== JSON.stringify(draft.layout);
     showDraft(draft, BIG);
     patch('suggestion', { state: 'ready', summary, forgotten, before: changed ? before.draft.layout : null });
+    void reviewAgain();
   } catch (error) {
     const problem = error as ServiceError;
     if (get().suggestion.state !== 'thinking') return;

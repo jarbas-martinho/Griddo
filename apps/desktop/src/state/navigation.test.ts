@@ -47,6 +47,15 @@ describe('going to another step', () => {
     expect(get().suggestion.state).toBe('idle');
   });
 
+  test('to write stops the AI that is still thinking', () => {
+    service.answers.aiCancel = null;
+    patch('suggestion', { state: 'thinking', by: 'ai' });
+    go('usage');
+    expect(service.requests('aiCancel')).toHaveLength(0);
+    go('write');
+    expect(service.requests('aiCancel')).toHaveLength(1);
+  });
+
   test('leaves behind the result of a write and of a removal', () => {
     patch('writing', { state: 'done', written: true, job: 'restore' });
     patch('clean', { state: 'done', off: ['one'] });

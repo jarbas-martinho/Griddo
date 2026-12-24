@@ -9,7 +9,7 @@ use griddo_core::{
     item::{GridSize, Item, ItemId, ItemKind},
     layout::{Entry, Folder, FolderId, Layout},
     matcher::AppFacts,
-    organize::Wishes,
+    organize::{ESSENTIAL_ROWS, OrganizeOptions, Style, Wishes},
     repair::repair,
     snapshot::Snapshot,
     topics::{Language, Topic},
@@ -28,6 +28,7 @@ pub struct Request<'a> {
     pub apps: &'a [InstalledApp],
     pub grid: &'a GridSpec,
     pub wishes: &'a Wishes,
+    pub options: OrganizeOptions,
     /// What the person wrote, such as what they work with or what to change.
     pub words: &'a str,
     pub language: Language,
@@ -113,11 +114,47 @@ pub fn question(request: &Request<'_>) -> Question {
         Language::PtBr => "Brazilian Portuguese",
         Language::EnUs => "American English",
     };
+    let OrganizeOptions {
+        style,
+        keep_folders,
+        smallest_folder,
+    } = request.options;
+    let folders = if keep_folders {
+        "Keep every folder that exists, with its name and its items. More items can go into it."
+    } else {
+        "Keep the folders that already make sense, with the names that the owner gave them."
+    };
+    let instructions = include_str!("../prompts/organize.md")
+        .replace("{screens}", &screens(style, request.grid))
+        .replace("{folders}", folders)
+        .replace("{smallest}", &smallest_folder.to_string())
+        .replace("{language}", language);
     Question {
-        instructions: include_str!("../prompts/organize.md").replace("{language}", language),
+        instructions,
         text: describe(request),
         pictures: Vec::new(),
         schema: schema(),
+    }
+}
+
+/// What goes on each screen, as the rules without AI do it.
+fn screens(style: Style, grid: &GridSpec) -> String {
+    let daily = "The first screen is for what the owner opens every day.";
+    match style {
+        Style::Routine => format!(
+            "{daily} The second is for work, when there is any. Everything else goes into \
+             folders by subject on the next screens."
+        ),
+        Style::Subject => format!(
+            "{daily} Everything else, work included, goes into folders by subject on the next \
+             screens."
+        ),
+        Style::Minimal => format!(
+            "Use as few screens as you can. The first screen starts with the {} apps that the \
+             owner opens the most, out of folders. Everything else, work included, goes into \
+             folders by subject right after them.",
+            ESSENTIAL_ROWS * usize::from(grid.columns)
+        ),
     }
 }
 

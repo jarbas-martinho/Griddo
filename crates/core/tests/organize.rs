@@ -14,7 +14,7 @@ use griddo_core::{
     item::ItemId,
     layout::{Entry, Layout},
     matcher::AppFacts,
-    organize::{OrganizeOptions, Wishes, organize},
+    organize::{OrganizeOptions, Style, Wishes, organize},
     snapshot::Snapshot,
     topics::{Language, Topic},
 };
@@ -143,6 +143,103 @@ fn can_keep_the_folders_that_exist() {
             "Família(Álbum), Finance(Caderneta Banco Aurora Banco Horizonte), Spotify",
         ]
     );
+}
+
+/// Two screens with widgets, daily apps, work and games.
+fn busy() -> (Snapshot, Wishes) {
+    let daily = (0..10).map(|n| app(&format!("daily{n}"), &format!("Dia{n}")));
+    let first = std::iter::once(widget("W-1", "a", "a", "small")).chain(daily);
+    let snapshot = Snapshot::from_raw(&state(vec![
+        vec![app("net.whatsapp.WhatsApp", "WhatsApp")],
+        first.collect(),
+        vec![
+            widget("W-2", "b", "b", "large"),
+            app("w1", "Planilha"),
+            app("w2", "Intranet"),
+            app("com.spotify.client", "Spotify"),
+            app("com.google.ios.youtube", "YouTube"),
+            app("x", "Banco Aurora"),
+        ],
+    ]));
+    let wishes = Wishes {
+        dock: ids(&["app:net.whatsapp.WhatsApp"]),
+        daily: (0..10)
+            .map(|n| ItemId::new(format!("app:daily{n}")))
+            .collect(),
+        work: ids(&["app:w1", "app:w2"]),
+    };
+    (snapshot, wishes)
+}
+
+fn styled(snapshot: &Snapshot, wishes: &Wishes, style: Style) -> Layout {
+    let options = OrganizeOptions {
+        style,
+        ..OrganizeOptions::default()
+    };
+    let grid = GridSpec::default();
+    let layout = organize(snapshot, &[], &grid, wishes, &options, Language::PtBr).unwrap();
+    check(snapshot, &layout);
+    layout
+}
+
+#[test]
+fn by_subject_puts_even_work_into_a_folder() {
+    let (snapshot, wishes) = busy();
+
+    let layout = styled(&snapshot, &wishes, Style::Subject);
+
+    assert_eq!(
+        drawn(&snapshot, &layout),
+        [
+            "WhatsApp",
+            "a, Dia0, Dia1, Dia2, Dia3, Dia4, Dia5, Dia6, Dia7, Dia8, Dia9",
+            "b, Trabalho(Planilha Intranet), Mídia(Spotify YouTube), Banco Aurora",
+        ]
+    );
+}
+
+#[test]
+fn with_few_screens_only_two_rows_of_apps_stay_out_of_folders() {
+    let (snapshot, wishes) = busy();
+
+    let layout = styled(&snapshot, &wishes, Style::Minimal);
+
+    assert_eq!(
+        drawn(&snapshot, &layout),
+        [
+            "WhatsApp",
+            "a, Dia0, Dia1, Dia2, Dia3, Dia4, Dia5, Dia6, Dia7, Trabalho(Planilha Intranet), \
+             Mídia(Spotify YouTube), Outros(Dia8 Dia9), Banco Aurora",
+            "b",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn every_style_changes_nothing_the_second_time() {
+    let iphone = SimulatedIphone::demo(Duration::ZERO);
+    let apps = iphone.apps().await.unwrap();
+    let snapshot = Snapshot::from_raw(&iphone.screens());
+    let grid = GridSpec::default();
+    let wishes = Wishes::guess(&snapshot, &apps);
+    let mut screens = Vec::new();
+    for style in [Style::Routine, Style::Subject, Style::Minimal] {
+        let options = OrganizeOptions {
+            style,
+            ..OrganizeOptions::default()
+        };
+        let again = |snapshot: &Snapshot| {
+            organize(snapshot, &apps, &grid, &wishes, &options, Language::PtBr).unwrap()
+        };
+
+        let layout = again(&snapshot);
+
+        check(&snapshot, &layout);
+        let written = Snapshot::from_raw(&snapshot.compose(&layout).unwrap());
+        assert_eq!(drawn(&written, &again(&written)), drawn(&snapshot, &layout));
+        screens.push(layout.pages.len());
+    }
+    assert!(screens[2] <= screens[1] && screens[1] <= screens[0], "{screens:?}");
 }
 
 #[test]

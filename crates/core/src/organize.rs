@@ -1,7 +1,8 @@
 //! Organizing the screens by rules, without any AI.
 //!
-//! The first screen has what the person opens every day, the second has work, and the rest goes
-//! into folders by subject. The dock has the most used apps.
+//! The first screen has what the person opens every day, the dock has the most used apps, and
+//! the rest goes into folders by subject. The [`Style`] says where work goes and how much stays
+//! out of folders.
 
 use std::collections::BTreeSet;
 
@@ -58,11 +59,29 @@ impl Wishes {
     }
 }
 
+/// What goes on each screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub enum Style {
+    /// What is opened every day, then work, then the rest in folders by subject.
+    #[default]
+    Routine,
+    /// What is opened every day, then all the rest in folders by subject, work included.
+    Subject,
+    /// As few screens as possible, with only some of the daily apps out of folders.
+    Minimal,
+}
+
+/// Rows of daily apps that stay out of folders in [`Style::Minimal`].
+pub const ESSENTIAL_ROWS: usize = 2;
+
 /// How to organize.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct OrganizeOptions {
+    pub style: Style,
     /// Whether the folders that exist stay, and only the loose apps get a new place.
     pub keep_folders: bool,
     /// Subjects with fewer apps than this stay out of folders.
@@ -72,6 +91,7 @@ pub struct OrganizeOptions {
 impl Default for OrganizeOptions {
     fn default() -> Self {
         Self {
+            style: Style::default(),
             keep_folders: false,
             smallest_folder: 2,
         }
@@ -92,17 +112,28 @@ pub fn organize(
     language: Language,
 ) -> Result<Layout, CoreError> {
     let mut placed = BTreeSet::new();
-    let mut pick = |ids: &[ItemId]| -> Vec<Entry> {
+    let mut pick = |ids: &[ItemId], most: usize| -> Vec<Entry> {
         let ids = ids.iter().filter(|id| {
             let item = snapshot.item(id);
             item.is_some_and(|item| !item.kind().is_widget()) && placed.insert((*id).clone())
         });
-        ids.cloned().map(Entry::item).collect()
+        ids.take(most).cloned().map(Entry::item).collect()
     };
-    let dock = pick(&wishes.dock);
-    let mut groups = vec![pick(&wishes.daily), pick(&wishes.work)];
-    groups.push(rest(snapshot, apps, grid, &placed, options, language));
-    groups.retain(|group| !group.is_empty());
+    let all = usize::MAX;
+    let dock = pick(&wishes.dock, all);
+    let mut groups = match options.style {
+        Style::Routine => vec![pick(&wishes.daily, all), pick(&wishes.work, all)],
+        Style::Subject => vec![pick(&wishes.daily, all)],
+        Style::Minimal => vec![pick(&wishes.daily, ESSENTIAL_ROWS * usize::from(grid.columns))],
+    };
+    groups.push(rest(
+        snapshot, apps, grid, &placed, wishes, options, language,
+    ));
+    if options.style == Style::Minimal {
+        groups = fill_the_first(snapshot, grid, groups.concat());
+    } else {
+        groups.retain(|group| !group.is_empty());
+    }
 
     let last = groups.len().saturating_sub(1);
     let mut screens = vec![Vec::new(); last + 1];
@@ -118,10 +149,24 @@ pub fn organize(
         pages: screens
             .into_iter()
             .flat_map(|entries| split(snapshot, grid, entries))
+            .filter(|entries| !entries.is_empty())
             .collect(),
     };
     let folder_name = Topic::other().name(language);
     repair(&layout, snapshot, grid, folder_name)
+}
+
+/// Divides the entries between the first screen, next to the widgets that it has, and the others.
+fn fill_the_first(snapshot: &Snapshot, grid: &GridSpec, entries: Vec<Entry>) -> Vec<Vec<Entry>> {
+    let first = snapshot.layout().pages.first().into_iter().flatten();
+    let widgets = first.filter(|entry| is_widget(snapshot, entry)).cloned();
+    let mut screens = split(snapshot, grid, widgets.chain(entries).collect());
+    for screen in &mut screens {
+        screen.retain(|entry| !is_widget(snapshot, entry));
+    }
+    let others = screens.split_off(1).concat();
+    screens.push(others);
+    screens
 }
 
 /// Whatever was not picked: folders first, then the loose items.
@@ -130,6 +175,7 @@ fn rest(
     apps: &[InstalledApp],
     grid: &GridSpec,
     placed: &BTreeSet<ItemId>,
+    wishes: &Wishes,
     options: &OrganizeOptions,
     language: Language,
 ) -> Vec<Entry> {
@@ -154,8 +200,12 @@ fn rest(
     let (known, mut loose): (Vec<&Item>, Vec<&Item>) = waiting
         .into_iter()
         .partition(|item| item.kind() != ItemKind::Unknown);
+    let subject = |item: &Item| match wishes.work.contains(item.id()) {
+        true => Topic::WORK,
+        false => Topic::of(AppFacts::of_item(item, apps)).id(),
+    };
     for topic in Topic::all() {
-        let is_about = |item: &&&Item| Topic::of(AppFacts::of_item(item, apps)).id() == topic.id();
+        let is_about = |item: &&&Item| subject(item) == topic.id();
         let items: Vec<&Item> = known.iter().filter(is_about).copied().collect();
         let ids = || items.iter().map(|item| item.id().clone());
         let same_name = |folder: &Folder| {

@@ -14,7 +14,7 @@ use griddo_core::{
     grid::GridSpec,
     item::ItemId,
     layout::{Entry, Layout},
-    organize::Wishes,
+    organize::{OrganizeOptions, Style, Wishes},
     raw::RawIconState,
     snapshot::Snapshot,
     topics::Language,
@@ -29,6 +29,7 @@ struct Home {
     apps: Vec<InstalledApp>,
     grid: GridSpec,
     wishes: Wishes,
+    options: OrganizeOptions,
 }
 
 impl Home {
@@ -40,6 +41,7 @@ impl Home {
             snapshot,
             grid: GridSpec::default(),
             wishes: Wishes::default(),
+            options: OrganizeOptions::default(),
         }
     }
 
@@ -53,6 +55,7 @@ impl Home {
             apps: Vec::new(),
             grid: GridSpec::default(),
             wishes: Wishes::default(),
+            options: OrganizeOptions::default(),
         }
     }
 
@@ -63,6 +66,7 @@ impl Home {
             apps: &self.apps,
             grid: &self.grid,
             wishes: &self.wishes,
+            options: self.options,
             words,
             language: Language::PtBr,
         }
@@ -238,7 +242,32 @@ In their own words:
 Trabalho com vendas."#
     );
     assert!(question.instructions.contains("Brazilian Portuguese"));
-    assert!(!question.instructions.contains("{language}"));
+    assert!(!question.instructions.contains(['{', '}']));
+}
+
+#[test]
+fn tells_the_ai_how_the_person_likes_the_screens() {
+    let mut home = Home::small();
+    let instructions = |home: &Home| organize_question(&home.request("")).instructions;
+
+    assert!(instructions(&home).contains("The second is for work"));
+    assert!(instructions(&home).contains("at least 2 items"));
+
+    home.options = OrganizeOptions {
+        style: Style::Subject,
+        keep_folders: true,
+        smallest_folder: 4,
+    };
+    let subject = instructions(&home);
+    assert!(subject.contains("work included"), "{subject}");
+    assert!(subject.contains("at least 4 items"), "{subject}");
+    assert!(subject.contains("Keep every folder"), "{subject}");
+
+    home.options.style = Style::Minimal;
+    let minimal = instructions(&home);
+    assert!(minimal.contains("as few screens"), "{minimal}");
+    assert!(minimal.contains("8 apps"), "{minimal}");
+    assert!(!minimal.contains(['{', '}']), "{minimal}");
 }
 
 #[tokio::test]

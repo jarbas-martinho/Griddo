@@ -604,7 +604,8 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
 }
 .folder-box {
   display: grid;
-  grid-template: repeat(var(--folder-rows), 1fr) / repeat(var(--folder-cols), 1fr);
+  /* minmax: with 1fr alone, WebKit stretches the pictures and they cover the name of the folder. */
+  grid-template: repeat(var(--folder-rows), minmax(0, 1fr)) / repeat(var(--folder-cols), minmax(0, 1fr));
   gap: 5%;
   width: var(--u);
   height: var(--u);

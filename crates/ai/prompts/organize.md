@@ -6,9 +6,9 @@ You receive a numbered list of everything on the screens, how it is arranged now
 
 - What the owner asks for in their own words comes before the other rules in this section.
 - The dock is for the most used apps.
-- The first screen is for what the owner opens every day. The second is for work, when there is any.
-- Everything else goes into folders by subject on the next screens. A folder needs at least two items. An item that fits no folder can stay out of them.
-- Keep the folders that already make sense, with the names that the owner gave them. Give new folders a short name, of one or two words, in {language}.
+- {screens}
+- A folder needs at least {smallest} items. An item that fits no folder can stay out of them.
+- {folders} Give new folders a short name, of one or two words, in {language}.
 - Leave each widget on the screen where it is, unless the owner asks for something else.
 - When the owner asks for a small change, do only that and leave everything else in the same place.
 

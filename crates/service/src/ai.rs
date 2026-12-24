@@ -70,7 +70,8 @@ impl Service {
 
     /// Everything that [`Service::ai_organize`] would send. Nothing is sent, so no key is needed.
     pub async fn ai_preview(&self, wishes: Wishes, words: String) -> Result<AiPreview, Failure> {
-        let settings = self.chosen().ai;
+        let chosen = self.chosen();
+        let settings = chosen.ai;
         let provider = griddo_ai::provider(&settings.provider)?;
         let work = self.work().await?;
         let question = organize_question(&Request {
@@ -79,6 +80,7 @@ impl Service {
             apps: &work.apps,
             grid: work.draft.grid(),
             wishes: &wishes,
+            options: chosen.organize,
             words: &words,
             language: self.language(),
         });
@@ -109,6 +111,7 @@ impl Service {
             apps: &apps,
             grid: draft.grid(),
             wishes: &wishes,
+            options: self.chosen().organize,
             words: &words,
             language: self.language(),
         };

@@ -523,6 +523,7 @@
   "st.wordsS": "Um app com uma destas palavras no nome nunca é sugerido para remover.",
   "usage.add": "Incluir app",
   "usage.back": "Escolher outros prints",
+  "usage.busy": "A IA ainda está lendo. Inclua os outros prints quando ela terminar.",
   "usage.byHand": "Responder sem prints",
   "usage.check": "Confira as datas",
   "usage.checkS": "A IA leu {n} {n|app|apps}. Corrija o que estiver errado: é por estas datas que o Griddo sugere a limpeza.",

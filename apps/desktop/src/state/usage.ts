@@ -29,6 +29,7 @@ export function addPictures(files: Iterable<File>): Promise<void> {
 
 async function add(all: File[]): Promise<void> {
   const { t } = texts();
+  if (get().usage.state === 'reading') { toast(t('usage.busy')); return; }
   const good = all.filter(({ type }) => PICTURE_KINDS.includes(type));
   const { most } = get().settings.pictures;
   const taken = good.slice(0, Math.max(0, most - get().usage.pictures.length));

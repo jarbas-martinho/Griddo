@@ -94,6 +94,19 @@ describe('the pictures', () => {
     expect(get().usage.state).toBe('answers');
   });
 
+  test('stay out while the AI reads the others, and the person is told', async () => {
+    let answer: (value: UsageReading) => void = () => undefined;
+    service.answers.aiReadUsage = () => new Promise((resolve) => { answer = resolve; });
+    await addPictures([picture('one.png')]);
+    const asking = readPictures();
+    await addPictures([picture('two.png')]);
+    expect(get().usage).toMatchObject({ state: 'reading', pictures: [{ name: 'one.png' }] });
+    expect(get().toast?.text).toBe('A IA ainda está lendo. Inclua os outros prints quando ela terminar.');
+    answer(reading);
+    await asking;
+    expect(get().usage.state).toBe('check');
+  });
+
   test('ask for a key first when there is none', async () => {
     set({ ai: AI });
     await addPictures([picture('one.png')]);

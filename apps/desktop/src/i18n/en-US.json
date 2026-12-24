@@ -523,6 +523,7 @@
   "st.wordsS": "An app with one of these words in its name is never suggested for removal.",
   "usage.add": "Add app",
   "usage.back": "Choose other screenshots",
+  "usage.busy": "The AI is still reading. Add the other screenshots when it is done.",
   "usage.byHand": "Answer without screenshots",
   "usage.check": "Check the dates",
   "usage.checkS": "The AI read {n} {n|app|apps}. Correct what is wrong: these dates decide what Griddo suggests cleaning up.",

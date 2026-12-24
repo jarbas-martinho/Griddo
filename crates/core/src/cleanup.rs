@@ -55,7 +55,7 @@ impl Default for CleanupPolicy {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-pub enum Suggestion {
+pub enum CleanupReason {
     NotUsedFor {
         days: i64,
     },
@@ -78,7 +78,7 @@ pub struct CleanupApp {
     pub last_use: Option<LastUse>,
     /// Why Griddo does not suggest it, whatever the last use.
     pub protection: Option<Protection>,
-    pub suggestion: Option<Suggestion>,
+    pub suggestion: Option<CleanupReason>,
 }
 
 impl CleanupApp {
@@ -136,13 +136,13 @@ fn suggestion(
     last_use: Option<LastUse>,
     policy: CleanupPolicy,
     today: Date,
-) -> Option<Suggestion> {
+) -> Option<CleanupReason> {
     match last_use {
         Some(LastUse::On { date }) => {
             let days = (today - date).whole_days();
-            (days > i64::from(policy.unused_days)).then_some(Suggestion::NotUsedFor { days })
+            (days > i64::from(policy.unused_days)).then_some(CleanupReason::NotUsedFor { days })
         }
-        Some(LastUse::Never) => Some(Suggestion::NeverUsed),
-        None => (policy.offloaded && app.offloaded).then_some(Suggestion::Offloaded),
+        Some(LastUse::Never) => Some(CleanupReason::NeverUsed),
+        None => (policy.offloaded && app.offloaded).then_some(CleanupReason::Offloaded),
     }
 }

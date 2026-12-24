@@ -21,11 +21,16 @@ use griddo_core::{
 use griddo_simulator::SimulatedIphone;
 use pretty_assertions::assert_eq;
 
-const PT: OrganizeOptions = OrganizeOptions {
-    language: Language::PtBr,
-    keep_folders: false,
-    smallest_folder: 2,
-};
+/// The usual options, with the names of the folders in Portuguese.
+fn organized(
+    snapshot: &Snapshot,
+    apps: &[InstalledApp],
+    grid: &GridSpec,
+    wishes: &Wishes,
+) -> Layout {
+    let options = OrganizeOptions::default();
+    organize(snapshot, apps, grid, wishes, &options, Language::PtBr).unwrap()
+}
 
 /// Screens as text: `Folder(items)` for folders and titles for the rest.
 fn drawn(snapshot: &Snapshot, layout: &Layout) -> Vec<String> {
@@ -65,7 +70,7 @@ fn puts_daily_apps_first_then_work_then_folders_by_subject() {
         work: ids(&["clip:C-1", "app:com.apple.mobilemail"]),
     };
 
-    let layout = organize(&snapshot, &[], &GridSpec::default(), &wishes, &PT).unwrap();
+    let layout = organized(&snapshot, &[], &GridSpec::default(), &wishes);
 
     check(&snapshot, &layout);
     assert_eq!(
@@ -95,7 +100,7 @@ fn uses_the_genres_of_the_installed_apps() {
     let games: Vec<InstalledApp> = games.collect();
 
     let wishes = Wishes::default();
-    let layout = organize(&snapshot, &games, &GridSpec::default(), &wishes, &PT).unwrap();
+    let layout = organized(&snapshot, &games, &GridSpec::default(), &wishes);
 
     check(&snapshot, &layout);
     let mut folders = layout.folders();
@@ -117,16 +122,17 @@ fn can_keep_the_folders_that_exist() {
             app("com.spotify.client", "Spotify"),
         ],
     ]));
+    let grid = GridSpec::default();
     let options = OrganizeOptions {
         keep_folders: true,
-        ..PT
+        ..OrganizeOptions::default()
     };
     let wishes = Wishes {
         daily: ids(&["app:b"]),
         ..Wishes::default()
     };
 
-    let layout = organize(&snapshot, &[], &GridSpec::default(), &wishes, &options).unwrap();
+    let layout = organize(&snapshot, &[], &grid, &wishes, &options, Language::PtBr).unwrap();
 
     check(&snapshot, &layout);
     assert_eq!(
@@ -154,7 +160,7 @@ fn widgets_stay_on_their_screen_and_extra_apps_get_a_new_one() {
         ..Wishes::default()
     };
 
-    let layout = organize(&snapshot, &[], &GridSpec::default(), &wishes, &PT).unwrap();
+    let layout = organized(&snapshot, &[], &GridSpec::default(), &wishes);
 
     check(&snapshot, &layout);
     let screens = layout.pages.iter().map(Vec::len).collect::<Vec<_>>();
@@ -171,12 +177,12 @@ async fn organizes_the_demonstration_and_changes_nothing_the_second_time() {
     let grid = GridSpec::default();
     let wishes = Wishes::guess(&snapshot, &apps);
 
-    let layout = organize(&snapshot, &apps, &grid, &wishes, &PT).unwrap();
+    let layout = organized(&snapshot, &apps, &grid, &wishes);
 
     check(&snapshot, &layout);
     assert!(layout.pages.len() <= 4, "{}", layout.pages.len());
     let again = Snapshot::from_raw(&snapshot.compose(&layout).unwrap());
-    let second = organize(&again, &apps, &grid, &wishes, &PT).unwrap();
+    let second = organized(&again, &apps, &grid, &wishes);
     assert_eq!(drawn(&again, &second), drawn(&snapshot, &layout));
 }
 

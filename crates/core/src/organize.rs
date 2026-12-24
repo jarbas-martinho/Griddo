@@ -63,8 +63,6 @@ impl Wishes {
 #[serde(rename_all = "camelCase", default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct OrganizeOptions {
-    /// Language of the names of the new folders.
-    pub language: Language,
     /// Whether the folders that exist stay, and only the loose apps get a new place.
     pub keep_folders: bool,
     /// Subjects with fewer apps than this stay out of folders.
@@ -74,7 +72,6 @@ pub struct OrganizeOptions {
 impl Default for OrganizeOptions {
     fn default() -> Self {
         Self {
-            language: Language::default(),
             keep_folders: false,
             smallest_folder: 2,
         }
@@ -84,13 +81,15 @@ impl Default for OrganizeOptions {
 /// Suggests a layout that holds every item and fits the iPhone.
 ///
 /// Widgets stay on the screen where they are, or go to the last one when there are fewer
-/// screens. Organizing again with the same wishes changes nothing.
+/// screens. New folders get their names in the given language. Organizing again with the same
+/// wishes changes nothing.
 pub fn organize(
     snapshot: &Snapshot,
     apps: &[InstalledApp],
     grid: &GridSpec,
     wishes: &Wishes,
     options: &OrganizeOptions,
+    language: Language,
 ) -> Result<Layout, CoreError> {
     let mut placed = BTreeSet::new();
     let mut pick = |ids: &[ItemId]| -> Vec<Entry> {
@@ -102,7 +101,7 @@ pub fn organize(
     };
     let dock = pick(&wishes.dock);
     let mut groups = vec![pick(&wishes.daily), pick(&wishes.work)];
-    groups.push(rest(snapshot, apps, grid, &placed, options));
+    groups.push(rest(snapshot, apps, grid, &placed, options, language));
     groups.retain(|group| !group.is_empty());
 
     let last = groups.len().saturating_sub(1);
@@ -121,7 +120,7 @@ pub fn organize(
             .flat_map(|entries| split(snapshot, grid, entries))
             .collect(),
     };
-    let folder_name = Topic::other().name(options.language);
+    let folder_name = Topic::other().name(language);
     repair(&layout, snapshot, grid, folder_name)
 }
 
@@ -132,6 +131,7 @@ fn rest(
     grid: &GridSpec,
     placed: &BTreeSet<ItemId>,
     options: &OrganizeOptions,
+    language: Language,
 ) -> Vec<Entry> {
     let mut folders = Vec::new();
     if options.keep_folders {
@@ -175,7 +175,7 @@ fn rest(
                     Some(folder) => folder.id.clone(),
                     None => FolderId::new(format!("topic:{}", topic.id())),
                 },
-                name: topic.name(options.language).to_owned(),
+                name: topic.name(language).to_owned(),
                 pages: grid.folder_pages(&ids().collect::<Vec<_>>()),
             });
         }

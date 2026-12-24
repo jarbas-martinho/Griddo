@@ -1,7 +1,7 @@
 //! Choosing which apps may leave.
 
 use griddo_core::{
-    cleanup::{CleanupPolicy, LastUse, LastUses, Suggestion, review},
+    cleanup::{CleanupPolicy, CleanupReason, LastUse, LastUses, review},
     device::{AppSource, DataSizes, InstalledApp},
     protect::{Protection, Protections},
 };
@@ -30,7 +30,7 @@ fn suggestions(
     apps: &[InstalledApp],
     last_uses: &LastUses,
     policy: CleanupPolicy,
-) -> Vec<(String, Option<Suggestion>)> {
+) -> Vec<(String, Option<CleanupReason>)> {
     let protections = Protections::default();
     let sizes = DataSizes::new();
     review(apps, &sizes, last_uses, &protections, policy, TODAY)
@@ -55,8 +55,8 @@ fn suggests_what_was_not_opened_for_more_than_three_weeks() {
     assert_eq!(
         default,
         [
-            ("never".into(), Some(Suggestion::NeverUsed)),
-            ("old".into(), Some(Suggestion::NotUsedFor { days: 22 })),
+            ("never".into(), Some(CleanupReason::NeverUsed)),
+            ("old".into(), Some(CleanupReason::NotUsedFor { days: 22 })),
             ("limit".into(), None),
             ("recent".into(), None),
             ("tomorrow".into(), None),
@@ -107,7 +107,7 @@ fn an_offloaded_app_is_a_candidate_unless_it_was_used_or_the_person_prefers_not(
     };
     let without = suggestions(&apps, &last_uses, policy);
 
-    assert_eq!(suggested[0].1, Some(Suggestion::Offloaded));
+    assert_eq!(suggested[0].1, Some(CleanupReason::Offloaded));
     assert_eq!(suggested[1].1, None);
     assert!(without.iter().all(|(_, suggestion)| suggestion.is_none()));
 }

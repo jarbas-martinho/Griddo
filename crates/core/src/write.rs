@@ -310,7 +310,11 @@ async fn read_until_settled(
         progress(WriteStep::Checking { read });
         let screens = iphone.read_icon_state().await?;
         let is_settled = last.as_ref() == Some(&screens);
-        let is_done = || outcome(asked, before, &Snapshot::from_raw(&screens)).is_as_asked();
+        let is_done = || {
+            let seen = Snapshot::from_raw(&screens);
+            // With a change of nothing but the place of widgets, the old screens would pass too.
+            seen.layout() != before.layout() && outcome(asked, before, &seen).is_as_asked()
+        };
         if (is_settled && is_done()) || read >= patience.reads {
             return Ok(screens);
         }

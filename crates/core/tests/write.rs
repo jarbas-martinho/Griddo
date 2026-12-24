@@ -202,6 +202,16 @@ async fn a_widget_that_the_iphone_puts_elsewhere_on_the_screen_is_told() {
 }
 
 #[tokio::test]
+async fn waits_too_when_only_a_widget_moves() {
+    let (day, proposal) = apps_before_a_widget(Fault::TakesReads(2));
+
+    let report = day.write(&proposal).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Done);
+    assert!(report.adjusted.is_empty());
+}
+
+#[tokio::test]
 async fn a_widget_that_stays_where_it_was_is_a_write_that_was_ignored() {
     let (day, proposal) = apps_before_a_widget(Fault::IgnoresWrites);
 

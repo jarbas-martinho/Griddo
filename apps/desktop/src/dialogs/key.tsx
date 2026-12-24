@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '../parts/button';
 import { Check, Select, walk } from '../parts/choice';
 import { Dialog } from '../parts/dialog';
@@ -11,7 +11,7 @@ import { changeAi, forgetKey, listModels, saveKey } from '../state/settings';
 import { get, set, useApp, useTexts } from '../state/store';
 import { chooseWho } from '../state/suggest';
 
-function Providers({ onPick }: { onPick: (id: string) => void }) {
+function Providers({ disabled, onPick }: { disabled: boolean; onPick: (id: string) => void }) {
   const { t } = useTexts();
   const { providers, provider } = useApp(({ ai }) => ai);
   const ids = providers.map(({ id }) => id);
@@ -21,7 +21,7 @@ function Providers({ onPick }: { onPick: (id: string) => void }) {
       {providers.map((one) => (
         <button
           key={one.id} type="button" role="radio" aria-checked={one.id === provider} tabIndex={one.id === provider ? 0 : -1}
-          onClick={() => { onPick(one.id); }}
+          disabled={disabled} onClick={() => { onPick(one.id); }}
         >
           <b>{one.name ?? t('key.other')}</b><i>{about(one)}</i>
         </button>
@@ -67,18 +67,27 @@ export function KeyDialog() {
   const [keep, setKeep] = useState(true);
   const [state, setState] = useState<'idle' | 'testing' | 'works'>('idle');
   const [problem, setProblem] = useState<ServiceError | null>(null);
+  /** An answer may come after the person gave up. */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
 
   /** A provider without an address is the one that the person describes. */
   const open = chosen?.address === '';
   const place = address ?? addresses[provider] ?? '';
   const wantsKey = open || chosen?.needsKey === true;
   const typed = wantsKey && key.trim() !== '';
+  /** A key belongs to its address, so nothing is known about the one of an address that was not kept yet. */
+  const moved = open && place.trim() !== (addresses[provider] ?? '');
+  const saved = hasKey && !moved;
   const missing = (chosen?.needsKey === true && !hasKey && !typed) || (open && !place.trim());
   const testing = state === 'testing';
 
   const startAgain = () => { setState('idle'); setProblem(null); };
   const pickProvider = (id: string) => {
-    if (id === provider) return;
+    if (id === provider || testing) return;
     startAgain();
     setKey('');
     setAddress(undefined);
@@ -88,18 +97,26 @@ export function KeyDialog() {
     if (missing || testing) return;
     setState('testing');
     setProblem(null);
-    if (open && place.trim() !== addresses[provider]) await changeAi({ addresses: { ...addresses, [provider]: place.trim() } });
+    if (moved) {
+      const kept = await changeAi({ addresses: { ...addresses, [provider]: place.trim() } });
+      if (!here.current) return;
+      // Without the new address, the key would go to the one from before.
+      if (!kept) { setState('idle'); return; }
+      setAddress(undefined);
+    }
     const found = typed ? await saveKey(key, keep && canKeepKey) : await listModels();
+    if (!here.current) return;
     setState(found ? 'idle' : 'works');
     setProblem(found);
     if (found) return;
     setKey('');
-    say(t(get().ai.ready ? (wantsKey ? 'key.ok' : 'key.works') : 'key.pick'));
-    if (get().ai.ready) chooseWho('ai');
+    const { ai } = get();
+    say(t(ai.ready ? (wantsKey && ai.hasKey ? 'key.ok' : 'key.works') : 'key.pick'));
+    if (ai.ready) chooseWho('ai');
   };
   const pickModel = async (model: string) => {
     await changeAi({ models: { ...get().settings.ai.models, [provider]: model } });
-    if (get().ai.ready) chooseWho('ai');
+    if (here.current && get().ai.ready) chooseWho('ai');
   };
   const remove = async () => {
     await forgetKey();
@@ -112,7 +129,7 @@ export function KeyDialog() {
       title={t('key.title')} className="key-dialog" onClose={close}
       foot={(
         <>
-          {hasKey && <Button kind="ghost" onClick={() => void remove()}>{t('key.remove')}</Button>}
+          {saved && <Button kind="ghost" disabled={testing} onClick={() => void remove()}>{t('key.remove')}</Button>}
           <span className="grow" />
           {state === 'works'
             ? <Button kind="ink" icon="check" disabled={!ready} onClick={close}>{t('key.done')}</Button>
@@ -126,14 +143,14 @@ export function KeyDialog() {
       )}
     >
       <p className="lead">{t('key.sub')}</p>
-      <Providers onPick={pickProvider} />
+      <Providers disabled={testing} onPick={pickProvider} />
       {!wantsKey && <Note icon="cpu" tone="ok">{t('key.local')}</Note>}
       {open && (
         <label className="lbl">
           <span>{t('key.address')}</span>
           <input
             className="field mono" type="url" spellCheck={false} autoComplete="off" placeholder="http://localhost:8080/v1"
-            value={place} onKeyDown={onEnter} onChange={({ target }) => { startAgain(); setAddress(target.value); }}
+            value={place} readOnly={testing} onKeyDown={onEnter} onChange={({ target }) => { startAgain(); setAddress(target.value); }}
           />
         </label>
       )}
@@ -145,7 +162,7 @@ export function KeyDialog() {
           </span>
           <input
             id="ai-key" data-autofocus className="field mono" type="password" spellCheck={false} autoComplete="off" value={key}
-            placeholder={hasKey ? t('key.saved') : undefined} onKeyDown={onEnter} onChange={({ target }) => { startAgain(); setKey(target.value); }}
+            placeholder={saved ? t('key.saved') : undefined} readOnly={testing} onKeyDown={onEnter} onChange={({ target }) => { startAgain(); setKey(target.value); }}
           />
           {canKeepKey
             ? <Check on={keep} onChange={setKeep}>{t('key.keep')}<span className="small">{t(`key.vault.${platform()}`)}</span></Check>
@@ -154,7 +171,7 @@ export function KeyDialog() {
       )}
       <Models onPick={(model) => void pickModel(model)} />
       {problem && <Note icon="warning" tone="danger">{texts.failure(problem)}</Note>}
-      {state === 'works' && <Note icon="check" tone="ok">{t(!ready ? 'key.pick' : wantsKey ? 'key.ok' : 'key.works')}</Note>}
+      {state === 'works' && <Note icon="check" tone="ok">{t(!ready ? 'key.pick' : wantsKey && hasKey ? 'key.ok' : 'key.works')}</Note>}
     </Dialog>
   );
 }

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { connectBridge } from '../service';
@@ -144,6 +144,94 @@ describe('the provider', () => {
     await press('Testar e salvar');
     expect(service.requests('saveSettings').at(-1)?.settings.ai.addresses).toEqual({ other: 'http://10.0.0.2:8080/v1' });
     expect(service.requests('aiModels')).toHaveLength(1);
+  });
+});
+
+describe('the key of another address', () => {
+  const FIRST = 'https://ai-one.example/v1';
+  const saved = () => screen.queryByPlaceholderText('Já guardada. Cole outra para trocar.');
+  const address = () => screen.getByLabelText('Endereço');
+
+  beforeEach(() => {
+    // The Rust side keeps a key for one address, and has none for any other.
+    ai = { ...ai, provider: 'other', model: 'model-1', hasKey: true, ready: true };
+    set((state) => ({ ai, settings: { ...state.settings, ai: { ...state.settings.ai, provider: 'other', models: { other: 'model-1' }, addresses: { other: FIRST } } } }));
+    service.answers.ai = () => ({ ...ai, hasKey: get().settings.ai.addresses['other'] === FIRST });
+  });
+
+  test('is not told as already saved while a new address is written, nor after it is kept', async () => {
+    render(<KeyDialog />);
+    expect(saved()).toBeVisible();
+    await userEvent.clear(address());
+    await userEvent.type(address(), 'https://ai-two.example/v1');
+    expect(saved()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remover chave' })).toBeNull();
+
+    service.answers.aiModels = fails('ai.wrongKey');
+    await press('Testar e salvar');
+    expect(saved()).toBeNull();
+    expect(screen.getByText(/O provedor recusou a chave/)).toBeVisible();
+    expect(screen.getByLabelText('Chave, se precisar')).toHaveValue('');
+  });
+
+  test('is still there when the person goes back to its address', async () => {
+    render(<KeyDialog />);
+    await userEvent.type(address(), '/');
+    expect(saved()).toBeNull();
+    await userEvent.type(address(), '{Backspace}');
+    expect(saved()).toBeVisible();
+  });
+
+  test('does not work when there is none', async () => {
+    render(<KeyDialog />);
+    await userEvent.type(address(), '/');
+    await press('Testar e salvar');
+    expect(screen.queryByText('Chave funcionando')).toBeNull();
+    expect(screen.getByText('Conexão funcionando')).toBeVisible();
+  });
+
+  test('is not sent anywhere when the new address could not be kept', async () => {
+    service.answers.saveSettings = fails('settings.notSaved');
+    render(<KeyDialog />);
+    await userEvent.type(address(), '/');
+    await userEvent.type(screen.getByLabelText('Chave, se precisar'), 'secret');
+    await press('Testar e salvar');
+    expect(service.requests('setAiKey')).toEqual([]);
+    expect(service.requests('aiModels')).toEqual([]);
+    expect(button('Testar e salvar')).toBeEnabled();
+  });
+});
+
+describe('during the test', () => {
+  let answer: () => void;
+
+  beforeEach(async () => {
+    service.answers.aiModels = () => new Promise((resolve) => { answer = () => { resolve(MODELS); }; });
+    patch('suggestion', { by: 'rules', state: 'ready' });
+    render(<KeyDialog />);
+    await userEvent.type(key(), 'secret');
+    await press('Testar e salvar');
+  });
+
+  test('the provider and the key stay as they are', async () => {
+    expect(screen.getByRole('radio', { name: /Here/ })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole('radiogroup'), { key: 'ArrowRight' });
+    await userEvent.type(key(), 'more');
+    expect(key()).toHaveValue('secret');
+    expect(button('Remover chave')).toBeDisabled();
+    await act(async () => { answer(); await settle(); });
+    expect(service.requests('saveSettings')).toEqual([]);
+    expect(get()).toMatchObject({ ai: { provider: 'one' }, models: MODELS });
+    expect(screen.getByRole('radio', { name: /Here/ })).toBeEnabled();
+  });
+
+  test('closing means that nothing else is chosen', async () => {
+    await press('Cancelar');
+    cleanup();
+    // The dialog may be open again by the time the answer comes.
+    set({ dialog: 'key' });
+    await act(async () => { answer(); await settle(); });
+    expect(get().suggestion).toMatchObject({ by: 'rules', state: 'ready' });
   });
 });
 

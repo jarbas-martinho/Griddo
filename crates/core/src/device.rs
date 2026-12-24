@@ -115,9 +115,39 @@ pub struct InstalledApp {
     /// Size of the app itself, in bytes. Its data takes longer to measure and comes from
     /// [`DeviceSession::data_sizes`].
     pub app_bytes: Option<u64>,
+    /// App Store genres by number, the main one first, such as 6015 for Finance.
+    pub genres: Vec<u32>,
+}
+
+/// The only parts of `iTunesMetadata` that Griddo reads.
+///
+/// The rest of it says who bought the app and when. Listing the fields here means that serde
+/// skips over the others without keeping them.
+#[derive(Default, Deserialize)]
+struct StoreMetadata {
+    #[serde(rename = "genreId")]
+    genre: Option<u32>,
+    #[serde(rename = "secondaryGenreId")]
+    secondary_genre: Option<u32>,
 }
 
 impl InstalledApp {
+    /// What to ask `installation_proxy` for (`ReturnAttributes`), and nothing beyond it.
+    pub const ATTRIBUTES: &[&str] = &[
+        "ApplicationType",
+        "CFBundleDisplayName",
+        "CFBundleIdentifier",
+        "CFBundleName",
+        "CFBundleShortVersionString",
+        "CFBundleVersion",
+        "IsDemotedApp",
+        "StaticDiskUsage",
+        "iTunesMetadata",
+    ];
+
+    /// The same for [`InstalledApp::data_bytes_from`].
+    pub const DATA_ATTRIBUTES: &[&str] = &["CFBundleIdentifier", "DynamicDiskUsage"];
+
     /// Reads one entry of the `installation_proxy` reply (`Lookup` or `Browse`).
     ///
     /// Offloaded apps only come in the reply when the request has `ShowPlaceholders`.
@@ -146,6 +176,7 @@ impl InstalledApp {
             source,
             offloaded,
             app_bytes: bytes(attributes, "StaticDiskUsage"),
+            genres: genres(attributes),
         })
     }
 
@@ -153,6 +184,17 @@ impl InstalledApp {
     pub fn data_bytes_from(attributes: &Dictionary) -> Option<u64> {
         bytes(attributes, "DynamicDiskUsage")
     }
+}
+
+/// `iTunesMetadata` comes as a property list inside another.
+fn genres(attributes: &Dictionary) -> Vec<u32> {
+    let metadata: StoreMetadata = attributes
+        .get("iTunesMetadata")
+        .and_then(Value::as_data)
+        .and_then(|bytes| plist::from_bytes(bytes).ok())
+        .unwrap_or_default();
+    let genres = [metadata.genre, metadata.secondary_genre];
+    genres.into_iter().flatten().collect()
 }
 
 fn bytes(attributes: &Dictionary, key: &str) -> Option<u64> {

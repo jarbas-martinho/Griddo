@@ -34,6 +34,7 @@ fn reads_an_app_from_the_installation_list() {
             source: AppSource::User,
             offloaded: false,
             app_bytes: Some(50_000),
+            genres: vec![],
         }
     );
 }
@@ -48,6 +49,42 @@ fn knows_the_apps_that_ios_took_away_to_free_space() {
     .unwrap();
 
     assert!(app.offloaded);
+}
+
+#[test]
+fn reads_only_the_genres_out_of_the_store_metadata() {
+    let app = |metadata: Value| {
+        let mut bytes = Vec::new();
+        metadata.to_writer_binary(&mut bytes).unwrap();
+        let app = read(dict([
+            ("CFBundleIdentifier", text("com.example.bank")),
+            ("iTunesMetadata", Value::Data(bytes)),
+        ]));
+        app.unwrap()
+    };
+    let number = |number: u32| Value::Integer(number.into());
+    let bought = app(dict([
+        (
+            "com.apple.iTunesStore.downloadInfo",
+            dict([("accountInfo", dict([("AppleID", text("ana@example.com"))]))]),
+        ),
+        ("genre", text("Finan\u{ad}ças")),
+        ("genreId", number(6015)),
+        ("secondaryGenreId", number(6000)),
+        ("subgenres", Value::Array(vec![])),
+    ]));
+
+    assert_eq!(bought.genres, [6015, 6000]);
+    assert!(!format!("{bought:?}").contains("ana@example.com"));
+    assert_eq!(app(dict([("genreId", number(6002))])).genres, [6002]);
+    assert!(app(dict([])).genres.is_empty());
+    assert!(app(dict([("genreId", text("6002"))])).genres.is_empty());
+}
+
+#[test]
+fn listing_the_apps_does_not_wait_for_the_size_of_the_data() {
+    assert!(!InstalledApp::ATTRIBUTES.contains(&"DynamicDiskUsage"));
+    assert!(InstalledApp::DATA_ATTRIBUTES.contains(&"DynamicDiskUsage"));
 }
 
 #[test]

@@ -33,7 +33,8 @@ O que cada lado garante:
 4. **`Ok` em uma gravação só diz que o iPhone recebeu o pedido.** O núcleo lê as telas outra vez e compara. Com a tela bloqueada, `write_icon_state()` devolve `DeviceError::Locked` sem enviar nada.
 5. **Cada iPhone aparece uma vez.** Quando o mesmo aparelho responde por cabo e por Wi-Fi, vale o cabo.
 6. **Medir dados é lento.** `apps()` traz tudo menos o tamanho dos dados. `data_sizes()` mede os dados de alguns apps por vez, e a interface preenche a lista aos poucos.
-7. **O UDID é dado pessoal.** `DeviceId` mostra só o final nos registros.
+7. **Pedir só o que se usa.** `InstalledApp::ATTRIBUTES` lista o que pedir ao `installation_proxy`. O `iTunesMetadata` traz também dados da conta Apple de quem comprou o app: o núcleo lê os números de gênero e descarta o resto, sem guardar nem registrar.
+8. **O UDID é dado pessoal.** `DeviceId` mostra só o final nos registros.
 
 Dois auxiliares do núcleo evitam trabalho repetido em `crates/device`:
 

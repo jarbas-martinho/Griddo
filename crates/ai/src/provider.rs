@@ -143,6 +143,13 @@ impl AiSettings {
     }
 }
 
+/// Whether requests go straight to the address, whatever the proxy of the system. What is for this
+/// computer or for the house may have no encryption, and the person was told that it stays there.
+pub(crate) fn needs_no_proxy(address: &str) -> bool {
+    let url = Url::parse(address);
+    url.is_ok_and(|url| url.host().is_some_and(|host| is_nearby(&host)))
+}
+
 /// Whether the address is this computer or one in the same house.
 fn is_nearby(host: &Host<&str>) -> bool {
     match host {

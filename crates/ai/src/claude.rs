@@ -19,7 +19,7 @@ use crate::{
     assistant::{
         AiError, Answer, ApiKey, Assistant, ModelChoice, Picture, Question, Tokens, listing,
     },
-    provider::{AiSettings, Effort},
+    provider::{AiSettings, Effort, needs_no_proxy},
 };
 
 /// Lets the API pick another model when the chosen one declines a harmless question.
@@ -40,13 +40,15 @@ impl Claude {
         timeout: Duration,
     ) -> Result<Client, AiError> {
         // A redirect could take the names of the apps to a place that nobody chose.
-        Client::builder()
+        let mut client = Client::builder()
             .api_key(key.reveal())
             .base_url(address)
             .timeout(timeout)
-            .max_redirects(0)
-            .build()
-            .map_err(|_| AiError::BadAddress)
+            .max_redirects(0);
+        if needs_no_proxy(address) {
+            client = client.no_proxy();
+        }
+        client.build().map_err(|_| AiError::BadAddress)
     }
 
     pub(crate) fn new(client: Client, model: Option<String>, settings: &AiSettings) -> Self {

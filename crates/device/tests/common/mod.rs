@@ -284,7 +284,7 @@ pub fn offloaded_icon(bundle_id: &str, name: &str) -> Value {
 }
 
 /// A widget as iOS 27 tells it. It has the list that folders have, but empty.
-fn widget(app: &str, kind: &str, size: &str, id: &str) -> Value {
+pub fn widget(app: &str, kind: &str, size: &str, id: &str) -> Value {
     Value::Dictionary(dict([
         ("allowsExternalSuggestions", Value::Boolean(true)),
         ("allowsSuggestions", Value::Boolean(true)),
@@ -299,8 +299,15 @@ fn widget(app: &str, kind: &str, size: &str, id: &str) -> Value {
     ]))
 }
 
+/// The same widget, or stack, after the person chose something in it.
+pub fn chosen(widget: Value, choice: &str) -> Value {
+    let mut fields = widget.into_dictionary().unwrap();
+    fields.insert("userSelectedElementIdentifier".into(), text(choice));
+    Value::Dictionary(fields)
+}
+
 /// Widgets of these apps, one over the other in the same place.
-fn widget_stack(apps: &[&str], size: &str, id: &str) -> Value {
+pub fn widget_stack(apps: &[&str], size: &str, id: &str) -> Value {
     let element = |(index, app): (usize, &&str)| {
         Value::Dictionary(dict([
             ("bundleIdentifier", text(&format!("{app}.WidgetExtension"))),
@@ -344,6 +351,10 @@ pub fn sample_screens() -> Value {
         ],
         vec![
             widget("com.example.notes", "Latest", "small", "WIDGET-1"),
+            chosen(
+                widget("com.example.notes", "Latest", "small", "WIDGET-2"),
+                "CHOICE-2",
+            ),
             widget_stack(
                 &["com.example.notes", "com.example.game"],
                 "medium",
@@ -701,7 +712,7 @@ async fn springboard(stream: &mut impl Wire, world: &World) {
                     // the request without saying so.
                     let refused = matches!(phone.write_reply, WriteReply::Refusal(_));
                     if !phone.locked && !refused && !has_fractions(screens) {
-                        phone.screens = screens.clone();
+                        phone.screens = kept(screens.clone());
                     }
                     phone.write_reply
                 };
@@ -727,6 +738,24 @@ async fn springboard(stream: &mut impl Wire, world: &World) {
         };
         write(stream, &reply).await;
     }
+}
+
+/// What the iPhone keeps of the screens that it takes.
+///
+/// It tells what was chosen in a widget in one field and looks for it in another. When the
+/// widget comes without the second one, the choice is gone.
+fn kept(mut screens: Value) -> Value {
+    let items = screens.as_array_mut().unwrap().iter_mut();
+    let items = items.flat_map(|list| list.as_array_mut().unwrap());
+    for item in items.filter_map(Value::as_dictionary_mut) {
+        if item.contains_key("widgetIdentifier") {
+            item.remove("userSelectedElementIdentifier");
+            if let Some(choice) = item.remove("uniqueIdentifier") {
+                item.insert("userSelectedElementIdentifier".into(), choice);
+            }
+        }
+    }
+    screens
 }
 
 fn picture(png: Option<Vec<u8>>) -> Value {

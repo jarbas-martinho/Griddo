@@ -7,8 +7,9 @@ mod common;
 use std::{sync::Arc, time::Duration};
 
 use common::{
-    ANOTHER_UDID, BATTERY, FakeUsb, PRODUCTIVITY, TOTAL_SPACE, WriteReply, app_icon,
-    offloaded_icon, phone_id, quick_config, sample_screens, screens, whole,
+    ANOTHER_UDID, BATTERY, FakeUsb, PRODUCTIVITY, TOTAL_SPACE, WriteReply, app_icon, chosen,
+    offloaded_icon, phone_id, quick_config, sample_screens, screens, text, whole, widget,
+    widget_stack,
 };
 use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
@@ -128,7 +129,7 @@ async fn reads_the_screens_exactly_as_they_are() {
 
 #[tokio::test]
 async fn does_not_accept_screens_in_an_unknown_format() {
-    let usb = FakeUsb::with(|phone| phone.screens = common::text("surprise")).await;
+    let usb = FakeUsb::with(|phone| phone.screens = text("surprise")).await;
 
     let error = session(&usb).await.read_icon_state().await.unwrap_err();
 
@@ -310,7 +311,7 @@ async fn writes_the_screens_whatever_the_iphone_says_back() {
 }
 
 #[tokio::test]
-async fn sends_widgets_back_as_they_came() {
+async fn keeps_what_the_person_chose_in_a_widget() {
     let usb = FakeUsb::start().await;
     let session = session(&usb).await;
     let screens = session.read_icon_state().await.unwrap();
@@ -320,6 +321,41 @@ async fn sends_widgets_back_as_they_came() {
     assert_eq!(result.await, Ok(()));
     let state = session.read_icon_state().await.unwrap();
     assert_eq!(state.to_value(), sample_screens());
+}
+
+#[tokio::test]
+async fn keeps_a_choice_that_already_is_where_the_iphone_looks_for_it() {
+    let widget = || widget("com.example.notes", "Latest", "small", "WIDGET-1");
+    let mut both = chosen(widget(), "CHOICE-1");
+    let fields = both.as_dictionary_mut().unwrap();
+    fields.insert("uniqueIdentifier".into(), text("CHOICE-2"));
+    let usb = FakeUsb::start().await;
+    let session = session(&usb).await;
+
+    let result = session.write_icon_state(approved(screens(vec![vec![], vec![both]])));
+
+    assert_eq!(result.await, Ok(()));
+    let state = session.read_icon_state().await.unwrap();
+    let expected = screens(vec![vec![], vec![chosen(widget(), "CHOICE-2")]]);
+    assert_eq!(state.to_value(), expected);
+}
+
+#[tokio::test]
+async fn does_not_take_the_widget_on_top_of_a_stack_for_a_choice() {
+    let stack = widget_stack(
+        &["com.example.notes", "com.example.game"],
+        "medium",
+        "STACK-1",
+    );
+    let before = screens(vec![vec![], vec![chosen(stack, "STACK-1-1")]]);
+    let usb = FakeUsb::start().await;
+    let session = session(&usb).await;
+
+    let result = session.write_icon_state(approved(before.clone())).await;
+
+    assert_eq!(result, Ok(()));
+    let state = session.read_icon_state().await.unwrap();
+    assert_eq!(state.to_value(), before);
 }
 
 #[tokio::test]

@@ -21,6 +21,11 @@ use crate::{
 /// The way of describing the screens that includes widgets, asked for when reading and writing.
 const SCREENS_FORMAT: Option<&str> = Some("2");
 
+/// The field where a widget tells what the person chose in it, such as a city, and the one where
+/// the iPhone looks for that choice when it takes new screens.
+const CHOICE_TOLD: &str = "userSelectedElementIdentifier";
+const CHOICE_TAKEN: &str = "uniqueIdentifier";
+
 /// Where the iPhone keeps what it tells about its battery and its storage.
 const BATTERY: &str = "com.apple.mobile.battery";
 const STORAGE: &str = "com.apple.disk_usage";
@@ -131,7 +136,8 @@ impl DeviceSession for UsbSession {
         let _reads = self.screens.stop().await;
         let mut screens: SpringBoardServicesClient = self.link.open().await?;
         self.link.require_unlocked().await?;
-        let state = write.into_state().to_value();
+        let mut state = write.into_state().to_value();
+        repeat_widget_choices(&mut state);
         ask(
             config.request_timeout,
             screens.set_icon_state_with_version(state, SCREENS_FORMAT),
@@ -201,6 +207,24 @@ impl DeviceSession for UsbSession {
             })
         })
         .await
+    }
+}
+
+/// Puts what the person chose in each widget where the iPhone will look for it. Without this, the
+/// widget goes back to what it showed when it was new.
+///
+/// Stacks are left alone: there the same field tells which widget is on top, and each widget
+/// inside already comes with its choice in the right place.
+fn repeat_widget_choices(screens: &mut Value) {
+    let lists = screens.as_array_mut().into_iter().flatten();
+    let items = lists.filter_map(Value::as_array_mut).flatten();
+    for item in items.filter_map(Value::as_dictionary_mut) {
+        if item.contains_key("elements") || item.contains_key(CHOICE_TAKEN) {
+            continue;
+        }
+        if let Some(choice) = item.get(CHOICE_TOLD).cloned() {
+            item.insert(CHOICE_TAKEN.into(), choice);
+        }
     }
 }
 

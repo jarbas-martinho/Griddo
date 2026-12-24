@@ -1,0 +1,71 @@
+# A tag such as v0.1.0 becomes a draft of a release, which a person reads, tries and publishes.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# A release that has started goes to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    name: The tag is the version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node scripts/check-versions.mjs "$GITHUB_REF_NAME"
+
+  # The signing happens there, in the step that builds (see the comment in installers.yml).
+  installers:
+    name: Installers
+    needs: version
+    uses: ./.github/workflows/installers.yml
+    with:
+      # What people install comes only from the sources of the tag.
+      cached: false
+
+  draft:
+    name: Draft of the release
+    needs: installers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installers-*
+          path: downloaded
+      - name: Gather the installers and their sums
+        run: |
+          mkdir release
+          find downloaded -type f -exec mv -n -t release {} +
+          cd release
+          for kind in exe msi deb rpm AppImage; do
+            compgen -G "*.$kind" > /dev/null || { echo "::error::There is no .$kind"; exit 1; }
+          done
+          test "$(compgen -G "*.dmg" | wc -l)" -eq 2 || { echo "::error::Each Mac needs its .dmg"; exit 1; }
+          sha256sum -- * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+          cat SHA256SUMS.txt
+      - name: Make the draft
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag \
+            --title "Griddo ${GITHUB_REF_NAME#v}" \
+            --notes "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/CHANGELOG.md"

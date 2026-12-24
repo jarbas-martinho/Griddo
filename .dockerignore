@@ -1,0 +1,35 @@
+# Version control and the automatic builds
+.git
+.github
+
+# What is built again inside the image
+**/node_modules
+**/dist
+**/target
+**/coverage
+**/playwright-report
+**/test-results
+apps/desktop/src-tauri/gen
+
+# Settings and secrets of whoever builds
+**/.npmrc
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+
+# Home screens and backups read from a real iPhone never go into an image
+**/*.plist
+!**/tests/fixtures/*.plist
+!apps/desktop/src-tauri/*.plist
+
+# The files of Docker and of the editors
+.dockerignore
+Dockerfile
+compose.yaml
+.idea
+.vscode
+**/.DS_Store
+**/Thumbs.db

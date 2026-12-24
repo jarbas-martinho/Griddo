@@ -1,0 +1,43 @@
+# One request a week for the small updates of each kind, and another one for the big ones.
+version: 2
+
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    groups:
+      # Its version is exact because the API changes in every one, so it comes alone.
+      idevice:
+        patterns: [idevice]
+      rust:
+        patterns: ["*"]
+        exclude-patterns: [idevice]
+        update-types: [minor, patch]
+      rust-major:
+        patterns: ["*"]
+        exclude-patterns: [idevice]
+        update-types: [major]
+
+  - package-ecosystem: npm
+    directory: /apps/desktop
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    groups:
+      interface:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      interface-major:
+        patterns: ["*"]
+        update-types: [major]
+
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/rust]
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]

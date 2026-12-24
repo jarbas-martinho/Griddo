@@ -1,6 +1,6 @@
 //! What an iPhone does to its own screens.
 
-use griddo_core::{check::problems, grid::GridSpec, raw::RawIconState, snapshot::Snapshot};
+use griddo_core::{check::problems, grid::GridSpec, order, raw::RawIconState, snapshot::Snapshot};
 use plist::{Dictionary, Value};
 
 /// Drops empty screens, folders and folder pages, which an iPhone does not keep.
@@ -48,6 +48,15 @@ pub(crate) fn with_icons_at_the_end(
             lists
         })
     })
+}
+
+/// Lists each screen by row and column, whatever the order in which things arrived.
+pub(crate) fn as_listed(screens: &RawIconState, grid: &GridSpec) -> RawIconState {
+    let snapshot = Snapshot::from_raw(screens);
+    let layout = order::as_listed(snapshot.layout(), &snapshot, grid);
+    snapshot
+        .compose(&layout)
+        .unwrap_or_else(|_| screens.clone())
 }
 
 /// Gives every widget an identifier that it did not have before.

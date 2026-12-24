@@ -89,6 +89,66 @@ fn free_places_that_are_apart_do_not_hold_a_widget() {
 }
 
 #[test]
+fn a_screen_is_listed_by_row_and_column() {
+    let grid = GridSpec::default();
+    let [icon, small, medium] = [GridSize::Icon, GridSize::Small, GridSize::Medium];
+
+    // As measured on an iPhone: the app fills a gap, so it comes before the widget after it.
+    let order = grid.listed_order([&small, &medium, &icon, &medium]);
+    assert_eq!(order, Some(vec![0, 2, 1, 3]));
+    let order = grid.listed_order([&medium, &small, &medium, &icon]);
+    assert_eq!(order, Some(vec![0, 1, 3, 2]));
+
+    // Nobody can tell what a screen looks like when something has no place on it.
+    assert_eq!(
+        grid.listed_order([&icon, &GridSize::Other("huge".into())]),
+        None
+    );
+}
+
+/// Every list of sizes that takes up to this many places.
+fn every_list(places: usize, grid: &GridSpec) -> Vec<Vec<GridSize>> {
+    let sizes = [
+        GridSize::Icon,
+        GridSize::Small,
+        GridSize::Medium,
+        GridSize::Large,
+        GridSize::ExtraLarge,
+    ];
+    let mut lists = vec![Vec::new()];
+    for size in &sizes {
+        let slots = grid.span(size).map_or(usize::MAX, Span::slots);
+        if let Some(left) = places.checked_sub(slots) {
+            let mut longer = every_list(left, grid);
+            for list in &mut longer {
+                list.push(size.clone());
+            }
+            lists.append(&mut longer);
+        }
+    }
+    lists
+}
+
+#[test]
+fn listing_a_screen_by_row_and_column_moves_nothing() {
+    for rows in [5, 6] {
+        let grid = GridSpec {
+            rows,
+            ..GridSpec::default()
+        };
+        for sizes in every_list(grid.page_slots(), &grid) {
+            let Some(order) = grid.listed_order(&sizes) else {
+                continue;
+            };
+            let cells = grid.arrange(&sizes);
+            let listed: Vec<_> = order.iter().map(|&index| cells[index]).collect();
+            let arranged = grid.arrange(order.iter().map(|&index| &sizes[index]));
+            assert_eq!(arranged, listed, "{sizes:?}");
+        }
+    }
+}
+
+#[test]
 fn an_unknown_widget_size_never_counts_as_fitting() {
     let grid = GridSpec::default();
 

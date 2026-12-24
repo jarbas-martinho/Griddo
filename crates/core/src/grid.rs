@@ -148,6 +148,20 @@ impl GridSpec {
             .collect()
     }
 
+    /// The order in which the iPhone lists these items once they are on a screen: by row and then
+    /// by column. An icon that fills a gap comes before the widget that left it there.
+    ///
+    /// `None` when something has no place, because then nobody can tell what the screen looks like.
+    pub fn listed_order<'a>(
+        &self,
+        sizes: impl IntoIterator<Item = &'a GridSize>,
+    ) -> Option<Vec<usize>> {
+        let cells: Vec<Cell> = self.arrange(sizes).into_iter().collect::<Option<_>>()?;
+        let mut order: Vec<usize> = (0..cells.len()).collect();
+        order.sort_by_key(|&index| (cells[index].row, cells[index].column));
+        Some(order)
+    }
+
     /// Whether all the items fit together on one screen.
     pub fn fits<'a>(&self, sizes: impl IntoIterator<Item = &'a GridSize>) -> bool {
         self.arrange(sizes).iter().all(Option::is_some)

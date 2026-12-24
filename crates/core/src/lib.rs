@@ -18,6 +18,7 @@ pub mod grid;
 pub mod item;
 pub mod layout;
 pub mod matcher;
+pub mod order;
 pub mod organize;
 pub mod protect;
 pub mod raw;

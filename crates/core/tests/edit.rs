@@ -11,6 +11,7 @@ use griddo_core::{
     grid::GridSpec,
     item::ItemId,
     layout::{Entry, FolderId, Layout},
+    order::as_listed,
     snapshot::Snapshot,
 };
 use plist::Value;
@@ -470,6 +471,59 @@ fn a_whole_new_layout_is_refused_when_it_loses_an_item() {
     assert!(!draft.is_changed());
 }
 
+/// A small widget with an app beside it, and then a wide widget and another app.
+fn with_a_gap() -> Draft {
+    let widgets = [("S", "small"), ("M", "medium")];
+    let [small, medium] = widgets.map(|(id, size)| widget(id, "a", "kind", size));
+    let page = vec![small, app("a", "App"), medium, app("b", "App")];
+    let snapshot = Snapshot::from_raw(&state(vec![vec![app("d", "App")], page]));
+    Draft::new(snapshot, GridSpec::default())
+}
+
+#[test]
+fn a_draft_lists_each_screen_as_the_iphone_will() {
+    let mut draft = with_a_gap();
+
+    // The place of `b` on the list says that it comes after the wide widget, but it fits before.
+    assert_eq!(draw(draft.layout()), "d | widget:S a b widget:M");
+    assert!(!draft.is_changed());
+
+    let to = Place::Screen {
+        screen: 0,
+        index: 9,
+    };
+    draft.apply(&move_to(vec![item("d")], to)).unwrap();
+    assert_eq!(draw(draft.layout()), " | widget:S a b d widget:M");
+    assert!(draft.is_changed());
+}
+
+#[test]
+fn a_change_that_moves_nothing_on_the_screen_is_not_a_step() {
+    let mut draft = with_a_gap();
+    let to = Place::Screen {
+        screen: 0,
+        index: 9,
+    };
+
+    draft.apply(&move_to(vec![item("b")], to)).unwrap();
+
+    assert!(!draft.is_changed() && !draft.can_undo());
+}
+
+#[test]
+fn a_screen_with_a_widget_of_an_unknown_size_keeps_its_order() {
+    let widgets = [("S", "small"), ("N", "new"), ("M", "medium")];
+    let [small, new, medium] = widgets.map(|(id, size)| widget(id, "a", "kind", size));
+    let page = vec![small, new, medium, app("a", "App"), app("b", "App")];
+    let snapshot = Snapshot::from_raw(&state(vec![vec![], page]));
+    let mut draft = Draft::new(snapshot, GridSpec::default());
+
+    assert_eq!(draw(draft.layout()), " | widget:S widget:N widget:M a b");
+    let dock = Place::Dock { index: 0 };
+    draft.apply(&move_to(vec![item("a")], dock)).unwrap();
+    assert_eq!(draw(draft.layout()), "a | widget:S widget:N widget:M b");
+}
+
 const APPS: &[&str] = &["d0", "d1", "a0", "a1", "a2", "f0", "f1", "f2", "b0", "c0"];
 
 fn any_edit() -> impl Strategy<Value = Edit> {
@@ -537,6 +591,8 @@ proptest! {
             });
             prop_assert_eq!(draft.problems(), []);
             prop_assert!(draft.snapshot().check_items(draft.layout()).is_ok());
+            let listed = as_listed(draft.layout(), draft.snapshot(), draft.grid());
+            prop_assert_eq!(draft.layout(), &listed);
         }
     }
 }

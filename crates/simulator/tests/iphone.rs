@@ -8,8 +8,8 @@ use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
     check::problems,
     device::{Connection, DeviceError, DeviceGateway, DeviceId, DeviceSession, Readiness},
-    item::{ItemId, ItemKind},
-    layout::Layout,
+    item::{GridSize, ItemId, ItemKind},
+    layout::{Entry, Layout},
     raw::RawIconState,
     snapshot::Snapshot,
 };
@@ -96,6 +96,33 @@ async fn shows_the_screens_that_were_written() {
     write(&iphone, screens.clone()).await.unwrap();
 
     assert_eq!(iphone.read_icon_state().await.unwrap(), screens);
+}
+
+#[tokio::test]
+async fn answers_with_each_screen_by_row_and_column() {
+    let iphone = settled().await;
+    let snapshot = Snapshot::from_raw(&iphone.screens());
+    let of_size = |size: GridSize| {
+        let mut items = snapshot.items().filter(move |item| *item.size() == size);
+        Entry::item(items.next().unwrap().id().clone())
+    };
+    let [small, wide] = [GridSize::Small, GridSize::Medium].map(of_size);
+    let app = Entry::item(ItemId::new("app:com.apple.mobilesafari"));
+    let mut layout = snapshot.layout().clone();
+    let lists = std::iter::once(&mut layout.dock).chain(&mut layout.pages);
+    for list in lists {
+        list.retain(|entry| ![&small, &wide, &app].contains(&entry));
+    }
+    let sent = vec![small.clone(), wide.clone(), app.clone()];
+    layout.pages.insert(0, sent);
+
+    write(&iphone, snapshot.compose(&layout).unwrap())
+        .await
+        .unwrap();
+
+    let after = Snapshot::from_raw(&iphone.screens());
+    // The app fits beside the small widget.
+    assert_eq!(after.layout().pages[0], [small, app, wide]);
 }
 
 #[tokio::test]

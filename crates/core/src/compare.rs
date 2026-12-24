@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     carry::{match_items, with_ids},
-    item::{ItemId, ItemKind},
+    item::{Item, ItemId, ItemKind},
     layout::{Entry, Folder, FolderId, Layout},
     snapshot::Snapshot,
 };
@@ -180,15 +180,21 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
     }
 }
 
-/// The new icons of apps that come after everything else, on the last screen or on others that
-/// were created for them.
+/// The new icons of apps that were put after everything else, on the last screen or on others
+/// that were created for them.
+///
+/// They may still be listed before a widget, when there was a gap to fill. Nothing else can come
+/// after them, because it would have filled that gap first.
 fn new_apps_at_the_end(screens: &Snapshot, is_new: impl Fn(&ItemId) -> bool) -> Vec<ItemId> {
-    let entries = screens.layout().pages.iter().flatten().rev();
-    let items = entries.map_while(|entry| match entry {
-        Entry::Item { id } if is_new(id) => screens.item(id),
-        _ => None,
-    });
-    let apps = items.take_while(|item| item.kind() == ItemKind::App);
+    let item = |entry: &Entry| match entry {
+        Entry::Item { id } => screens.item(id),
+        Entry::Folder(_) => None,
+    };
+    let entries = screens.layout().pages.iter().flatten().rev().map(item);
+    let was_a_widget = |item: &Item| item.kind().is_widget() && !is_new(item.id());
+    let last = entries.filter(|item| !item.is_some_and(was_a_widget));
+    let is_new_app = |item: &&Item| item.kind() == ItemKind::App && is_new(item.id());
+    let apps = last.map_while(|item| item.filter(is_new_app));
     let mut ids: Vec<ItemId> = apps.map(|item| item.id().clone()).collect();
     ids.reverse();
     ids

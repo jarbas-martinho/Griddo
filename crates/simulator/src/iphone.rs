@@ -281,6 +281,7 @@ impl State {
         }
         let library = std::mem::take(&mut self.library);
         screens = screens::with_icons_at_the_end(&screens, library, grid);
+        screens = screens::as_listed(&screens, grid);
         match self.reads_until_shown() {
             0 => self.screens = screens,
             reads => self.pending = Some((screens, reads)),

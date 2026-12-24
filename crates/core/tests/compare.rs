@@ -41,6 +41,34 @@ fn apps_of_the_library_may_come_after_everything_else() {
 }
 
 #[test]
+fn apps_of_the_library_may_fill_the_gap_before_a_widget() {
+    let [small, wide] = ["small", "medium"].map(|size| widget(size, "a", "kind", size));
+    let [b, c] = ["b", "c"].map(|id| app(id, id));
+    let seen = |page: Vec<Value>, now: Vec<Value>| {
+        let before = Snapshot::from_raw(&state(vec![vec![], page]));
+        outcome(
+            before.layout(),
+            &before,
+            &Snapshot::from_raw(&state(vec![vec![], now])),
+        )
+    };
+
+    let in_a_gap = seen(
+        vec![small.clone(), b.clone(), wide.clone()],
+        vec![small.clone(), b.clone(), c.clone(), wide.clone()],
+    );
+    assert!(in_a_gap.is_as_asked());
+    assert_eq!(in_a_gap.came_back, ids(&["c"]));
+
+    // The other app was there first, so it would have the gap.
+    let before_an_app = seen(
+        vec![small.clone(), b.clone(), wide.clone()],
+        vec![small, c, b, wide],
+    );
+    assert_eq!(before_an_app.unexpected, ids(&["c"]));
+}
+
+#[test]
 fn anything_else_that_appears_is_unexpected() {
     let [a, b, c] = ["a", "b", "c"].map(|id| app(id, id));
 

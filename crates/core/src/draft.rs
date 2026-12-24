@@ -7,15 +7,19 @@ use crate::{
     grid::{Cell, GridSpec},
     item::ItemId,
     layout::{Entry, Layout},
+    order::as_listed,
     repair::repair,
     snapshot::Snapshot,
 };
 
 /// A layout that starts as the iPhone showed it and changes one step at a time.
+///
+/// It is always in the order of [`as_listed`], so that what is sent is also what comes back.
 #[derive(Clone, Debug)]
 pub struct Draft {
     snapshot: Snapshot,
     grid: GridSpec,
+    original: Layout,
     layout: Layout,
     undone: Vec<Layout>,
     past: Vec<Layout>,
@@ -23,8 +27,10 @@ pub struct Draft {
 
 impl Draft {
     pub fn new(snapshot: Snapshot, grid: GridSpec) -> Self {
+        let original = as_listed(snapshot.layout(), &snapshot, &grid);
         Self {
-            layout: snapshot.layout().normalized(),
+            layout: original.clone(),
+            original,
             snapshot,
             grid,
             undone: Vec::new(),
@@ -40,6 +46,11 @@ impl Draft {
         &self.grid
     }
 
+    /// The layout before any change.
+    pub fn original(&self) -> &Layout {
+        &self.original
+    }
+
     pub fn layout(&self) -> &Layout {
         &self.layout
     }
@@ -47,7 +58,7 @@ impl Draft {
     /// Makes one change. It is refused when something would not fit, and then the draft stays as
     /// it was.
     pub fn apply(&mut self, edit: &Edit) -> Result<(), EditError> {
-        self.step_to(self.preview(edit)?.normalized());
+        self.step_to(&self.preview(edit)?);
         Ok(())
     }
 
@@ -70,14 +81,14 @@ impl Draft {
     pub fn apply_making_room(&mut self, edit: &Edit, folder_name: &str) -> Result<(), EditError> {
         let layout = edit::apply(edit, &self.layout, &self.snapshot, &self.grid)?;
         let layout = repair(&layout, &self.snapshot, &self.grid, folder_name)?;
-        self.step_to(layout);
+        self.step_to(&layout);
         Ok(())
     }
 
     /// Replaces the whole layout in one step, such as with a suggestion or a backup.
     pub fn replace(&mut self, layout: &Layout) -> Result<(), CoreError> {
         self.snapshot.check_items(layout)?;
-        self.step_to(layout.normalized());
+        self.step_to(layout);
         Ok(())
     }
 
@@ -111,7 +122,7 @@ impl Draft {
 
     /// Whether writing the draft would change anything on the iPhone.
     pub fn is_changed(&self) -> bool {
-        self.layout != self.snapshot.layout().normalized()
+        self.layout != self.original
     }
 
     /// Where each entry of each screen goes, in the same order. `None` for what does not fit.
@@ -137,7 +148,7 @@ impl Draft {
     /// The iPhone puts the apps that are only in the App Library at the end of the last screen.
     /// When it is full, they go on to a new one.
     pub fn after_a_write<'a>(&self, coming_back: impl IntoIterator<Item = &'a ItemId>) -> Layout {
-        let mut layout = self.layout.normalized();
+        let mut layout = self.layout.clone();
         for id in coming_back {
             let mut last = layout.pages.pop().unwrap_or_default();
             last.push(Entry::item(id.clone()));
@@ -146,7 +157,7 @@ impl Draft {
             layout.pages.push(last);
             layout.pages.extend(on_the_next.map(|entry| vec![entry]));
         }
-        layout.normalized()
+        as_listed(&layout, &self.snapshot, &self.grid)
     }
 
     /// What has to be solved before the draft can be written.
@@ -154,7 +165,8 @@ impl Draft {
         check::problems(&self.snapshot, &self.layout, &self.grid)
     }
 
-    fn step_to(&mut self, layout: Layout) {
+    fn step_to(&mut self, layout: &Layout) {
+        let layout = as_listed(layout, &self.snapshot, &self.grid);
         if layout != self.layout {
             self.past.push(std::mem::replace(&mut self.layout, layout));
             self.undone.clear();

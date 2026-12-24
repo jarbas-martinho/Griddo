@@ -123,7 +123,7 @@ impl Work {
             grid: self.draft.grid().clone(),
             items: snapshot.items().map(|item| self.item_view(item)).collect(),
             library: self.library(),
-            now: self.screens(snapshot.layout().normalized()),
+            now: self.screens(self.draft.original().clone()),
             draft: self.draft_view(),
             copy: self.copy.clone(),
         }

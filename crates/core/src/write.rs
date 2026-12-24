@@ -22,6 +22,7 @@ use crate::{
     grid::GridSpec,
     item::{Item, ItemId, content_hash},
     layout::Layout,
+    order::as_listed,
     raw::RawIconState,
     snapshot::Snapshot,
 };
@@ -51,6 +52,7 @@ impl Default for Patience {
 pub struct Proposal {
     before: Snapshot,
     grid: GridSpec,
+    original: Layout,
     layout: Layout,
     fingerprint: String,
 }
@@ -73,6 +75,7 @@ impl Proposal {
         Ok(Self {
             before,
             grid: draft.grid().clone(),
+            original: draft.original().clone(),
             layout: draft.layout().clone(),
             fingerprint: content_hash(&Value::Array(both.to_vec())),
         })
@@ -88,7 +91,7 @@ impl Proposal {
     }
 
     pub fn changes(&self) -> Vec<Change> {
-        changes(self.before.layout(), &self.layout)
+        changes(&self.original, &self.layout)
     }
 
     /// Widgets, whose settings the iPhone may forget when the screens are written.
@@ -255,6 +258,7 @@ fn on_this_read(proposal: &Proposal, now: &Snapshot) -> Result<Layout, WriteErro
         return Err(WriteError::IphoneChanged);
     }
     let layout = on_read(&proposal.layout, &matches, now);
+    let layout = as_listed(&layout, now, &proposal.grid);
     now.check_items(&layout)?;
     let problems = problems(now, &layout, &proposal.grid);
     if problems.is_empty() {

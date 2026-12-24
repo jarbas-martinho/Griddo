@@ -6,7 +6,7 @@ mod common;
 
 use std::sync::Mutex;
 
-use common::{app, sample};
+use common::{app, sample, stack, state, widget};
 use griddo_core::{
     backup::BackupStore,
     compare::Change,
@@ -15,7 +15,7 @@ use griddo_core::{
     edit::{Edit, Picked, Place},
     grid::GridSpec,
     item::ItemId,
-    layout::FolderId,
+    layout::{Entry, FolderId},
     raw::RawIconState,
     snapshot::Snapshot,
     write::{Patience, Proposal, WriteError, WriteReport, WriteResult, WriteStep, write},
@@ -144,6 +144,30 @@ async fn going_back_to_the_copy_gives_the_same_screens() {
 
     assert_eq!(report.result, WriteResult::Done);
     assert!(day.is_untouched());
+}
+
+#[tokio::test]
+async fn a_screen_with_widgets_is_done_when_it_looks_as_it_was_drawn() {
+    // Measured on an iPhone: each thing goes to the first free place, and the answer comes by row
+    // and column, whatever the order in which things were sent.
+    let [small, wide] = ["small", "medium"].map(|size| widget(size, "a", "kind", size));
+    let stack = stack("wide", "medium", &[("a", "one"), ("b", "two")]);
+    let page = vec![small, app("a", "A"), wide, stack];
+    let mut day = Day::new();
+    day.iphone = SimulatedIphone::with_screens(state(vec![vec![], page]));
+    let snapshot = Snapshot::from_raw(&day.iphone.screens());
+    let mut draft = Draft::new(snapshot, GridSpec::default());
+    let page = ["widget:medium", "widget:small", "stack:wide", "app:a"];
+    let page = page.map(|id| Entry::item(ItemId::new(id)));
+    let mut layout = draft.layout().clone();
+    layout.pages = vec![page.to_vec()];
+    draft.replace(&layout).unwrap();
+
+    let report = day.write(&Proposal::new(&draft).unwrap()).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Done);
+    let after = Snapshot::from_raw(&day.iphone.screens());
+    assert_eq!(after.layout(), draft.layout());
 }
 
 #[tokio::test]

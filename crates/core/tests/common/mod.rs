@@ -46,6 +46,13 @@ pub fn widget(id: &str, owner: &str, identifier: &str, size: &str) -> Value {
     ])
 }
 
+/// The same widget, or stack, after the person chose something in it.
+pub fn chosen(widget: Value) -> Value {
+    let mut fields = widget.into_dictionary().unwrap();
+    fields.insert("userSelectedElementIdentifier".into(), text("A city"));
+    Value::Dictionary(fields)
+}
+
 pub fn stack(id: &str, size: &str, widgets: &[(&str, &str)]) -> Value {
     let elements = widgets
         .iter()

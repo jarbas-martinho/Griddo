@@ -45,6 +45,8 @@ pub enum Fault {
     MovesTheLastItem,
     /// Puts the widgets of each screen before its icons on each write.
     PutsWidgetsFirst,
+    /// Forgets what the person chose in each widget on each write.
+    ResetsWidgets,
     /// Does not let this app be removed.
     RefusesRemoval(String),
     /// The cable is pulled when this app is about to be removed.
@@ -277,6 +279,9 @@ impl State {
         let mut screens = screens::without_empty_places(&screens);
         if self.has(&Fault::RenewsWidgets) {
             screens = screens::with_new_widget_ids(&screens, self.writes);
+        }
+        if self.has(&Fault::ResetsWidgets) {
+            screens = screens::with_reset_widgets(&screens);
         }
         if self.has(&Fault::MovesTheLastItem) {
             screens = screens::with_last_item_apart(&screens);

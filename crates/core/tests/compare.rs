@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{app, folder, state, widget};
+use common::{app, chosen, folder, stack, state, widget};
 use griddo_core::{
     compare::{Outcome, outcome},
     item::ItemId,
@@ -92,6 +92,19 @@ fn widgets_in_another_place_of_the_same_screen_are_told_apart() {
         assert!(!different.is_as_asked(), "{answer}");
         assert!(different.adjusted.is_empty(), "{answer}");
     }
+}
+
+#[test]
+fn a_widget_that_lost_what_the_person_chose_in_it_is_told() {
+    let [weather, clock] = ["weather", "clock"].map(|id| widget(id, "a", id, "small"));
+    let several = stack("several", "medium", &[("a", "weather"), ("a", "clock")]);
+    // In a stack, the same field only says which widget is on top.
+    let before = [&weather, &clock, &several].map(|widget| chosen(widget.clone()));
+
+    let outcome = seen(before.into(), vec![weather, chosen(clock), several]);
+
+    assert!(outcome.is_exact());
+    assert_eq!(outcome.reset, [ItemId::new("widget:weather")]);
 }
 
 #[test]

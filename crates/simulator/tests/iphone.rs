@@ -175,6 +175,9 @@ fn the_widgets_have_the_fields_that_ios_27_sends() {
             expected.extend(["displayIdentifier", "elements"]);
         }
         expected.extend(["gridSize", "iconLists", "iconType"]);
+        if widget.has_choice() {
+            expected.push("userSelectedElementIdentifier");
+        }
         if widget.kind() == ItemKind::Widget {
             expected.push("widgetIdentifier");
         }

@@ -148,6 +148,10 @@ pub struct Outcome {
     ///
     /// Only the iPhone knows for sure where a widget may go, so this is not a difference either.
     pub adjusted: Vec<usize>,
+    /// Widgets that lost what the person had chosen in them, by their new ids.
+    ///
+    /// The screens are as asked, but the person has to choose again.
+    pub reset: Vec<ItemId>,
 }
 
 impl Outcome {
@@ -193,6 +197,11 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
     let mut differences = changes(&asked, &found);
     let adjusted = differences.iter().filter_map(moved_only_widgets).collect();
     differences.retain(|change| moved_only_widgets(change).is_none());
+    let was_reset = |id: &&ItemId| {
+        let had = matches.get(id).and_then(|old| before.item(old));
+        had.is_some_and(Item::has_choice) && !after.item(id).is_some_and(Item::has_choice)
+    };
+    let reset = after.layout().item_ids().filter(was_reset);
     Outcome {
         differences,
         missing: before
@@ -209,6 +218,7 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
             .collect(),
         came_back,
         adjusted,
+        reset: reset.cloned().collect(),
     }
 }
 

@@ -151,6 +151,8 @@ pub struct Written {
     /// Screens where the iPhone chose other places for the widgets, among the same icons in the
     /// same order.
     pub adjusted: Vec<usize>,
+    /// Widgets that lost what the person had chosen in them, such as a city.
+    pub reset: Vec<ItemId>,
     /// The copy to go back to.
     pub backup: Backup,
     /// The iPhone as it is now. When it is not as asked, the draft is still there to try again.

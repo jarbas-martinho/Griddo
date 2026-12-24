@@ -9,6 +9,9 @@ use sha2::{Digest, Sha256};
 /// Fields that change on their own and say nothing about which item this is.
 const VOLATILE_KEYS: &[&str] = &["iconModDate"];
 
+/// The field where a widget tells what the person chose in it.
+const CHOICE_KEY: &str = "userSelectedElementIdentifier";
+
 /// Name of one item inside one read of the home screen.
 ///
 /// It stays the same between two reads while the item stays on the iPhone.
@@ -242,6 +245,14 @@ impl Item {
     /// Apps that this item needs: itself for an app, the owners for widgets.
     pub fn owners(&self) -> &[String] {
         &self.owners
+    }
+
+    /// Whether the person chose something in this widget, such as a city.
+    ///
+    /// In a stack, the same field only says which widget is on top.
+    pub fn has_choice(&self) -> bool {
+        let mut fields = self.raw.as_dictionary().into_iter();
+        self.kind == ItemKind::Widget && fields.any(|fields| fields.contains_key(CHOICE_KEY))
     }
 
     /// Says what the item is without the identifiers that the iPhone may renew on a write.

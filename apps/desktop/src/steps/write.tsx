@@ -169,6 +169,20 @@ function CameBack({ n, grouped }: { n: number; grouped: boolean }) {
   );
 }
 
+/** What the iPhone did to the widgets that only the person can put right. */
+function Widgets({ reset }: { reset: string[] }) {
+  const { t } = useTexts();
+  const items = useApp((state) => state.items);
+  const some = useApp(({ writing }) => Boolean(writing.proposal?.widgets.length));
+  if (!reset.length) return some && <Note icon="squares-four">{t('w.widget')}</Note>;
+  const names = reset.map((id) => items[id]?.name ?? '').filter(Boolean);
+  return (
+    <Note icon="warning" tone="warn" title={t('w.resetT', { n: reset.length })}>
+      {t('w.resetS', { a: names.join(', ') })} <PathLine text={t('w.resetP')} />
+    </Note>
+  );
+}
+
 const again = (text: string) => <Button kind="cable" size="lg" icon="usb" onClick={() => void retry()}>{text}</Button>;
 const finish = (text: string, kind: 'ink' | 'ghost' = 'ink') => (
   <Button kind={kind} size="lg" icon={kind === 'ink' ? 'check' : undefined} onClick={() => { go('screens'); }}>{text}</Button>
@@ -176,7 +190,7 @@ const finish = (text: string, kind: 'ink' | 'ghost' = 'ink') => (
 
 function Done({ result }: { result: Written | null }) {
   const { t } = useTexts();
-  const { job, grouped, proposal } = useApp(({ writing }) => writing);
+  const { job, grouped } = useApp(({ writing }) => writing);
   if (!result) return <Sheet label={t('nav.write')} title={t('w.sameT')} lead={t('w.sameS')} foot={finish(t('w.finish'))} />;
   const copy = job === 'restore';
   return (
@@ -194,14 +208,14 @@ function Done({ result }: { result: Written | null }) {
       {result.adjusted.length > 0 && (
         <Note icon="squares-four" title={t('w.adjT')}>{t('w.adjS', { a: result.adjusted.map((screen) => t('g.screen', { n: screen + 1 })).join(', ') })}</Note>
       )}
-      {proposal && proposal.widgets.length > 0 && <Note icon="squares-four">{t('w.widget')}</Note>}
+      <Widgets reset={result.reset} />
       {!copy && <Section className="photo" title={t('w.photoT')}><p className="small">{t('w.photoS')}</p></Section>}
     </Sheet>
   );
 }
 
 /** The iPhone took the screens and arranged some of it in its own way. */
-function Different({ result: { differences, missing, unexpected } }: { result: Written }) {
+function Different({ result: { differences, missing, unexpected, reset } }: { result: Written }) {
   const { t } = useTexts();
   return (
     <Sheet
@@ -213,6 +227,7 @@ function Different({ result: { differences, missing, unexpected } }: { result: W
         {missing.length > 0 && <li><Icon name="minus-circle" size={17} /><span>{t('w.difGone', { a: missing.join(', ') })}</span></li>}
         {unexpected.length > 0 && <li><Icon name="plus" size={17} /><span>{t('w.difNew', { n: unexpected.length })}</span></li>}
       </ul>
+      <Widgets reset={reset} />
     </Sheet>
   );
 }

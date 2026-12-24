@@ -97,7 +97,7 @@
   "dock": ["Telefone", "WhatsApp", "Safari", "Câmera"],
   "screens": [
     [
-      {"widget": "small", "of": "Tempo", "kind": "com.apple.weather"},
+      {"widget": "small", "of": "Tempo", "kind": "com.apple.weather", "choice": "cidade-de-exemplo"},
       {"stack": "small", "of": [["Calendário", "com.apple.CalendarWidget.CalendarUpNextWidget"], ["Lembretes", "com.apple.reminders.widget"]]},
       "Mail",
       "Fotos",

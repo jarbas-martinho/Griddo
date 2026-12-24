@@ -83,6 +83,19 @@ pub(crate) fn with_new_widget_ids(screens: &RawIconState, write: u32) -> RawIcon
     })
 }
 
+/// Takes out what the person chose in each widget. In a stack, that field is not a choice.
+pub(crate) fn with_reset_widgets(screens: &RawIconState) -> RawIconState {
+    rebuilt(screens, |mut lists| {
+        let values = lists.iter_mut().flatten();
+        for fields in values.filter_map(Value::as_dictionary_mut) {
+            if !fields.contains_key("elements") {
+                fields.remove("userSelectedElementIdentifier");
+            }
+        }
+        lists
+    })
+}
+
 /// Puts the last thing of the last screen on a new screen.
 pub(crate) fn with_last_item_apart(screens: &RawIconState) -> RawIconState {
     rebuilt(screens, |mut lists| {

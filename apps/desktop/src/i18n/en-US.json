@@ -623,6 +623,9 @@
   "w.photoS": "Swipe through the screens and compare with the design. If something is off, you can restore the earlier screens.",
   "w.photoT": "Look at the iPhone",
   "w.pics": "View as screens",
+  "w.resetP": "touch and hold the widget > Edit Widget",
+  "w.resetS": "{a}. To choose again, on the iPhone:",
+  "w.resetT": "{n} {n|widget|widgets} went back to the default",
   "w.runS": "Keep the cable plugged in until it’s done.",
   "w.runT": "Applying to the iPhone",
   "w.s1": "Read the screens again",
@@ -638,7 +641,7 @@
   "w.title": "Check before applying",
   "w.today": "On the iPhone today",
   "w.undo": "Restore the earlier screens",
-  "w.widget": "Some widgets may come back empty. If so, tap them on the iPhone and choose again.",
+  "w.widget": "Some widgets may stay blank for a few seconds or go back to the default. If they do, touch and hold the widget on the iPhone, tap Edit Widget and choose again.",
   "wd.name": "{a} widget",
   "wd.word": "Widget"
 }

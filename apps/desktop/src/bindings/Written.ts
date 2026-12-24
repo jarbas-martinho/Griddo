@@ -31,6 +31,10 @@ cameBack: Array<ItemId>,
  */
 adjusted: Array<number>, 
 /**
+ * Widgets that lost what the person had chosen in them, such as a city.
+ */
+reset: Array<ItemId>, 
+/**
  * The copy to go back to.
  */
 backup: Backup, 

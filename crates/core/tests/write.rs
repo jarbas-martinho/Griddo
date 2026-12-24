@@ -6,7 +6,7 @@ mod common;
 
 use std::sync::Mutex;
 
-use common::{app, sample, stack, state, widget};
+use common::{app, chosen, sample, stack, state, widget};
 use griddo_core::{
     backup::BackupStore,
     compare::Change,
@@ -351,6 +351,30 @@ async fn new_widget_ids_are_not_a_difference() {
     let report = day.write(&day.proposal()).await.unwrap();
 
     assert_eq!(report.result, WriteResult::Done);
+}
+
+#[tokio::test]
+async fn tells_which_widgets_went_back_to_their_default() {
+    let weather = chosen(widget("weather", "a", "kind", "small"));
+    let page = vec![weather, app("a", "A"), app("b", "B")];
+    let mut day = Day::new();
+    day.iphone = SimulatedIphone::with_screens(state(vec![vec![], page]));
+    let swapped = |day: &Day| {
+        let snapshot = Snapshot::from_raw(&day.iphone.screens());
+        let mut draft = Draft::new(snapshot, GridSpec::default());
+        let mut layout = draft.layout().clone();
+        layout.pages[0].swap(1, 2);
+        draft.replace(&layout).unwrap();
+        Proposal::new(&draft).unwrap()
+    };
+
+    let kept = day.write(&swapped(&day)).await.unwrap();
+    day.iphone.add_fault(Fault::ResetsWidgets);
+    let reset = day.write(&swapped(&day)).await.unwrap();
+
+    assert_eq!(kept.reset, []);
+    assert_eq!(reset.result, WriteResult::Done);
+    assert_eq!(reset.reset, [ItemId::new("widget:weather")]);
 }
 
 #[tokio::test]

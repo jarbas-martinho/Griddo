@@ -369,6 +369,7 @@ impl Service {
             unexpected,
             came_back: report.came_back,
             adjusted: report.adjusted,
+            reset: report.reset,
             backup: report.backup,
             home: work.home(),
         })

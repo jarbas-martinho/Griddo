@@ -20,7 +20,7 @@ const proposalOf = (change: Partial<ProposalView> = {}): ProposalView => ({
   widgets: [], comingBack: [], after: viewOf(NEXT), ...change,
 });
 const writtenOf = (change: Partial<Written> = {}): Written => ({
-  outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], adjusted: [], backup: { ...COPY, id: 'copy-9' }, home: homeOf({}, NEXT), ...change,
+  outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], adjusted: [], reset: [], backup: { ...COPY, id: 'copy-9' }, home: homeOf({}, NEXT), ...change,
 });
 
 let service: FakeService;
@@ -108,7 +108,7 @@ describe('the review', () => {
   test('warns about widgets when there are some', async () => {
     service.answers.propose = proposalOf({ widgets: ['widget:1'] });
     await show();
-    expect(screen.getByText(/Alguns widgets podem voltar vazios/)).toBeVisible();
+    expect(screen.getByText(/Alguns widgets podem ficar em branco/)).toBeVisible();
   });
 
   test('has nothing about widgets without them', async () => {
@@ -216,6 +216,20 @@ describe('writing', () => {
     expect(title()).toHaveTextContent('Gravado e conferido');
     const note = screen.getByText('O iPhone mudou o lugar de widgets').closest('.note');
     expect(note).toHaveTextContent('Tela 1, Tela 3');
+  });
+
+  test('names the widgets that lost what was chosen in them, and says how to choose again', async () => {
+    const weather: ItemView = { ...back('weather'), id: 'widget:weather', kind: 'widget', name: 'Tempo', size: 'small', span: { columns: 2, rows: 2 } };
+    const home = homeOf({}, NEXT);
+    service.answers.propose = proposalOf({ widgets: [weather.id] });
+    service.answers.write = writtenOf({ reset: [weather.id], home: { ...home, items: [...home.items, weather] } });
+    await show();
+    await apply();
+    expect(title()).toHaveTextContent('Gravado e conferido');
+    const note = screen.getByText('1 widget voltou ao padrão').closest('.note');
+    expect(note).toHaveTextContent('Tempo');
+    expect(note).toHaveTextContent('Editar Widget');
+    expect(screen.queryByText(/Alguns widgets podem/)).toBeNull();
   });
 
   test('says when there was nothing to write in the end', async () => {

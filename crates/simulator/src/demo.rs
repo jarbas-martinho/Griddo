@@ -47,6 +47,9 @@ enum Place {
         widget: String,
         of: String,
         kind: String,
+        /// What its owner chose in it.
+        #[serde(default)]
+        choice: Option<String>,
     },
     Stack {
         stack: String,
@@ -160,15 +163,24 @@ impl Place {
                     ),
                 ),
             ]),
-            Self::Widget { widget, of, kind } => dictionary(
-                [
-                    ("displayIdentifier", identifier(kind)),
-                    ("gridSize", string(widget)),
-                ]
-                .into_iter()
-                .chain(widget_of(&id_of(of), kind))
-                .chain(custom()),
-            ),
+            Self::Widget {
+                widget,
+                of,
+                kind,
+                choice,
+            } => {
+                let choice = choice.as_deref().map(string);
+                dictionary(
+                    [
+                        ("displayIdentifier", identifier(kind)),
+                        ("gridSize", string(widget)),
+                    ]
+                    .into_iter()
+                    .chain(widget_of(&id_of(of), kind))
+                    .chain(custom())
+                    .chain(choice.map(|choice| ("userSelectedElementIdentifier", choice))),
+                )
+            }
             Self::Stack { stack, of } => {
                 let element = |(owner, kind): &(String, String)| {
                     let own_id = ("uniqueIdentifier", identifier(&format!("{index}/{kind}")));

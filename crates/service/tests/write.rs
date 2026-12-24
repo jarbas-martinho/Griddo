@@ -208,9 +208,24 @@ async fn a_widget_that_the_iphone_puts_elsewhere_on_its_screen_is_told() {
     assert_eq!(written.outcome, WriteOutcome::Done);
     assert_eq!(written.adjusted, [0]);
     assert_eq!(written.differences, []);
+    assert_eq!(written.reset, []);
     assert!(!written.home.draft.changed);
     let widgets = &written.home.draft.layout.pages[0][..2];
     assert!(widgets.contains(&Entry::item(id)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_widget_that_lost_what_was_chosen_in_it_is_told() {
+    let desk = desk_with_a_change().await;
+    desk.iphone.add_fault(Fault::ResetsWidgets);
+    let fingerprint = desk.service.propose().await.unwrap().fingerprint;
+
+    let written = desk.service.write(fingerprint).await.unwrap();
+
+    assert_eq!(written.outcome, WriteOutcome::Done);
+    let mut items = written.home.items.iter();
+    let weather = items.find(|item| item.id == written.reset[0]).unwrap();
+    assert_eq!((weather.name.as_str(), written.reset.len()), ("Tempo", 1));
 }
 
 #[tokio::test(start_paused = true)]

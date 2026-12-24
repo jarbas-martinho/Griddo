@@ -623,6 +623,9 @@
   "w.photoS": "Passe pelas telas e compare com o desenho. Se algo estiver diferente, dá para restaurar as telas de antes.",
   "w.photoT": "Olhe no iPhone",
   "w.pics": "Ver como telas",
+  "w.resetP": "segure o widget > Editar Widget",
+  "w.resetS": "{a}. Para escolher de novo, no iPhone:",
+  "w.resetT": "{n} {n|widget voltou|widgets voltaram} ao padrão",
   "w.runS": "Deixe o cabo ligado até terminar.",
   "w.runT": "Gravando no iPhone",
   "w.s1": "Ler as telas de novo",
@@ -638,7 +641,7 @@
   "w.title": "Confira antes de gravar",
   "w.today": "Hoje no iPhone",
   "w.undo": "Restaurar as telas de antes",
-  "w.widget": "Alguns widgets podem voltar vazios. Se acontecer, toque neles no iPhone e escolha de novo.",
+  "w.widget": "Alguns widgets podem ficar em branco por alguns segundos ou voltar ao padrão. Se acontecer, segure o widget no iPhone, toque em Editar Widget e escolha de novo.",
   "wd.name": "Widget {a}",
   "wd.word": "Widget"
 }

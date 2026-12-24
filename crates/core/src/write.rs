@@ -146,6 +146,8 @@ pub struct WriteReport {
     pub came_back: Vec<ItemId>,
     /// Screens where the iPhone put widgets in other places, with everything else as asked.
     pub adjusted: Vec<usize>,
+    /// Widgets that lost what the person had chosen in them, by their new ids.
+    pub reset: Vec<ItemId>,
     /// The copy to go back to.
     pub backup: Backup,
     /// The screens as the iPhone shows them now.
@@ -235,7 +237,7 @@ pub async fn write(
     })?;
     let seen = Snapshot::from_raw(&after);
     let result = outcome(&asked, &before, &seen);
-    let came_back = result.came_back.clone();
+    let (came_back, reset) = (result.came_back.clone(), result.reset.clone());
     let is_the_same = || outcome(before.layout(), &before, &seen).is_exact();
     let (result, adjusted) = if result.is_exact() {
         (WriteResult::Done, Vec::new())
@@ -250,6 +252,7 @@ pub async fn write(
         result,
         came_back,
         adjusted,
+        reset,
         backup,
         after,
     })

@@ -34,7 +34,7 @@ Sem o serviço, `devices()` devolve `DeviceError::ServiceUnavailable`. Em muitas
 - **Uma conexão por serviço.** Ela fica aberta entre pedidos, que esperam a vez. Se o iPhone a fechou, a leitura é refeita uma vez em outra.
 - **Gravação e remoção nunca se repetem sozinhas.** Se a conexão cair no meio, o erro sobe e quem decide é o núcleo, depois de ler de novo. As duas também nunca acontecem ao mesmo tempo, nem em sessões diferentes do mesmo `UsbGateway`.
 - **Tela bloqueada não recebe gravação.** O crate confere antes e devolve `Locked` sem enviar nada.
-- **`condition()` não adivinha.** Bateria e armazenamento vêm do lockdown. O que o iPhone não informar volta como `None`, sem erro. Se a conexão cair, o erro sobe.
+- **`condition()` não adivinha.** Bateria e armazenamento vêm do lockdown. O que o iPhone não informar volta como `None`, sem erro. Se a conexão cair, o erro sobe. O espaço livre é o que está vazio na hora da leitura.
 - **`apps()` traz só o que a pessoa instalou**, inclusive os apps que o iOS descarregou. O que está nas telas e não vem na lista é do próprio iOS.
 
 ## O que o iPhone faz e não avisa
@@ -42,6 +42,8 @@ Sem o serviço, `devices()` devolve `DeviceError::ServiceUnavailable`. Em muitas
 Observado no iOS 27.3.
 
 - **Gravar traz apps de volta para as telas.** Os apps que estão só na Biblioteca de Apps não aparecem na leitura. Ao receber telas novas, o iPhone põe no fim da última todo app que elas não citam, e gravar o estado anterior não os tira de lá. Só a pessoa consegue, no próprio iPhone. Vale avisar antes de gravar e não tratar esses ícones como falha na conferência.
+- **Gravar fecha os espaços vazios.** A pessoa pode deixar buracos entre os ícones, mas a leitura traz os itens em sequência, sem nada no lugar do buraco. Gravar junta os ícones, mesmo quando a arrumação enviada é igual à lida, e a releitura não acusa a diferença. Um backup também não guarda os buracos. Vale avisar antes de gravar.
+- **O espaço livre não é o mesmo dos Ajustes.** Os Ajustes mostram mais, e o número deles não vem pelo cabo. O lockdown informa o que está vazio agora (`AmountDataAvailable`) e um valor bem maior (`TotalDataAvailable`), que parece contar tudo o que o iOS poderia apagar sozinho. O crate usa o primeiro.
 - **Sucesso ao gravar só diz que o iPhone recebeu.** A resposta pode ser vazia ou nem vir. Há relatos de que ele ignora em silêncio o pedido quando a tela está bloqueada ou quando uma data traz frações de segundo. É preciso ler de novo para saber.
 - **Só o formato 2 serve.** Nos outros valores de `formatVersion` a leitura vem sem as pastas.
 - **Medir os dados dos apps é lento.** Uma centena de apps leva cerca de 30 segundos, e alguns gastam 5 segundos para não responder. Por isso `data_sizes()` recebe um grupo pequeno por vez.

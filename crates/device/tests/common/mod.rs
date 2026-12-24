@@ -32,7 +32,9 @@ const HOST_ON_RECORD: &str = "HOST-ON-RECORD";
 /// Domain and key of what the iPhone tells about its battery and storage.
 pub const BATTERY: (&str, &str) = ("com.apple.mobile.battery", "BatteryCurrentCapacity");
 pub const TOTAL_SPACE: (&str, &str) = ("com.apple.disk_usage", "TotalDiskCapacity");
-pub const FREE_SPACE: (&str, &str) = ("com.apple.disk_usage", "TotalDataAvailable");
+pub const FREE_SPACE: (&str, &str) = ("com.apple.disk_usage", "AmountDataAvailable");
+/// Not what is free: it also counts what iOS could erase by itself.
+const ERASABLE_SPACE: (&str, &str) = ("com.apple.disk_usage", "TotalDataAvailable");
 /// App Store genre of every made-up app.
 pub const PRODUCTIVITY: u32 = 6007;
 const LOCKDOWN_PORT: u16 = 62078;
@@ -133,6 +135,7 @@ impl Default for Phone {
                 (BATTERY, whole(82)),
                 (TOTAL_SPACE, whole(128_000_000_000)),
                 (FREE_SPACE, whole(10_700_000_000)),
+                (ERASABLE_SPACE, whole(95_000_000_000)),
             ]),
             screens: sample_screens(),
             metrics: sample_metrics(),

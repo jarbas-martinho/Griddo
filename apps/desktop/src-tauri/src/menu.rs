@@ -74,11 +74,22 @@ const PT_BR: Texts = Texts {
     close: "Fechar Janela",
 };
 
-/// Writes the menu in the chosen language. The other systems have none.
-pub(crate) fn follow<R: Runtime>(app: &AppHandle<R>, settings: &Settings) {
-    if !cfg!(target_os = "macos") {
-        return;
+/// Makes the menu in the chosen language. The other systems have none. macOS only lets the main
+/// thread do it.
+pub(crate) fn open<R: Runtime>(app: &AppHandle<R>, settings: &Settings) {
+    if cfg!(target_os = "macos") {
+        write(app, settings);
     }
+}
+
+/// Writes the menu again, where there is one, in the language that was chosen now.
+pub(crate) fn follow<R: Runtime>(app: &AppHandle<R>, settings: &Settings) {
+    if app.menu().is_some() {
+        write(app, settings);
+    }
+}
+
+fn write<R: Runtime>(app: &AppHandle<R>, settings: &Settings) {
     let texts = match settings.language.unwrap_or_default() {
         Language::EnUs => &EN_US,
         Language::PtBr => &PT_BR,

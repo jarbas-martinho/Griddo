@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 publish = false
 
-# On Windows only the tests of the folder `tests` can start (see build.rs).
+# Every test is in the folder `tests`, so there is no need to link these two once more.
 [lib]
 test = false
 doctest = false

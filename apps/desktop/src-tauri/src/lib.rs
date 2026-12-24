@@ -31,6 +31,7 @@ pub fn run() -> tauri::Result<()> {
             start(app, Computer::with_cable(folder)).inspect_err(|error| {
                 tracing::error!(%error, "the window could not be opened");
             })?;
+            menu::open(app.handle(), &chosen(&app.state::<Arc<Service>>()));
             Ok(())
         })
         .build(context())?;
@@ -72,7 +73,6 @@ pub fn start<R: Runtime>(app: &App<R>, computer: Computer) -> tauri::Result<()> 
         news::tell(&page, news::EVENT, event);
     }));
     window::open(app, settings.theme)?;
-    menu::follow(app, &settings);
     tracing::info!(version = %app.package_info().version, system = std::env::consts::OS, "started");
     Ok(())
 }

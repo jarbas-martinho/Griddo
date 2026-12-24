@@ -15,6 +15,7 @@ use crate::{
     device::{AppSource, DeviceError, DeviceSession, InstalledApp},
     item::content_hash,
     protect::{Protection, Protections},
+    write::may_have_arrived,
 };
 
 /// A list of apps that is ready to be shown to the person, who decides whether they go.
@@ -112,7 +113,7 @@ pub enum Fate {
     StillThere { code: Option<String> },
     /// The work stopped before its turn, and it was not touched.
     NotTried,
-    /// The connection was lost, so it is not known.
+    /// The iPhone did not say, or the connection was lost, so it is not known.
     Unknown,
 }
 
@@ -221,6 +222,8 @@ pub async fn remove(
                 (None, _) => Fate::NotTried,
                 (Some(_), None) => Fate::Unknown,
                 (Some(_), Some(_)) if !is_left(app) => Fate::Removed,
+                // It may still be on its way out.
+                (Some(Err(error)), Some(_)) if may_have_arrived(&error) => Fate::Unknown,
                 (Some(result), Some(_)) => Fate::StillThere {
                     code: result.err().map(|error| error.code().to_owned()),
                 },

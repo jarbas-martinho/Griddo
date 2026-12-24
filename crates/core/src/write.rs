@@ -287,8 +287,8 @@ fn have_the_same_things(before: &RawIconState, after: &RawIconState) -> bool {
     left.is_empty()
 }
 
-/// Whether the screens may have reached the iPhone in spite of the error.
-fn may_have_arrived(error: &DeviceError) -> bool {
+/// Whether a change may have reached the iPhone in spite of the error.
+pub(crate) fn may_have_arrived(error: &DeviceError) -> bool {
     matches!(
         error,
         DeviceError::Disconnected | DeviceError::TimedOut(_) | DeviceError::UnexpectedReply(_)

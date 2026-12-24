@@ -1,0 +1,80 @@
+# Guia para quem muda este repositório
+
+O Griddo organiza as telas de um iPhone pelo cabo USB. Ele mexe em um aparelho real: um erro pode bagunçar as telas ou apagar dados de alguém. Leia [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) antes de mudar algo que passa pelo núcleo.
+
+## Regras de segurança que nenhuma mudança pode quebrar
+
+- Só `crates/core` cria `ApprovedWrite` e `ApprovedRemoval`, depois das conferências e do sim da pessoa. O recurso `test-support` é só para testes.
+- Nunca repita sozinho uma gravação ou uma remoção: o pedido pode ter chegado. Leia o iPhone e decida.
+- A cópia das telas vem antes de gravar e de remover. Sem ela, nada segue. Nenhuma cópia é apagada ou sobrescrita.
+- As proteções da limpeza (`crates/core/data/protected.json`) não têm como ser desligadas. Um app protegido só sai se a pessoa o escolher depois do aviso.
+- A IA só sugere. A resposta dela passa por `repair()` e pela revisão da pessoa.
+- Nada de um iPhone real entra no repositório: telas, cópias, listas de apps, quantidades, identificadores. Exemplos são inventados.
+- Nunca escreva no log chaves, o identificador do iPhone (UDID), nomes de apps ou o `detail` de uma falha. O limite `warn` para bibliotecas de fora em `src-tauri/src/logs.rs` fica: em `debug`, a `idevice` escreve chaves.
+
+## Comandos
+
+Na raiz (Rust 1.94.1 ou mais novo, a CI usa a versão de `.github/actions/rust/action.yml`):
+
+```sh
+cargo test -p griddo-core                            # um crate
+cargo test --locked --workspace --all-features       # tudo, precisa das bibliotecas da janela
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo fmt --all --check                              # só confere
+bash scripts/check-bindings.sh                       # refaz src/bindings e falha se estava velho
+node scripts/check-versions.mjs                      # a versão é a mais nova do registro de mudanças
+docker compose up --build                            # interface em http://127.0.0.1:5173, sem Rust nem Node
+docker build --target checks .                       # todas as conferências, como na CI
+```
+
+Em `apps/desktop` (Node 22.12 ou mais novo, `npm ci` antes):
+
+```sh
+npm run typecheck
+npm run lint
+npm test                      # um arquivo: npm test -- src/state/draft.test.ts
+npm run build
+npm run e2e                   # testes no navegador, depois de npm run build e npx playwright install
+```
+
+Para trabalhar na interface com iPhones simulados, deixe `cargo run -p griddo-dev-server` aberto na raiz e `npm run dev` em `apps/desktop`. Abra http://127.0.0.1:5173.
+
+A janela real sai de `npm run tauri -- dev`, em `apps/desktop`. Ela usa o iPhone que estiver no cabo e sobe o Vite sozinha, então feche o `npm run dev` antes. `npm run tauri -- build` monta os instaladores. O que cada sistema precisa ter instalado está em [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+**Nunca rode um formatador em modo de escrita** (`cargo fmt` sem `--check`, `eslint --fix`) sem permissão. Ele muda arquivos que não têm a ver com a tarefa.
+
+## Onde cada coisa fica
+
+| O que | Onde |
+|---|---|
+| Regra sobre telas, limpeza, gravação ou cópias | `crates/core/src` |
+| Assuntos, apps protegidos, provedores de IA | `crates/core/data`, `crates/ai/data` |
+| Conversa com o iPhone | `crates/device/src` |
+| Falhas e hábitos do iPhone, para os testes | `crates/simulator/src` |
+| Textos enviados à IA | `crates/ai/prompts` |
+| Pedido novo da interface | `request.rs`, `service.rs` ou `ai.rs`, `view.rs`, em `crates/service/src` |
+| Ajuste novo | `crates/service/src/settings.rs`, com limites, e `apps/desktop/src/steps/settings.tsx` |
+| Estado e ações da interface | `apps/desktop/src/state` |
+| Etapas, tela de organizar, diálogos, peças | `steps`, `board`, `dialogs`, `parts`, em `apps/desktop/src` |
+| Janela, comandos, log | `apps/desktop/src-tauri/src` |
+| Testes de um crate, da interface e no navegador | `tests` do crate, ao lado do arquivo (`*.test.ts`), `apps/desktop/e2e` |
+
+`apps/desktop/src/bindings` é gerada do Rust: mude o tipo no Rust e rode `scripts/check-bindings.sh`. Um código de falha novo pede o texto `fail.<code>` nos dois idiomas.
+
+## Convenções
+
+- **Idioma.** Identificadores, comentários e commits em inglês. Documentos em português do Brasil. Os textos da interface nascem em `pt-BR.json` e vão também para `en-US.json`, com as mesmas chaves, em ordem alfabética.
+- **Travessão** não é pontuação, nem nos textos da interface nem nos documentos.
+- **Comentários** curtos, que dizem o porquê. O código diz o quê.
+- **Rust.** Sem `unsafe` (o compilador recusa). Sem `unwrap` nem `expect` fora dos testes. Uma exceção leva `#[expect(..., reason = "...")]`.
+- **Nada fixo no código que possa ser escolha da pessoa.** Um limite, um prazo ou um endereço é um ajuste, com valor inicial, limites e lugar na interface.
+- **Teste primeiro.** Escreva o teste que falha e depois o código. Um hábito novo do iPhone vira antes uma falha (`Fault`) do simulador.
+- **Layout só no Rust.** A interface desenha o que recebe e não calcula onde as coisas cabem.
+- **Cores.** Laranja só para o cabo. Botão vermelho só para o que não tem volta. Cores e medidas vêm de `styles/tokens.css`.
+
+## Pronto quer dizer
+
+1. Testes, `clippy`, `cargo fmt --all --check`, `typecheck` e `lint` passam.
+2. Os documentos afetados mudam na mesma entrega: [índice de `/docs`](docs/README.md) e, para fatos medidos no iPhone, [crates/device/README.md](crates/device/README.md).
+3. A mudança está em [docs/CHANGELOG.md](docs/CHANGELOG.md). A versão se escreve só em `Cargo.toml`, e a mais nova do registro tem de ser a mesma. A interface a mostra sozinha.
+4. Só se diz que algo foi testado em um iPhone ou em um sistema quando foi.

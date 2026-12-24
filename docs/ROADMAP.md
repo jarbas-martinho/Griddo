@@ -1,0 +1,44 @@
+# Planejamento
+
+O estado de cada parte em 24 de dezembro de 2026, o que falta para a primeira versão publicada e o que pode vir depois. O que já mudou está em [CHANGELOG.md](CHANGELOG.md).
+
+## Estado por parte
+
+| Parte | Estado | O que falta |
+|---|---|---|
+| Regras das telas, da limpeza e das cópias (`crates/core`) | Pronta | |
+| iPhone no cabo (`crates/device`) | Lê, grava e restaura em um iPhone com iOS 27.3, no Windows 11 | Provar em um iPhone a remoção de apps e o primeiro "Confiar neste computador?" |
+| iPhone simulado (`crates/simulator`) | Pronta | |
+| IA (`crates/ai`) | Cinco provedores e qualquer outro que fale o mesmo protocolo, testados contra servidores que os imitam | Uma conversa de verdade com cada provedor |
+| Serviço (`crates/service`) | Pronta | |
+| Interface (`apps/desktop/src`) | As seis etapas, as cópias, os ajustes e a ajuda, em dois idiomas | |
+| Janela (`apps/desktop/src-tauri`) | Compila e passa nos testes nos três sistemas. Foi usada no Linux | Uso por uma pessoa no Windows e no macOS |
+| Instaladores | Montados no GitHub para Windows, Linux e macOS (Intel e Apple) | Assinatura |
+
+## Antes da primeira versão publicada
+
+1. Escolher a licença.
+2. Conversar com cada provedor de IA usando uma chave de verdade.
+3. Remover um app em um iPhone de testes, com apps que ninguém usa.
+4. Fazer o primeiro "Confiar neste computador?" pelo próprio Griddo, em um iPhone que ainda não confia no computador.
+5. Instalar e usar o programa em cada sistema.
+6. Decidir se a primeira versão sai assinada. Sem assinatura, o Windows e o macOS avisam que a origem é desconhecida.
+
+## Depois
+
+- **Ajustar uma sugestão com um clique**, como "menos pastas" ou "trabalho na primeira tela".
+- **Ler os prints no próprio computador**, sem IA e sem internet.
+- **Pegar os prints pelo cabo**, sem passar os arquivos à mão.
+- **Comparar um print depois de gravar.** Hoje o programa mostra a primeira tela como o iPhone a desenha.
+- **Trazer de volta a escolha de um widget**, como a cidade da previsão do tempo, a partir de uma cópia.
+- **Criar widgets ao gravar.** O iPhone aceita, mas o caminho ainda precisa ser provado.
+- **Escolher a pasta das cópias.**
+- **Esquecer as chaves de IA de endereços antigos** em um só lugar. Hoje elas saem pelo cofre de senhas do sistema.
+- **Barra de título própria**, com o desenho do programa.
+
+## Limites conhecidos
+
+- O iPhone não diz ao computador quando um app foi usado, e não mostra os espaços vazios entre os ícones.
+- Ao gravar, o iPhone põe no fim da última tela os apps que estavam só na Biblioteca de Apps. O programa avisa antes quais são.
+- Gravar pode apagar a escolha feita em alguns widgets. O programa avisa antes e mostra depois quais foram.
+- Duas falhas conhecidas da biblioteca que fala com o iPhone ainda não têm correção. Elas estão explicadas em [SECURITY.md](SECURITY.md#o-que-protege-o-programa).

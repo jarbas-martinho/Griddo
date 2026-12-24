@@ -1,53 +1,223 @@
 # Arquitetura
 
-## Visão geral
+O Griddo é um programa de computador feito em Rust, com uma janela Tauri 2 que mostra uma interface em React. Todas as regras ficam em um núcleo (`crates/core`) que não conhece cabo, janela nem rede. As outras partes levam pedidos até ele ou levam para o iPhone o que ele aprovou.
 
-O Griddo é um app de computador feito em Rust com Tauri 2. As regras ficam em um núcleo que não conhece cabo, janela nem rede. O resto se encaixa nele.
-
+```mermaid
+flowchart LR
+    janela[Janela Tauri] --> servico
+    navegador[Navegador] --> dev[dev-server] --> servico
+    servico[service] --> nucleo[core]
+    servico --> ia[ai] --> provedor[Provedor de IA]
+    nucleo -- contrato DeviceSession --> device --> iphone[iPhone no cabo]
+    nucleo -- contrato DeviceSession --> simulator[simulator, em memória]
 ```
-apps/desktop            janela e interface (Tauri + React)
-crates/core             modelo das telas e regras de segurança
-crates/device           conversa com o iPhone pelo cabo
-crates/simulator        iPhone simulado, para usar o app sem aparelho
-```
 
-| Pasta | Responsabilidade | O que não pode fazer |
-|---|---|---|
-| `crates/core` | Ler, organizar, conferir e remontar as telas | Acessar iPhone, rede ou janela |
-| `crates/device` | Transportar dados pelo cabo | Decidir o que pode ser gravado |
-| `crates/simulator` | Imitar um iPhone em memória | Ter regra própria de organização |
-| `apps/desktop` | Mostrar e receber as escolhas da pessoa | Montar dados para o iPhone |
+As setas mostram o caminho de um pedido, não as dependências entre os crates, que estão na tabela.
+
+## As partes
+
+| Parte | O que faz | O que não pode fazer | Depende de |
+|---|---|---|---|
+| `crates/core` | Modelo das telas e todas as regras | Falar com cabo, janela ou rede | nenhum outro crate do projeto |
+| `crates/device` | Leva dados pelo cabo | Decidir o que pode ser gravado ou removido | `core` |
+| `crates/simulator` | Imita um iPhone em memória | Ter opinião sobre a organização das telas | `core` |
+| `crates/ai` | Conversa com os provedores de IA | Gravar, remover ou mudar o desenho | `core` |
+| `crates/service` | Responde aos pedidos da interface e guarda o iPhone aberto | Gravar ou remover sem a aprovação do núcleo | `core`, `ai`, `device`, `simulator` |
+| `crates/dev-server` | Oferece o mesmo serviço por HTTP a um navegador | Alcançar um iPhone real | `core`, `service`, `simulator` |
+| `apps/desktop` | Mostra as telas e recebe as escolhas da pessoa | Calcular layouts ou montar dados para o iPhone | `core`, `ai`, `service` (só a janela, `src-tauri`) |
+
+O núcleo e a IA usam o `simulator` nos próprios testes. A única entrada e saída do núcleo são os arquivos das cópias (`backup.rs`).
 
 ## Contrato com o iPhone
 
-`crates/core/src/device.rs` define dois traits. `crates/device` e `crates/simulator` implementam os dois, e o app escolhe um deles ao abrir.
+`crates/core/src/device.rs` define dois traits, implementados por `crates/device` e por `crates/simulator`.
 
-- `DeviceGateway`: `devices()` lista os aparelhos que o computador vê e `connect()` abre a conexão.
-- `DeviceSession`: `info()`, `grid()`, `read_icon_state()`, `write_icon_state()`, `apps()`, `data_sizes()`, `remove_app()`, `icon_png()`, `condition()` e `first_screen_png()`.
+- `DeviceGateway` acha os aparelhos: `devices()` lista e `connect()` abre a conexão.
+- `DeviceSession` é um iPhone que confia no computador: `info()`, `grid()`, `read_icon_state()`, `write_icon_state()`, `apps()`, `data_sizes()`, `remove_app()`, `icon_png()`, `condition()` e `first_screen_png()`.
 
 O que cada lado garante:
 
-1. **O transporte é fino.** `read_icon_state()` devolve a lista como veio do iPhone, dentro de `RawIconState::from_value()`. Quem interpreta é o núcleo.
-2. **Só o núcleo libera uma gravação.** `write_icon_state()` recebe um `ApprovedWrite` e `remove_app()` recebe um `ApprovedRemoval`. Esses tipos não têm construtor público, então não há como gravar ou remover sem passar pelas conferências e pelo ok da pessoa. Nos testes de quem implementa o contrato, o recurso `test-support` libera `for_tests()`.
-3. **Nada é repetido sozinho.** Se a conexão cair no meio de uma gravação, a implementação devolve o erro. O núcleo lê de novo e decide.
-4. **`Ok` em uma gravação só diz que o iPhone recebeu o pedido.** O núcleo lê as telas outra vez e compara. Com a tela bloqueada, `write_icon_state()` devolve `DeviceError::Locked` sem enviar nada.
-5. **Cada iPhone aparece uma vez.** Quando o mesmo aparelho responde por cabo e por Wi-Fi, vale o cabo.
-6. **Medir dados é lento.** `apps()` traz tudo menos o tamanho dos dados. `data_sizes()` mede os dados de alguns apps por vez, e a interface preenche a lista aos poucos.
-7. **Pedir só o que se usa.** `InstalledApp::ATTRIBUTES` lista o que pedir ao `installation_proxy`. O `iTunesMetadata` traz também dados da conta Apple de quem comprou o app: o núcleo lê os números de gênero e descarta o resto, sem guardar nem registrar.
-8. **O UDID é dado pessoal.** `DeviceId` mostra só o final nos registros.
+1. **O transporte é fino.** `read_icon_state()` devolve a lista como veio do iPhone, em um `RawIconState`. Quem interpreta é o núcleo.
+2. **Só o núcleo libera uma mudança.** `write_icon_state()` recebe um `ApprovedWrite` e `remove_app()` recebe um `ApprovedRemoval`. Os dois tipos só podem ser criados dentro do núcleo e são consumidos no uso. Nos testes de quem implementa o contrato, o recurso `test-support` libera `for_tests()`.
+3. **Nada que muda o iPhone é repetido sozinho.** Se a conexão cair no meio, a implementação devolve o erro. O núcleo lê de novo para saber o que aconteceu.
+4. **`Ok` em uma gravação só diz que o iPhone recebeu o pedido.** O núcleo lê as telas outra vez e compara. Com a tela bloqueada, a implementação devolve `DeviceError::Locked` sem enviar nada.
+5. **Procurar não incomoda.** `devices()` é chamado a cada poucos segundos: tem de ser rápido e não pode fazer o iPhone perguntar nada. Quem faz aparecer "Confiar neste computador?" é `connect()`, que devolve `NeedsTrust` enquanto a pessoa não responde.
+6. **Cada iPhone aparece uma vez.** Quando o mesmo aparelho responde por cabo e por Wi-Fi, vale o cabo.
+7. **Medir dados é lento.** `apps()` traz tudo menos o tamanho dos dados. `data_sizes()` mede poucos apps por vez, e a interface completa a lista aos poucos.
+8. **Só se pede o que se usa.** `InstalledApp::ATTRIBUTES` lista os campos pedidos sobre cada app. O `iTunesMetadata` traz também dados da conta Apple: o núcleo lê os números de gênero e descarta o resto.
+9. **O identificador do iPhone (UDID) é dado pessoal.** O `Debug` de `DeviceId` mostra só o final.
+10. **O retrato da primeira tela é só para olhar.** Ele traz nomes, avisos e o conteúdo dos widgets. Não vai para arquivo, log nem IA.
 
-Dois auxiliares do núcleo evitam trabalho repetido em `crates/device`:
-
-| Resposta do iPhone | Auxiliar |
-|---|---|
-| `getHomeScreenIconMetrics` | `GridSpec::from_metrics()` |
-| Lista do `installation_proxy` (com `ShowPlaceholders`, para incluir os apps descarregados pelo iOS) | `InstalledApp::from_attributes()` |
-| `DynamicDiskUsage` da mesma lista | `InstalledApp::data_bytes_from()` |
+O que foi medido em um iPhone real está em [crates/device/README.md](../crates/device/README.md).
 
 ## Modelo das telas
 
-`Snapshot::from_raw()` separa a leitura em duas partes: os **itens**, com o valor original de cada um, e o **layout**, que só guarda a posição dos identificadores. Organizar é mexer no layout.
+`Snapshot::from_raw()` separa uma leitura em duas partes:
 
-`Snapshot::compose()` é o único caminho de volta ao formato do iPhone. Ele recusa um layout que perca, repita ou invente itens, e devolve cada item exatamente como veio. Só pastas são criadas ou renomeadas.
+- os **itens** (`Item`), cada um com o valor original que veio do iPhone;
+- o **layout** (`Layout`), que só guarda a posição dos identificadores na barra de baixo, nas telas e nas pastas.
 
-Campos desconhecidos e tipos novos de item são preservados: entram como `Unknown`, podem mudar de lugar e voltam intactos.
+Organizar é mudar o layout. Os itens nunca mudam.
+
+| `ItemKind` | O que é | Onde pode ficar |
+|---|---|---|
+| `App` | App instalado | Tela, pasta ou barra |
+| `WebClip` | Site salvo na tela | Tela, pasta ou barra |
+| `Widget` | Um widget | Só em uma tela |
+| `WidgetStack` | Vários widgets no mesmo lugar | Só em uma tela |
+| `Unknown` | Algo que esta versão não conhece | Tela, pasta ou barra |
+
+Uma pasta não é um item: ela é uma entrada do layout (`Entry::Folder`), com nome e páginas.
+
+**O desconhecido é preservado.** Um tipo novo de item entra como `Unknown` e volta intacto. Os campos que o Griddo não conhece ficam no valor original, inclusive nas pastas. Um widget de tamanho desconhecido também é aceito, mas a tela dele só pode perder itens: sem saber quanto ele ocupa, não há como dizer que outro cabe.
+
+**`Snapshot::compose()` é o único caminho de volta** ao formato do iPhone. Ele recusa um layout que perca, repita ou invente itens. Só pastas são criadas ou renomeadas. Há duas adaptações nos valores: o núcleo tira as frações de segundo das datas, que não existem em XML, e `crates/device` repete a escolha de um widget no campo onde o iPhone a procura ao receber as telas.
+
+**A ordem segue a do iPhone.** O iPhone dá um lugar a cada item e depois os lista por linha e coluna. `GridSpec::arrange()` imita essa regra, com os limites que o próprio aparelho informa, e `order::as_listed()` põe todo layout nessa ordem. Assim, dois layouts são iguais exatamente quando as telas parecem iguais.
+
+## Do arrasto à gravação
+
+### Mudar o desenho
+
+O `Draft` é o desenho em que a pessoa trabalha. Ele começa como o iPhone estava na leitura e guarda os passos para desfazer e refazer.
+
+Enquanto a pessoa arrasta, a interface pede `preview` e recebe como as telas ficariam. Ao soltar, ela pede `edit` com um `Edit`: mover, criar, renomear ou desfazer uma pasta, ou mover uma tela. Uma mudança que não cabe é recusada e o desenho fica como estava. Se a pessoa escolher "Abrir espaço", o que sobra vai para a próxima tela com lugar.
+
+Nada disso chega ao iPhone.
+
+### Propor e aprovar
+
+`Proposal::new()` recusa um desenho sem mudanças ou com algo que não cabe. A proposta tem um `fingerprint`, um resumo calculado sobre as telas de antes e as de depois. A interface mostra o que muda, o que o iPhone vai trazer de volta e como as telas devem ficar.
+
+O sim da pessoa volta com o mesmo `fingerprint`. Com outro, `approve()` recusa. Isso impede que se grave algo diferente do que estava na revisão. Qualquer mudança no desenho descarta a proposta.
+
+### Gravar e conferir
+
+`write::write()` segue sempre esta ordem:
+
+1. Lê as telas de novo e confere se os itens são os mesmos. Se algum entrou ou saiu desde o sim da pessoa, nada é gravado (`IphoneChanged`). Um ícone que só mudou de lugar no iPhone não atrapalha.
+2. Guarda uma cópia dessas telas e a relê do disco. Se a cópia mais nova já é igual, ela serve. Sem cópia, nada é gravado.
+3. Monta as telas novas com `compose()`.
+4. Compara os valores de antes e de depois por um caminho independente, que não confia no resto do núcleo. Se algo se perdeu, mudou ou se repetiu, nada é gravado (`LostItems`).
+5. Cria o `ApprovedWrite` e envia, uma vez só.
+6. Lê até o iPhone mostrar o que foi pedido em duas leituras iguais seguidas, ou até acabar o limite de `Patience` (nos ajustes).
+7. Compara a última leitura com o que foi pedido.
+
+Um erro de conexão no passo 5 não quer dizer que a gravação falhou, porque ela pode ter chegado. Nesse caso o núcleo segue para as leituras. Se nem elas forem possíveis, o resultado é `Unconfirmed`, que leva junto a cópia. A interface então só lê e compara: ou mostra que o desenho chegou, ou volta à revisão. Gravar de novo pede outro sim.
+
+O `WriteReport` traz o resultado, a cópia para onde voltar, a leitura final e o que o iPhone fez por conta própria:
+
+| `WriteResult` | Significado |
+|---|---|
+| `Done` | As telas estão como pedido, salvo talvez o lugar de um widget entre os ícones |
+| `Ignored` | As telas lidas são as de antes da gravação |
+| `Different` | Algo entre os dois casos, com a lista de diferenças |
+
+Quando o resultado não é `Done`, o desenho pedido continua aberto para a pessoa comparar e tentar de novo.
+
+## Remoção de apps
+
+A remoção segue a mesma ideia, com mais cuidado, porque os dados do app vão junto e não há volta. O código está em `crates/core/src/removal.rs`.
+
+1. `RemovalPlan::new()` confere cada app escolhido. Um app do iOS ou que não está instalado é recusado. Um app protegido (`protect.rs`) só passa se a pessoa o incluiu depois de ler o aviso.
+2. O sim volta com o `fingerprint` da lista e vale uma vez.
+3. O núcleo guarda uma cópia das telas. Sem ela, nada é removido.
+4. Os apps saem um por vez, cada um com o seu `ApprovedRemoval`. Uma recusa do iPhone vale só para aquele app. Qualquer outro erro interrompe a lista, porque não se sabe o que o iPhone está fazendo.
+5. A pessoa pode parar. O pedido conta desde que a lista foi preparada: o app da vez termina e os outros ficam.
+6. No fim, o núcleo lista os apps de novo e diz o destino (`Fate`) de cada um: removido, ainda lá, não tentado ou desconhecido. Um app cuja remoção pode ter chegado sem confirmação é desconhecido, nunca "ainda lá".
+
+A cópia guarda as telas, não os apps nem os dados deles.
+
+## O que o iPhone muda por conta própria
+
+O iPhone não aplica as telas ao pé da letra. O núcleo conhece esses casos para não acusar falha onde não houve e para avisar a pessoa.
+
+- **Apps que estavam só na Biblioteca de Apps voltam.** Toda gravação os põe no fim da última tela. `Snapshot::only_in_library()` diz antes quais são, e `came_back` diz depois quais voltaram. Apps do próprio iOS também podem voltar, sem que dê para saber quais.
+- **Widgets mudam de lugar.** Se os ícones ficaram na ordem pedida, a tela entra em `adjusted`, que não é uma diferença.
+- **Widgets perdem escolhas**, como a cidade da previsão do tempo. Eles entram em `reset`, para a pessoa escolher de novo.
+- **Identificadores são renovados.** Um item é reconhecido primeiro pelo identificador e depois pelo que ele é (`signature()`). O que pode ser trocado entre si, como dois widgets iguais, é ligado na ordem que foi pedida.
+- **Pastas não têm identificador que dure.** De uma leitura para outra, a pasta é reconhecida pelo conteúdo e, na falta dele, pelo nome.
+- **Espaços vazios se fecham.** A leitura não mostra os buracos entre os ícones, então nem o desenho nem a cópia os guardam.
+
+## Restaurar uma cópia
+
+Restaurar não é um caminho à parte. `carry::carry_over()` refaz o layout da cópia com os itens que o iPhone tem hoje: o que já saiu fica de fora (`gone`) e o que é novo vai para o fim (`added`). O resultado vira um passo do desenho e segue a mesma revisão e a mesma gravação.
+
+O formato e o lugar dos arquivos estão em [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
+
+## Sugestões
+
+Uma sugestão entra no desenho como um passo, que dá para desfazer. Quem decide gravar é sempre a pessoa.
+
+**Por regras** (`crates/core/src/organize.rs`), sem internet. O que a pessoa abre todo dia fica à vista, e o resto vai para pastas por assunto. Os assuntos vêm de `crates/core/data/topics.json`. O `Style` escolhe entre rotina, assunto e poucas telas. Widgets ficam na tela onde estão ou vão para a última, quando sobram menos telas.
+
+**Por IA** (`crates/ai/src/organize.rs`), com a chave da pessoa. Cada item recebe um número, e a IA responde com números: a barra, as telas em ordem e um resumo do que fez. Ela não recebe ferramentas nem fala com o iPhone, e nada do que vai identifica o aparelho.
+
+A resposta da IA não vira layout direto. Ela passa por duas etapas:
+
+1. O leitor da resposta ignora números que não existem e repetições.
+2. `repair::repair()` completa o layout. O que foi esquecido vai para o fim, o que não cabe vai para a próxima tela com lugar, e widgets saem de pastas e da barra. No fim ele confere se todos os itens estão lá uma única vez e se tudo cabe. Se não couber, devolve erro em vez de um layout incompleto.
+
+Por isso a pior resposta possível dá um desenho ruim, não um item perdido. Até uma resposta vazia devolve todos os itens. A interface diz o que a IA esqueceu. O mesmo `repair()` cuida das regras simples, das cópias e de "Abrir espaço".
+
+O que é enviado, os provedores e as chaves estão em [INTEGRATIONS.md](INTEGRATIONS.md) e em [SECURITY.md](SECURITY.md).
+
+## Serviço
+
+`crates/service` responde a tudo o que a interface pede. Os pedidos são o enum `Request`, e cada variante chama um método de `Service`. A resposta é o valor pedido ou um `Failure { code, detail }`: o `code` escolhe o texto que a pessoa lê, e o `detail` é técnico e não vai para o log, porque pode citar apps e pastas. A lista está em [API.md](API.md).
+
+- **Uma tranca sobre o iPhone aberto.** `Work` guarda a conexão, a leitura, o desenho, a proposta e a lista de remoção, atrás de um `Mutex`. Uma gravação e uma remoção nunca correm juntas. Ícones, bateria e retrato usam só a conexão, sem essa tranca. A IA e a medição de dados soltam a tranca enquanto esperam, porque podem demorar.
+- **O desenho sobrevive ao cabo.** Quando o mesmo iPhone volta, `connect` traz o desenho para a leitura nova. Se as telas não mudaram, até os passos de desfazer ficam. O desenho mora na memória: ele se perde ao fechar o programa ou abrir outro iPhone.
+- **`Steady` refaz a conexão.** Uma conexão acaba de vez quando o cabo sai. `Steady` abre outra e repete uma vez o que só lê. Gravação e remoção passam direto, sem repetição.
+- **Um só `DeviceGateway`.** O gateway real impede que duas mudanças aconteçam ao mesmo tempo, mas só conhece as próprias sessões. Por isso há um por programa, e trocá-lo nos ajustes do cabo espera a mudança em curso terminar.
+- **Eventos** (`Event`) contam o andamento de uma gravação ou remoção. Quem se atrasa perde os mais antigos, sem prejuízo: o resultado vem na resposta do pedido.
+
+## Interface
+
+A interface está em `apps/desktop/src`, em React e TypeScript.
+
+- **Estado.** Um só estado em zustand (`state/store.ts`). As funções de `state/` fazem os pedidos e mudam o estado, e os componentes leem dele com `useApp`. As mudanças do desenho vão em fila, na ordem em que a pessoa as fez.
+- **Duas pontes.** `service/bridge.ts` define como se fala com o serviço. `service/tauri.ts` fala com a janela e `service/browser.ts` fala com o `dev-server`. O resto da interface não sabe qual está em uso.
+- **Nenhum cálculo de layout em TypeScript.** O Rust devolve o layout e a célula de cada item, e o CSS desenha. A interface só traduz a posição do ponteiro em um `Place` (`board/aim.ts`). Com a regra escrita duas vezes, o que se vê e o que se grava poderiam divergir.
+- **Tipos gerados.** `src/bindings` sai dos tipos do Rust, pela biblioteca `ts-rs`. Ninguém edita essa pasta: `scripts/check-bindings.sh` a refaz e falha se ela estava velha.
+- **Textos.** `i18n/pt-BR.json` e `i18n/en-US.json` têm as mesmas chaves. Um `code` de falha vira a chave `fail.<code>`, e um teste confere se todo código do Rust tem texto.
+- **Estilos.** CSS comum em `styles/`: `tokens.css` tem cores, medidas e movimento, `app.css` tem o desenho e `griddo.css` tem o que só o programa precisa. Claro e escuro saem do mesmo token, com `light-dark()`.
+
+As cores têm significado:
+
+- **Laranja (`--cable`) é só do cabo**: a marca, a conexão e os botões que levam ao iPhone.
+- **Botão vermelho é só do que não tem volta**, como remover um app. Fora dos botões, o vermelho (`--danger`) também marca falhas e o que não cabe.
+- **Planejar é neutro**, porque mexer no desenho não muda nada no iPhone.
+
+## Janela
+
+`apps/desktop/src-tauri` abre a janela e leva os pedidos da página ao serviço. Não há regras ali.
+
+- **Três comandos.** `call` leva um `Request`. `open_copies_folder` e `open_key_page` abrem a pasta das cópias e o site de chaves de um provedor. Nesses dois, a página não manda caminho nem endereço, para que ela não possa abrir outra coisa. O que não está em `build.rs` e em `capabilities/main.json` é recusado.
+- **Dois eventos.** `service-event` leva os eventos do serviço e `close-refused` diz que a janela ficou aberta.
+- **Não fecha durante uma mudança**, para o iPhone não ficar no meio do caminho. Se o sistema encerrar o programa mesmo assim, ele espera a gravação ou o app da vez terminar.
+- **Um só programa aberto por vez.** Abrir de novo traz para a frente a janela que já existe. Dois programas abertos usariam os mesmos arquivos.
+- **Página fechada em si.** A política de conteúdo (CSP) só deixa a página falar com a janela. Quem fala com a IA é o Rust.
+- **Log pequeno.** Dois arquivos de até 1 MB. As outras bibliotecas só escrevem avisos e erros, porque a `idevice` põe chaves de pareamento nos registros de `debug`.
+
+## Servidor de desenvolvimento
+
+`crates/dev-server` oferece `Request` por HTTP e `Event` em `/api/{desk}/`. Cada nome em `{desk}` é um computador à parte, com iPhones, desenho e ajustes próprios, para os testes rodarem ao mesmo tempo. Ele só conhece iPhones simulados, esquece tudo ao parar e só responde quando o `Host` é `localhost` ou um endereço numérico. Como usar está em [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Decisões de projeto
+
+| Decisão | Motivo | Custo |
+|---|---|---|
+| Rust com Tauri 2 | O mesmo código nos três sistemas, com o cabo e as regras em uma só linguagem | A página roda no motor de cada sistema, que não é o mesmo |
+| Núcleo sem cabo, janela ou rede | As regras são testadas sem aparelho | Tudo o que vem de fora passa por um trait |
+| Só o núcleo cria `ApprovedWrite` e `ApprovedRemoval` | O compilador impede gravar sem conferência | Quem implementa o contrato precisa de `test-support` nos testes |
+| Aprovação por `fingerprint` | O sim vale para o que a pessoa viu, não para o que houver na hora | Qualquer mudança pede outra revisão |
+| Ler e comparar depois de gravar | O iPhone ignora pedidos em silêncio | A gravação demora mais para terminar |
+| Um enum de pedidos no serviço | Janela e navegador usam o mesmo caminho, e os tipos da interface saem dele | Todo pedido novo passa pelo `Request` |
+| Uma tranca por iPhone aberto | Duas mudanças nunca se cruzam | Mexer no desenho espera uma gravação terminar |
+| iPhone simulado dentro do produto | Demonstração, testes e desenvolvimento sem aparelho | O simulador precisa acompanhar o que se aprende no aparelho real |
+| Cópias em XML, sem apagar nenhuma | O arquivo pode ser lido fora do Griddo, e nenhuma cópia antiga se perde | A pasta só cresce |
+| Sem cálculo de layout em TypeScript | O que se vê é o que se grava | Cada passo do arrasto pergunta ao Rust |
+| Tipos do TypeScript gerados do Rust | Uma mudança incompatível aparece ao compilar a interface | É preciso refazer `src/bindings` |
+| CSS comum, com tokens | Nenhuma biblioteca de estilos para manter | Os nomes das classes valem para a interface inteira |
+| `idevice` com versão exata, presa em `crates/device` | A API dela ainda muda | Atualizar é um trabalho manual |

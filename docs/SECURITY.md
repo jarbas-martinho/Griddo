@@ -1,0 +1,118 @@
+# Segurança e dados pessoais
+
+Tudo o que o Griddo lê do iPhone fica no computador da pessoa. O projeto não tem servidor, não coleta estatísticas e não recebe nenhum dado. A única saída é a IA, que é opcional: o Griddo só fala com o provedor que a pessoa escolheu, e só quando ela pede.
+
+Para contar uma falha de segurança, vá direto a [Como relatar uma falha](#como-relatar-uma-falha).
+
+## O que o Griddo lê e guarda
+
+| Dado | Para que serve | Onde fica | Até quando |
+|---|---|---|---|
+| Nome, modelo e versão do iPhone | Mostrar qual aparelho está no cabo | Memória e ficha de cada cópia | A pessoa apagar a cópia |
+| Identificador do iPhone (UDID) | Conferir que é o mesmo aparelho e separar as cópias | Memória. No disco, só um resumo, no nome da pasta das cópias | A pessoa apagar a pasta |
+| Bateria, espaço e se a tela está bloqueada | Mostrar o estado do aparelho | Memória | Fechar o programa |
+| Telas, pastas e widgets | Organizar, comparar e restaurar | Memória e cópias | A pessoa apagar a cópia |
+| Apps instalados, versões, tamanhos e gênero | Sugerir limpeza e assuntos | Memória | Fechar o programa |
+| Ícones | Desenhar as telas | Memória | Fechar o programa |
+| Último uso de cada app | Sugerir a limpeza | Memória | Fechar o programa |
+| Prints da tela "Armazenamento do iPhone" | Ler o último uso com a IA | Memória | Fechar o programa |
+| Retrato da primeira tela | Comparar o resultado depois de gravar | Memória | Sair do resultado |
+| O que a pessoa escreve para a IA | Montar a sugestão | Memória | Fechar o programa |
+| Ajustes, com os apps e as palavras que a pessoa protegeu | Repetir as escolhas dela | `settings.json` | A pessoa apagar |
+| Chaves de IA | Falar com o provedor | Cofre de senhas do sistema ou memória | A pessoa remover a chave |
+
+O que fica na memória sobre um iPhone também some quando outro é aberto.
+
+As cópias não são cifradas. Elas têm o nome do iPhone, os apps e os sites das telas e o que foi escolhido em alguns widgets. O Griddo nunca apaga nem substitui nenhuma. No Linux e no macOS, só a conta da pessoa abre a pasta e os arquivos. No Windows, vale a permissão da pasta de dados da conta. A demonstração também deixa cópias ali, de um iPhone inventado. O caminho em cada sistema está em [DEPLOYMENT.md](DEPLOYMENT.md#pastas-e-arquivos).
+
+O campo `iTunesMetadata`, que o iPhone manda com cada app, traz também dados da conta Apple. O núcleo lê só os números de gênero e descarta o resto na leitura.
+
+## O que vai para a IA
+
+Nada é enviado sem um clique: "Montar sugestão" ou "Ler", na leitura dos prints. O teste da chave só pergunta ao provedor quais modelos existem. Com "Regras simples", nada sai do computador.
+
+| Pedido | O que vai |
+|---|---|
+| Sugestão das telas | Nome, tipo e assunto de cada item, como as telas estão, os limites do aparelho, os itens mais usados e o texto da pessoa |
+| Leitura dos prints | Os prints, os nomes dos apps instalados e a data de hoje |
+
+Nunca vão os identificadores dos apps (`bundle id`), as datas de último uso já lidas, o UDID, o nome do iPhone, a conta Apple nem o retrato da primeira tela. Um print mostra o que a pessoa fotografou: datas, tamanhos e o que mais estiver na imagem.
+
+Antes de pedir uma sugestão, "O que é enviado?" e depois "Ler o texto inteiro" mostram o pedido completo, sem enviar nada. Na leitura dos prints não há essa prévia, mas a tela avisa que os nomes dos apps vão junto. Os prints são redesenhados antes de sair, no máximo do tamanho escolhido nos ajustes, o que também tira os metadados da imagem.
+
+O provedor pode guardar o que recebe, pelas regras dele. O modelo inicial do Claude exige retenção de 30 dias. Para nada sair do computador, use as regras simples ou um modelo local. Os provedores e os endereços estão em [INTEGRATIONS.md](INTEGRATIONS.md#provedores-de-ia).
+
+A resposta da IA só muda o desenho na tela do computador. Ela não grava nem remove nada.
+
+## Chaves de IA
+
+- Com "Guardar a chave neste computador", a chave fica no cofre de senhas do sistema: Gerenciador de Credenciais (Windows), Chaves (macOS) ou Secret Service (Linux).
+- Sem essa opção, ou quando o cofre não responde, a chave fica na memória até o programa fechar.
+- A chave não é escrita nos ajustes, no log nem em mensagens de erro. A interface só fica sabendo se há uma.
+- A chave de "Outro endereço" pertence ao endereço em que foi digitada. Um endereço novo começa sem chave, para que ela não vá parar em outro servidor.
+- Um endereço sem `https` só é aceito neste computador ou na rede local. Redirecionamentos não são seguidos, porque levariam o pedido a um lugar que ninguém escolheu.
+
+## Log
+
+O log ajuda a entender um erro. São no máximo dois arquivos de até 1 MB, o atual e o anterior.
+
+| Tem | Não tem |
+|---|---|
+| Versão do Griddo e sistema | Identificador ou nome do iPhone |
+| Nome dos pedidos que falharam | Nomes de apps |
+| Códigos de erro e avisos | Chaves e conteúdo das telas |
+
+Só as partes do próprio Griddo escrevem mensagens comuns. As bibliotecas escrevem apenas avisos e erros, porque a `idevice` põe as chaves de pareamento nos registros de `debug`. O teste `apps/desktop/src-tauri/tests/logs.rs` confere essa regra.
+
+## O que protege o iPhone
+
+**Gravação.** Só o núcleo (`crates/core`) cria a autorização que o cabo aceita.
+
+1. A pessoa aprova uma proposta identificada por uma impressão digital do antes e do depois. Se o desenho muda, a aprovação deixa de valer.
+2. O Griddo lê o iPhone de novo. Se um app entrou ou saiu, ele para.
+3. Uma cópia das telas é guardada. Sem ela, nada é gravado.
+4. O pedido é enviado uma única vez. Ele pode ter chegado mesmo sem resposta, então nada é repetido às cegas.
+5. O Griddo lê outra vez, compara e mostra o que ficou diferente.
+
+**Remoção.** Remover um app apaga os dados dele, e não há volta. Por isso:
+
+- só entram apps que a pessoa instalou, nunca os do iOS;
+- bancos, senhas, documentos, saúde, mensagens, fotos, vídeos e notas nunca são sugeridos, e essa proteção não pode ser desligada. A pessoa ainda pode incluir um deles por conta própria, depois de um aviso;
+- a lista aprovada vale uma vez, e uma cópia das telas é guardada antes;
+- os apps saem um por vez. Se o iPhone recusa um, os outros seguem. Qualquer outro erro para tudo;
+- no fim, a lista de apps é lida de novo. O que não pôde ser confirmado aparece como desconhecido.
+
+A cópia guarda as telas, não os apps nem os dados deles. A remoção só foi testada no iPhone simulado. As etapas completas estão em [ARCHITECTURE.md](ARCHITECTURE.md#do-arrasto-à-gravação).
+
+## O que protege o programa
+
+**Janela.** A página não acessa a internet: a política de conteúdo (CSP) só a deixa falar com o próprio programa. Ela tem três comandos, e nenhum recebe um caminho ou um endereço para abrir. Só uma cópia do Griddo roda por vez.
+
+**Arquivos trazidos pela pessoa.** Uma cópia vinda de fora precisa ser uma lista de propriedades em XML de poucos megabytes. As binárias são recusadas.
+
+**Servidor de desenvolvimento.** Ele só conhece iPhones simulados e, no uso comum, só atende este computador. Também recusa pedidos em que o `Host` não é `localhost` nem um endereço numérico. Sem isso, um site aberto no navegador poderia alcançá-lo por um nome que aponta para o computador (DNS rebinding).
+
+**Dependências.** `cargo audit` e `npm audit` rodam toda semana. Duas falhas conhecidas são aceitas em `.cargo/audit.toml`. As duas vêm da `idevice`, a biblioteca que fala com o iPhone:
+
+| Aviso | O que é | Por que é aceito |
+|---|---|---|
+| `RUSTSEC-2023-0071` | O tempo de uma operação da `rsa` 0.9 pode revelar a chave privada | A `rsa` só cria e assina as chaves de pareamento, no próprio computador. Não há correção na versão que a `idevice` usa |
+| `RUSTSEC-2026-0543` | A `chrono` não tem mais manutenção | O próprio Griddo usa a biblioteca `time` |
+
+**Instaladores.** Nenhum tem assinatura de um editor reconhecido. O arquivo `SHA256SUMS.txt` de cada versão mostra se o download chegou inteiro, mas não prova quem o fez: ele fica no mesmo lugar que os instaladores. Baixe só da página de versões do projeto no GitHub.
+
+## Os direitos da pessoa
+
+A LGPD dá à pessoa o direito de ver, corrigir, levar e apagar os próprios dados. Aqui ela faz isso sozinha, porque tudo está no computador dela. As cópias são arquivos de texto e abrem fora do Griddo. Sobre o que já foi enviado a uma IA, o pedido deve ser feito ao provedor.
+
+Para apagar tudo:
+
+1. Em "Ajustes", use "Remover chave" em cada provedor. O botão remove a chave do endereço atual. Se você usou "Outro endereço" com mais de um, apague as outras no cofre de senhas, onde o serviço se chama `Griddo`. Desinstalar o programa não apaga as chaves.
+2. Feche o Griddo e apague as [pastas de dados e de log](DEPLOYMENT.md#pastas-e-arquivos). As cópias das telas vão junto.
+3. Se quiser, desfaça a confiança entre o iPhone e o computador. Esse registro é do serviço da Apple, e o app da Apple usa o mesmo: sem ele, o iPhone volta a perguntar "Confiar neste computador?" também para esse app. O Griddo não o apaga.
+
+## Como relatar uma falha
+
+No repositório do GitHub, abra a aba "Security" e escolha "Report a vulnerability". O relato fica privado. Se o botão não aparecer, abra uma issue que diga só que há uma falha e peça um contato, sem contar como ela funciona.
+
+Diga a versão do Griddo, o sistema e os passos para repetir o problema. Não ponha dados de um iPhone em uma issue pública: cópias, prints, lista de apps e identificadores são dados pessoais. O [iPhone simulado](DEPLOYMENT.md#no-navegador-com-docker) costuma bastar para mostrar uma falha.

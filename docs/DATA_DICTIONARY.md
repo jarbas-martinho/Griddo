@@ -1,0 +1,279 @@
+# Dicionário de dados
+
+O Griddo não tem banco de dados nem servidor. O que ele guarda são dois tipos de arquivo no computador da pessoa e a chave de IA no cofre de senhas do sistema. Este documento diz onde cada dado fica, o que há nele e em que formato o iPhone envia as telas.
+
+- [Onde cada coisa fica](#onde-cada-coisa-fica)
+- [Ajustes](#ajustes)
+- [Cópias das telas](#cópias-das-telas)
+- [Chaves de IA](#chaves-de-ia)
+- [Log](#log)
+- [O que só existe na memória](#o-que-só-existe-na-memória)
+- [Formato das telas do iPhone](#formato-das-telas-do-iphone)
+- [Dados que vêm com o app](#dados-que-vêm-com-o-app)
+
+Os motivos de segurança e privacidade estão em [SECURITY.md](SECURITY.md).
+
+## Onde cada coisa fica
+
+| O quê | Onde | Até quando |
+|---|---|---|
+| Ajustes | `settings.json`, na pasta do app | Até a pessoa apagar |
+| Cópias das telas | `backups/`, na pasta do app | Até a pessoa apagar |
+| Chaves de IA guardadas | Cofre de senhas do sistema | Até a pessoa remover |
+| Log | `griddo.log`, na pasta de logs | Dois arquivos de 1 MB, no máximo |
+| Rascunho, últimos usos, ícones | Memória | Até o app fechar |
+
+O caminho das duas pastas em cada sistema está em [DEPLOYMENT.md](DEPLOYMENT.md#pastas-e-arquivos). A das cópias também se abre em "Ajustes", "Cópias", "Abrir pasta".
+
+O registro de confiança entre o iPhone e o computador não fica com o Griddo. Ele é do serviço do sistema e é o mesmo que o app da Apple usa.
+
+O [servidor de desenvolvimento](API.md#servidor-de-desenvolvimento) guarda tudo em uma pasta temporária, que apaga quando para com Ctrl+C.
+
+## Ajustes
+
+`settings.json` é um JSON com os campos abaixo, em camelCase. Um campo ausente vale o de sempre, e um campo desconhecido é ignorado. Por isso o arquivo de outra versão do app continua servindo.
+
+| Campo | Tipo | Valor de sempre | Limites | Onde se muda |
+|---|---|---|---|---|
+| `language` | `"pt-BR"`, `"en-US"` ou `null` | `null` | | "Geral", "Idioma" |
+| `theme` | `"system"`, `"light"` ou `"dark"` | `"system"` | | "Geral", "Aparência" |
+| `reduceMotion` | booleano | `false` | | "Geral", "Reduzir movimento" |
+| `organize.style` | `"routine"`, `"subject"` ou `"minimal"` | `"routine"` | | Etapa "Telas", "Jeito de organizar" |
+| `organize.keepFolders` | booleano | `false` | | "Sugestão das telas" |
+| `organize.smallestFolder` | número de apps | 2 | 1 a 99 | "Sugestão das telas" |
+| `cleanup.unusedDays` | dias | 21 | 1 a 3650 | "Limpeza" |
+| `cleanup.offloaded` | booleano | `true` | | "Limpeza" |
+| `protections.bundleIds` | lista de `bundleId` | vazia | | "Limpeza" e etapa "Uso" |
+| `protections.words` | lista de palavras | vazia | | "Limpeza" |
+| `patience.reads` | leituras | 20 | 2 a 240 | "Avançado" |
+| `patience.waitMs` | milissegundos | 500 | 50 a 10000 | "Avançado" |
+| `cable.address` | texto, `endereço:porta` | vazio | | "Avançado" |
+| `cable.detectionSeconds` | segundos | 3 | 1 a 600 | "Avançado" |
+| `cable.requestSeconds` | segundos | 10 | 1 a 600 | "Avançado" |
+| `cable.pairingSeconds` | segundos | 60 | 1 a 600 | "Avançado" |
+| `cable.appsSeconds` | segundos | 60 | 1 a 600 | "Avançado" |
+| `cable.removalSeconds` | segundos | 120 | 1 a 600 | "Avançado" |
+| `cable.writeReplySeconds` | segundos | 2 | 1 a 600 | "Avançado" |
+| `pictures.longestSide` | pixels | 1800 | 640 a 4096 | "Avançado" |
+| `pictures.most` | imagens por vez | 10 | 1 a 20 | "Avançado" |
+| `ai.provider` | `id` do provedor | `"anthropic"` | | Janela da chave |
+| `ai.models` | modelo por provedor | vazio | | Janela da chave |
+| `ai.addresses` | endereço por provedor | vazio | | Janela da chave |
+| `ai.effort` | `"low"`, `"medium"` ou `"high"` | `"medium"` | | "Sugestão por IA" |
+| `ai.maxOutputTokens` | tokens | 16000 | 1000 a 128000 | "Avançado" |
+| `ai.timeoutSeconds` | segundos | 300 | 10 a 3600 | "Avançado" |
+
+Os nomes entre aspas na última coluna são partes da tela "Ajustes", quando não há outra indicação. A janela da chave se abre no botão "Adicionar chave" ou "Trocar".
+
+O que não se vê pelo nome:
+
+- **`language`** fica `null` até a primeira abertura, quando a interface escolhe pelo idioma do sistema. Ele também decide o nome das pastas novas.
+- **`organize.style`**: `routine` separa o dia a dia, o trabalho e o resto em pastas. `subject` põe até o trabalho em pastas. `minimal` usa o mínimo de telas e deixa fora de pasta só parte dos apps do dia a dia.
+- **`cleanup.unusedDays`** é escolhido em semanas na tela. O arquivo aceita qualquer número de dias.
+- **`protections`** soma à proteção que vem com o app e nunca a diminui. As palavras valem inteiras, sem diferença de acento nem de maiúscula: "inter" não alcança "Pinterest".
+- **`patience`** diz quantas vezes e com que intervalo ler as telas depois de gravar. O mínimo é 2 porque são duas leituras iguais seguidas que mostram que o iPhone terminou.
+- **`cable.address`** só aceita endereço numérico com porta, como `127.0.0.1:27015`. Vazio usa o lugar de sempre do sistema.
+- **`ai.addresses`** troca o endereço de um provedor. A tela só o oferece para "Outro endereço". Um `http` só vale para este computador ou para a rede de casa.
+- **`ai.effort`** e **`ai.maxOutputTokens`** só são enviados à Anthropic, e a tela só os mostra quando o provedor é o Claude. Os outros usam o padrão deles.
+
+Os tipos e os limites estão em `crates/service/src/settings.rs`. Um número fora do limite é levado ao limite mais próximo, tanto ao ler como ao salvar, para que nenhum valor deixe o app esperando para sempre.
+
+### Como o arquivo é gravado
+
+O arquivo novo é escrito inteiro e sincronizado com o disco em `settings.new.json`, e só então toma o lugar do antigo. Uma queda de energia deixa um dos dois, nunca a metade. No Linux e no macOS só o dono abre a pasta (0700) e o arquivo (0600).
+
+Um arquivo que não serve nunca é descartado em silêncio:
+
+| Situação | O que acontece com ele |
+|---|---|
+| O conteúdo está danificado | Vira `settings.damaged.json` na hora |
+| O sistema não deixa ler, mesmo depois de algumas tentativas | Vira `settings.unread.json` antes da primeira gravação |
+
+Nos dois casos o app abre com os valores de sempre, e `about` responde `settingsLost: true`.
+
+`settings.json` pode dizer algo sobre a pessoa, por causa dos apps e das palavras que ela protegeu. A chave de IA nunca está nele.
+
+## Cópias das telas
+
+Uma cópia guarda a ordem dos ícones, das pastas e dos widgets. Não guarda apps, dados de apps nem os espaços vazios entre os ícones, que o iPhone não informa. O código está em `crates/core/src/backup.rs`.
+
+```text
+backups/
+  0123456789abcdef/                 um iPhone
+    2026-01-31T12-00-00Z.plist      as telas
+    2026-01-31T12-00-00Z.json       os detalhes
+    2026-01-31T12-00-00Z-2.plist    outra cópia do mesmo segundo
+    2026-01-31T12-00-00Z-2.json
+```
+
+O nome da pasta são os 16 primeiros caracteres do SHA-256 de `griddo:` mais o identificador do iPhone. Assim o identificador não fica no disco. O nome do arquivo é o momento em UTC, seguido de um número quando já existe outro igual.
+
+O `.plist` é uma lista de propriedades em XML com o que o iPhone enviou, no [formato das telas](#formato-das-telas-do-iphone). O `.json` traz o que a tela "Restaurar" mostra:
+
+| Campo | O que é |
+|---|---|
+| `id` | O nome do arquivo, sem a extensão |
+| `createdAt` | Momento da cópia, em RFC 3339 |
+| `reason` | Por que foi feita |
+| `deviceName`, `productType`, `iosVersion` | Nome do iPhone, modelo (como `iPhone17,1`) e versão do iOS |
+| `contents` | Quantas telas, pastas, apps, sites (`webClips`) e widgets há nela. Uma pilha conta como um widget |
+| `sha256` | Soma do arquivo `.plist` |
+
+| `reason` | Quando |
+|---|---|
+| `opened` | O iPhone foi aberto ou lido de novo |
+| `beforeWrite` | Antes de gravar |
+| `beforeRemoval` | Antes de remover apps |
+| `asked` | A pessoa pediu |
+| `imported` | Veio de um arquivo |
+
+As três primeiras são automáticas e não se repetem: se a cópia mais nova já tem as mesmas telas, vale ela. Por isso a cópia citada depois de uma gravação pode ter `reason` igual a `opened`.
+
+Regras que o código garante:
+
+- **O Griddo nunca apaga nem sobrescreve uma cópia.** Não há limpeza automática: quem quiser espaço apaga os arquivos à mão.
+- **Sem cópia, nada é gravado nem removido.** A cópia é lida de volta logo depois de salva.
+- **A soma é conferida a cada leitura.** Um `.plist` alterado dá `backup.damaged`. Um `.json` ilegível ou renomeado aparece na lista de arquivos com problema. Um `.plist` sem o `.json` não aparece.
+- **Só o dono lê**, no Linux e no macOS: 0700 nas pastas e 0600 nos arquivos.
+
+As cópias não são cifradas e têm nomes de apps e de sites.
+
+Uma cópia trazida de um arquivo passa a ser do iPhone aberto naquele momento. O nome, o modelo e a data nos detalhes são os desse iPhone e da importação, não os da origem do arquivo. O arquivo precisa ser uma lista de propriedades em XML de até 4 MB.
+
+A demonstração também gera cópias, em uma pasta própria.
+
+## Chaves de IA
+
+Uma chave que a pessoa decidiu guardar vai para o cofre de senhas do sistema, em uma entrada por provedor:
+
+| Parte da entrada | Valor |
+|---|---|
+| Serviço | `Griddo` |
+| Conta | `ai:` mais o `id` do provedor, como `ai:anthropic` |
+| Conta, quando o endereço não é o de sempre do provedor | A mesma, mais `@` e o começo do endereço, como `ai:other@https://ia.example.com` |
+
+Qual é o cofre de cada sistema está em [INTEGRATIONS.md](INTEGRATIONS.md#cofre-de-senhas).
+
+A chave de "Outro endereço" pertence ao endereço digitado: um endereço novo começa sem chave, para que ela não seja enviada a quem não a emitiu.
+
+Uma chave não guardada fica só na memória e vence a guardada enquanto existe. Escolher não guardar apaga a que estava no cofre. Sem um cofre que responda, é o único modo que funciona. O código está em `crates/service/src/vault.rs`.
+
+## Log
+
+`griddo.log` ajuda a entender um problema. Quando passa de 1 MB, o app troca de arquivo e mantém só um antigo. Os horários são os do computador.
+
+O que entra e o que nunca entra está em [SECURITY.md](SECURITY.md#log). A regra está em `apps/desktop/src-tauri/src/logs.rs`.
+
+## O que só existe na memória
+
+Some quando o app fecha ou quando outro iPhone é aberto:
+
+- o identificador do iPhone, as telas lidas, os apps e os tamanhos;
+- o rascunho e o histórico de desfazer;
+- **o último uso de cada app**, que diz muito sobre a pessoa;
+- as respostas da etapa "Uso" e as imagens dela;
+- os ícones;
+- o retrato da primeira tela, que tem nomes e avisos e só dura enquanto aparece.
+
+As chaves de IA não guardadas só somem quando o app fecha.
+
+## Formato das telas do iPhone
+
+O iPhone envia uma lista de listas. A primeira é a barra (o dock), e cada uma das outras é uma tela. O Griddo lê os campos abaixo e devolve todos os outros como vieram, mesmo os que não conhece.
+
+```text
+[
+  [app, app, app, app],            a barra
+  [widget, app, pasta, app],       a primeira tela
+  [app, site]                      a segunda
+]
+```
+
+O tipo de cada item sai dos campos que ele tem. A primeira linha que servir vale:
+
+| Tipo | Como se reconhece | Outros campos lidos |
+|---|---|---|
+| Pasta | `listType` igual a `folder` | `displayName`, `iconLists` (uma lista de itens por página) |
+| Pilha de widgets | `elements` com mais de um | `gridSize`. Em cada elemento, os do widget |
+| Widget | `elementType`, `elements` ou `iconType` igual a `custom` | `gridSize`, `containerBundleIdentifier` (o app dono), `widgetIdentifier`, `userSelectedElementIdentifier` (o que a pessoa escolheu nele) |
+| Site salvo na tela | `webClipURL` | `displayName` |
+| App | `bundleIdentifier` ou `displayIdentifier` | `displayName` |
+| Desconhecido | Nenhum dos anteriores | `displayName`, `gridSize` |
+
+O que engana:
+
+- Um `iconLists` não basta para ser pasta, porque os widgets têm um vazio.
+- Um app que o iOS descarregou vem sem `bundleIdentifier`. O `displayIdentifier` diz qual é.
+- Um widget vem sem nome. O Griddo mostra o do app dono.
+- Os apps que estão só na Biblioteca de Apps não vêm nesta lista. O Griddo os descobre comparando com os apps instalados.
+- Uma tela com espaços vazios vem igual a uma sem eles.
+
+O que o iPhone faz com a lista ao gravar está em [crates/device/README.md](../crates/device/README.md).
+
+### Identificadores dentro do app
+
+Cada item ganha um `id` com o tipo e o identificador que veio do iPhone: `app:`, `clip:`, `widget:`, `stack:` ou `folder:`. Um item desconhecido usa `other:` e uma soma do conteúdo. Se dois ficarem iguais, o segundo recebe `#2`. Uma pasta criada no Griddo começa com `new:` ou `topic:`, e o iPhone não vê esse nome.
+
+O iPhone pode trocar o identificador de um widget ao gravar. Por isso, ao comparar duas leituras, o que sobra é casado pelo que é: o app dono, o tipo e o tamanho.
+
+### Tamanhos e limites
+
+Um app, um site ou uma pasta ocupa um lugar. Um widget ocupa conforme `gridSize`:
+
+| `gridSize` | Colunas por linhas | Lugares |
+|---|---|---|
+| `small` | 2 por 2 | 4 |
+| `medium` | 4 por 2 | 8 |
+| `large` | 4 por 4 | 16 |
+| `extraLarge` | 4 por 6 | 24 |
+
+Um tamanho fora desta tabela não é adivinhado. O widget continua onde está, e a tela dele pode perder itens, mas não receber.
+
+Os limites vêm do próprio iPhone, em `getHomeScreenIconMetrics`. O que ele não disser fica com o valor da tabela:
+
+| Limite | Valor | Campo do iPhone |
+|---|---|---|
+| Colunas e linhas da tela | 4 e 6 | `homeScreenIconColumns`, `homeScreenIconRows` |
+| Itens na barra | 4 | `homeScreenIconDockMaxCount` |
+| Telas | 15 | `homeScreenIconMaxPages` |
+| Colunas e linhas da pasta | 3 e 3 | `homeScreenIconFolderColumns`, `homeScreenIconFolderRows` |
+| Páginas de uma pasta | 15 | `homeScreenIconFolderMaxPages` |
+
+Widgets só ficam em telas, e uma pasta não entra em outra. Uma tela que o iPhone já mostrava é sempre aceita, mesmo que passe de um limite.
+
+O código está em `item.rs`, `snapshot.rs` e `grid.rs`, em `crates/core/src`. `crates/simulator/data/iphone.json` tem um exemplo de cada tipo, menos o desconhecido.
+
+## Dados que vêm com o app
+
+Estes arquivos entram no programa ao compilar. Mudar um deles pede uma versão nova, mas não pede mudança no código.
+
+| Arquivo | O que decide |
+|---|---|
+| `crates/core/data/protected.json` | Quais apps o Griddo nunca sugere remover, e por quê |
+| `crates/core/data/topics.json` | O assunto de cada app e o nome das pastas |
+| `crates/ai/data/providers.json` | Os provedores de IA oferecidos |
+| `crates/ai/prompts/*.md` | As instruções enviadas à IA |
+| `crates/simulator/data/iphone.json` | O iPhone da demonstração e dos testes |
+
+`protected.json` e `topics.json` descrevem apps do mesmo jeito:
+
+- `bundleIds`: apps exatos;
+- `words`: palavras ou expressões inteiras no nome, sem diferença de acento nem de maiúscula;
+- `genres`: números de gênero da App Store, como 6015 para finanças;
+- `prefixes`: começos de `bundleId`, só usados pelos assuntos.
+
+Um app é procurado primeiro por `bundleIds`, depois por `words`, `genres` e `prefixes`. O que é mais exato ganha.
+
+**`protected.json`** tem uma descrição para cada motivo: `password`, `document`, `bank`, `health`, `message` e `media`. Quando dois servem pelo mesmo critério, vale o primeiro desta ordem, que está no tipo `Protection` e não no arquivo. `gameGenres` evita que um jogo seja protegido pelo nome ou pelo gênero. `keptOnServers` lista apps em que o gênero não basta, porque o conteúdo deles está na internet. Tirar um app, uma palavra ou um gênero das descrições pode fazer o Griddo sugerir a remoção de um app com dados que só existem no iPhone.
+
+**`topics.json`** é uma lista em ordem: a das pastas na sugestão e a de quem ganha quando dois assuntos servem. O `id` `work` tem tela própria no jeito "Por rotina". O último da lista recebe o que não coube em nenhum outro, então precisa continuar sendo `other`. Cada assunto tem nome nos dois idiomas, com até 14 letras.
+
+**`providers.json`** é explicado em [INTEGRATIONS.md](INTEGRATIONS.md#como-acrescentar-um-provedor). O primeiro da lista é o de quem nunca escolheu. O `id` também nomeia a chave no cofre e os campos dos ajustes: trocar o de um provedor faz a pessoa perder a chave e o modelo escolhidos.
+
+**`iphone.json`** descreve os apps e depois a barra e as telas, com os apps pelo nome. Quem não aparece em nenhuma tela fica só na Biblioteca de Apps. `lastUsedDays` só existe aqui: um iPhone de verdade não informa o último uso. Tudo nele é inventado, com `com.example` nos apps que não existem. Vários testes citam apps deste arquivo pelo nome.
+
+Depois de mudar um destes arquivos, rode os testes, que os leem inteiros:
+
+```bash
+cargo test -p griddo-core -p griddo-ai -p griddo-simulator -p griddo-service
+```

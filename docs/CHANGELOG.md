@@ -9,7 +9,7 @@ Primeira versão. Ainda não há instalador publicado.
 ### O que ela faz
 
 - **Conectar.** Encontra o iPhone no cabo, diz o que falta (plugar, desbloquear, confiar) e lê telas, apps, bateria e espaço livre. Se o cabo sai e volta, continua de onde estava. Sem iPhone, há um de demonstração.
-- **Cópia.** Guarda as telas em um arquivo toda vez que elas mudam, sem nunca escrever por cima de uma cópia antiga. Também recebe cópias em `.plist` feitas por outros programas.
+- **Cópia.** Guarda as telas em um arquivo toda vez que elas mudam, sem nunca escrever por cima de uma cópia antiga. Também recebe cópias feitas por outros programas, em `.plist` de texto (XML) de até 4 MB.
 - **Uso.** Lê os prints da tela Armazenamento do iPhone com a IA de cada pessoa, ou recebe as respostas sem print.
 - **Limpeza.** Mostra os apps parados com nome, tamanho e último uso. Bancos, senhas, documentos, saúde, mensagens, fotos, vídeos e notas nunca são sugeridos. Só remove com confirmação, um por vez, e confere no fim o que saiu.
 - **Telas.** Arrastar e soltar entre telas, pastas e barra de baixo, com desfazer e refazer. Três sugestões prontas (rotina, assunto e poucas telas) feitas por regras no próprio computador, ou pela IA com a chave de cada pessoa.
@@ -26,5 +26,6 @@ Primeira versão. Ainda não há instalador publicado.
 ### O que ainda não foi provado
 
 - A leitura e a gravação foram testadas em um iPhone com iOS 27.3 no Windows 11. A remoção de apps e o primeiro "Confiar neste computador?" feito pelo próprio Griddo só foram testados no iPhone simulado.
+- A IA só foi testada com servidores que imitam os provedores. Falta uma conversa de verdade com cada um.
 - Nada está assinado: o Windows e o macOS avisam que o programa é de origem desconhecida.
 - Ninguém abriu o Griddo em um Mac.

@@ -2,7 +2,7 @@
 
 use std::{
     fs,
-    io,
+    io::{self, Write},
     net::SocketAddr,
     path::PathBuf,
     sync::{Mutex, PoisonError},
@@ -236,7 +236,12 @@ impl SettingsFile {
         fs::create_dir_all(&self.folder)?;
         let path = self.folder.join("settings.json");
         let new = self.folder.join("settings.new.json");
-        fs::write(&new, serde_json::to_vec_pretty(settings)?)?;
+        let mut file = fs::File::create(&new)?;
+        file.write_all(&serde_json::to_vec_pretty(settings)?)?;
+        // Without this, some systems could keep the new name and not what is in the file.
+        file.sync_all()?;
+        drop(file);
+
         if *unread {
             match fs::rename(&path, self.folder.join("settings.unread.json")) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),

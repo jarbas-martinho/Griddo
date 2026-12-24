@@ -140,9 +140,9 @@ impl Service {
         self.changing.load(Ordering::SeqCst)
     }
 
-    /// Where the copies of the screens of every iPhone are. It appears with the first copy.
-    pub fn copies_folder(&self) -> &Path {
-        self.copies.root()
+    /// Where the copies of the screens of every iPhone are. Creates it before the first one.
+    pub fn copies_folder(&self) -> Result<&Path, Failure> {
+        Ok(self.copies.ready_root()?)
     }
 
     /// Nobody may be listening, and that is fine.

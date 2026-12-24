@@ -3,7 +3,7 @@
 //! Everything runs outside the main thread, which only takes care of the window.
 
 use std::{
-    fmt, fs,
+    fmt,
     sync::{Arc, Mutex, PoisonError},
 };
 
@@ -64,7 +64,7 @@ pub(crate) async fn open_key_page(provider: String) -> Result<(), Failure> {
 #[tauri::command]
 pub(crate) async fn open_copies_folder(service: State<'_, Arc<Service>>) -> Result<(), Failure> {
     let folder = service.copies_folder();
-    fs::create_dir_all(folder).map_err(not_opened)?;
+    let folder = folder.map_err(|error| not_opened(error.detail))?;
     tauri_plugin_opener::open_path(folder, None::<&str>).map_err(not_opened)
 }
 

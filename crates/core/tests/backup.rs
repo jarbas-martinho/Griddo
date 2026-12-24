@@ -211,3 +211,17 @@ fn only_the_owner_can_read_the_copies() {
     assert_eq!(mode(store.file_of(&iphone.id, &saved.id)), 0o600);
     assert_eq!(mode(store.folder_of(&iphone.id)), 0o700);
 }
+
+#[cfg(unix)]
+#[test]
+fn the_folder_is_only_for_the_owner_before_the_first_copy_too() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = tempfile::tempdir().unwrap();
+    let store = BackupStore::new(folder.path().join("griddo").join("backups"));
+
+    let root = store.ready_root().unwrap();
+
+    let mode = fs::metadata(root).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o700);
+}

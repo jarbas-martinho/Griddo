@@ -173,8 +173,10 @@ impl BackupStore {
         Self { root: root.into() }
     }
 
-    pub fn root(&self) -> &Path {
-        &self.root
+    /// Folder with the copies of every iPhone, created when there is none yet.
+    pub fn ready_root(&self) -> Result<&Path, BackupError> {
+        create_folder(&self.root)?;
+        Ok(&self.root)
     }
 
     /// Folder with the copies of one iPhone.

@@ -44,15 +44,6 @@ fn apps_of_the_library_may_come_after_everything_else() {
 fn apps_of_the_library_may_fill_the_gap_before_a_widget() {
     let [small, wide] = ["small", "medium"].map(|size| widget(size, "a", "kind", size));
     let [b, c] = ["b", "c"].map(|id| app(id, id));
-    let seen = |page: Vec<Value>, now: Vec<Value>| {
-        let before = Snapshot::from_raw(&state(vec![vec![], page]));
-        outcome(
-            before.layout(),
-            &before,
-            &Snapshot::from_raw(&state(vec![vec![], now])),
-        )
-    };
-
     let in_a_gap = seen(
         vec![small.clone(), b.clone(), wide.clone()],
         vec![small.clone(), b.clone(), c.clone(), wide.clone()],
@@ -66,6 +57,41 @@ fn apps_of_the_library_may_fill_the_gap_before_a_widget() {
         vec![small, c, b, wide],
     );
     assert_eq!(before_an_app.unexpected, ids(&["c"]));
+}
+
+/// What is seen when the iPhone answers with `now` to a request for `page`.
+fn seen(page: Vec<Value>, now: Vec<Value>) -> Outcome {
+    let before = Snapshot::from_raw(&state(vec![vec![], page]));
+    let now = Snapshot::from_raw(&state(vec![vec![], now]));
+    outcome(before.layout(), &before, &now)
+}
+
+#[test]
+fn widgets_in_another_place_of_the_same_screen_are_told_apart() {
+    // Two apps, a folder, a small widget and a medium one.
+    let page = |things: &str| -> Vec<Value> {
+        let thing = |letter| match letter {
+            'S' => widget("small", "a", "kind", "small"),
+            'M' => widget("medium", "a", "kind", "medium"),
+            'F' => folder("Games", vec![vec![app("c", "c")]]),
+            letter => app(&letter.to_string(), "App"),
+        };
+        things.chars().map(thing).collect()
+    };
+    let asked = |answer| seen(page("SaFMb"), page(answer));
+
+    assert!(asked("SaFMb").is_exact());
+
+    let widgets_first = asked("SMaFb");
+    assert!(widgets_first.is_as_asked() && !widgets_first.is_exact());
+    assert_eq!(widgets_first.adjusted, [0]);
+
+    // Icons in another order, or widgets, are not something that the iPhone does by itself.
+    for answer in ["SFaMb", "MaFSb"] {
+        let different = asked(answer);
+        assert!(!different.is_as_asked(), "{answer}");
+        assert!(different.adjusted.is_empty(), "{answer}");
+    }
 }
 
 #[test]

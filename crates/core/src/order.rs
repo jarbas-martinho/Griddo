@@ -1,9 +1,9 @@
 //! The order in which an iPhone lists what is on its screens.
 //!
-//! It puts each thing that it receives in the first free place, as [`GridSpec::arrange`] does, and
-//! answers later by row and column. So an app sent after a wide widget comes back before it when
-//! there was a gap to fill. With every layout in that order, two of them are equal exactly when
-//! their screens look the same.
+//! It places what it receives as [`GridSpec::arrange`] does and answers later by row and column. So
+//! an app sent after a wide widget comes back before it when there was a gap to fill. With every
+//! layout in that order, two of them are equal exactly when their screens look the same, and
+//! placing one of them again moves nothing.
 
 use crate::{check::size_of, grid::GridSpec, layout::Layout, snapshot::Snapshot};
 

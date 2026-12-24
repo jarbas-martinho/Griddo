@@ -59,6 +59,16 @@ pub(crate) fn as_listed(screens: &RawIconState, grid: &GridSpec) -> RawIconState
         .unwrap_or_else(|_| screens.clone())
 }
 
+/// Puts the widgets of each screen before the icons, each in the order that they had.
+pub(crate) fn with_widgets_first(screens: &RawIconState) -> RawIconState {
+    rebuilt(screens, |mut lists| {
+        for list in &mut lists {
+            list.sort_by_key(|value| !value.as_dictionary().is_some_and(is_widget));
+        }
+        lists
+    })
+}
+
 /// Gives every widget an identifier that it did not have before.
 pub(crate) fn with_new_widget_ids(screens: &RawIconState, write: u32) -> RawIconState {
     rebuilt(screens, |mut lists| {

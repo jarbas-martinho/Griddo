@@ -144,11 +144,21 @@ pub struct Outcome {
     /// The iPhone does this on every write to the apps that were only in the App Library, so it
     /// is not a difference.
     pub came_back: Vec<ItemId>,
+    /// Screens that have what was asked for with the widgets in other places among the icons.
+    ///
+    /// Only the iPhone knows for sure where a widget may go, so this is not a difference either.
+    pub adjusted: Vec<usize>,
 }
 
 impl Outcome {
+    /// Whether the screens hold what was asked for, in the order that was asked for.
     pub fn is_as_asked(&self) -> bool {
         self.differences.is_empty() && self.missing.is_empty() && self.unexpected.is_empty()
+    }
+
+    /// The same, with every widget in its place too.
+    pub fn is_exact(&self) -> bool {
+        self.is_as_asked() && self.adjusted.is_empty()
     }
 }
 
@@ -162,8 +172,29 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
     let came_back = new_apps_at_the_end(after, |id| !matches.contains_key(id));
     let is_unexpected = |id: &ItemId| !matches.contains_key(id) && !came_back.contains(id);
     let found = with_ids(after.layout(), |id| matches.get(id).cloned());
+    let [asked, found] = [asked, &found].map(folders_by_name);
+    let is_widget = |entry: &&Entry| match entry {
+        Entry::Item { id } => before.item(id).is_some_and(|item| item.kind().is_widget()),
+        Entry::Folder(_) => false,
+    };
+    let moved_only_widgets = |change: &Change| {
+        let Change::Reordered {
+            at: Spot::Screen { screen },
+        } = change
+        else {
+            return None;
+        };
+        let parts = [&asked, &found].map(|layout| {
+            let entries = layout.pages[*screen].iter();
+            entries.partition::<Vec<_>, _>(is_widget)
+        });
+        (parts[0] == parts[1]).then_some(*screen)
+    };
+    let mut differences = changes(&asked, &found);
+    let adjusted = differences.iter().filter_map(moved_only_widgets).collect();
+    differences.retain(|change| moved_only_widgets(change).is_none());
     Outcome {
-        differences: changes(&folders_by_name(asked), &folders_by_name(&found)),
+        differences,
         missing: before
             .layout()
             .item_ids()
@@ -177,6 +208,7 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
             .cloned()
             .collect(),
         came_back,
+        adjusted,
     }
 }
 

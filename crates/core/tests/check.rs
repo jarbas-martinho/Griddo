@@ -103,25 +103,27 @@ fn a_screen_with_too_much_on_it_is_reported_with_its_number() {
 
 #[test]
 fn a_widget_needs_its_places_together() {
-    let mut first = apps("one", 20);
-    first.push(app("com.one.extra", "Extra"));
+    let [large, small] = ["large", "small"].map(|size| widget(size, "com.a", "w", size));
     let snapshot = Snapshot::from_raw(&state(vec![
         vec![],
-        first,
-        vec![widget("W", "com.a", "w", "small")],
+        vec![large, app("com.one", "One")],
+        vec![small, app("com.two", "Two")],
     ]));
     let mut layout = snapshot.layout().clone();
-    layout.pages[0].truncate(20);
-    let alone = vec![Entry::item(id("app:com.one.extra"))];
-    layout.pages.push(alone);
-    let moved = layout.pages[1].remove(0);
-    layout.pages[0].push(moved);
+    let [one, small] = [layout.pages[0].remove(1), layout.pages[1].remove(0)];
+    layout.pages[0].push(small);
+    layout.pages[1].push(one);
+    // The large widget leaves four places on such a screen, all of them on the last row.
+    let grid = GridSpec {
+        rows: 5,
+        ..GridSpec::default()
+    };
 
     assert_eq!(
-        check(&snapshot, &layout),
+        problems(&snapshot, &layout, &grid),
         [Problem::ScreenDoesNotFit {
             screen: 0,
-            items: vec![id("widget:W")]
+            items: vec![id("widget:small")]
         }]
     );
 }

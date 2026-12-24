@@ -20,7 +20,7 @@ const proposalOf = (change: Partial<ProposalView> = {}): ProposalView => ({
   widgets: [], comingBack: [], after: viewOf(NEXT), ...change,
 });
 const writtenOf = (change: Partial<Written> = {}): Written => ({
-  outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], backup: { ...COPY, id: 'copy-9' }, home: homeOf({}, NEXT), ...change,
+  outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], adjusted: [], backup: { ...COPY, id: 'copy-9' }, home: homeOf({}, NEXT), ...change,
 });
 
 let service: FakeService;
@@ -207,6 +207,15 @@ describe('writing', () => {
     await act(settle);
     expect(get().step).toBe('copies');
     expect(get().copies.picked).toBe('copy-9');
+  });
+
+  test('tells on which screens the iPhone chose other places for the widgets', async () => {
+    service.answers.write = writtenOf({ adjusted: [0, 2] });
+    await show();
+    await apply();
+    expect(title()).toHaveTextContent('Gravado e conferido');
+    const note = screen.getByText('O iPhone mudou o lugar de widgets').closest('.note');
+    expect(note).toHaveTextContent('Tela 1, Tela 3');
   });
 
   test('says when there was nothing to write in the end', async () => {

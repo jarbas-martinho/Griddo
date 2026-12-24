@@ -191,6 +191,9 @@ function Done({ result }: { result: Written | null }) {
     >
       <Progress at={STEPS.length} />
       <CameBack n={result.cameBack.length} grouped={grouped} />
+      {result.adjusted.length > 0 && (
+        <Note icon="squares-four" title={t('w.adjT')}>{t('w.adjS', { a: result.adjusted.map((screen) => t('g.screen', { n: screen + 1 })).join(', ') })}</Note>
+      )}
       {proposal && proposal.widgets.length > 0 && <Note icon="squares-four">{t('w.widget')}</Note>}
       {!copy && <Section className="photo" title={t('w.photoT')}><p className="small">{t('w.photoS')}</p></Section>}
     </Sheet>

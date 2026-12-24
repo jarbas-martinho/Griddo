@@ -5,7 +5,13 @@
 mod common;
 
 use common::{Desk, app, move_to_last_screen, screens_of};
-use griddo_core::{backup::BackupReason, item::ItemId, layout::Entry, write::WriteStep};
+use griddo_core::{
+    backup::BackupReason,
+    edit::{Edit, Picked, Place},
+    item::ItemId,
+    layout::Entry,
+    write::WriteStep,
+};
 use griddo_service::{Event, WriteOutcome};
 use griddo_simulator::Fault;
 use pretty_assertions::assert_eq;
@@ -180,6 +186,31 @@ async fn a_different_result_says_what_is_not_as_asked() {
     assert_eq!(written.outcome, WriteOutcome::Different);
     assert!(!written.differences.is_empty());
     assert_eq!(written.missing, [] as [String; 0]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_widget_that_the_iphone_puts_elsewhere_on_its_screen_is_told() {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let Entry::Item { id } = home.draft.layout.pages[0][0].clone() else {
+        panic!("the first screen starts with a widget");
+    };
+    let picked = vec![Picked::Item { id: id.clone() }];
+    let (screen, index) = (0, 12);
+    let to = Place::Screen { screen, index };
+    let edit = Edit::Move { picked, to };
+    desk.service.edit(edit, false).await.unwrap();
+    desk.iphone.add_fault(Fault::PutsWidgetsFirst);
+    let fingerprint = desk.service.propose().await.unwrap().fingerprint;
+
+    let written = desk.service.write(fingerprint).await.unwrap();
+
+    assert_eq!(written.outcome, WriteOutcome::Done);
+    assert_eq!(written.adjusted, [0]);
+    assert_eq!(written.differences, []);
+    assert!(!written.home.draft.changed);
+    let widgets = &written.home.draft.layout.pages[0][..2];
+    assert!(widgets.contains(&Entry::item(id)));
 }
 
 #[tokio::test(start_paused = true)]

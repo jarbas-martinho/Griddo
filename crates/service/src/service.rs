@@ -368,6 +368,7 @@ impl Service {
             missing: names_of(&missing, &before, &work),
             unexpected,
             came_back: report.came_back,
+            adjusted: report.adjusted,
             backup: report.backup,
             home: work.home(),
         })

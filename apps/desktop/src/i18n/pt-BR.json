@@ -570,6 +570,8 @@
   "usage.unclearS": "Você responde por eles em seguida.",
   "usage.unreadable": "Não foi possível abrir um dos arquivos. Escolha de novo.",
   "usage.use": "Usar estas datas",
+  "w.adjS": "{a}: os ícones ficaram na ordem escolhida, e as telas daqui já mostram onde cada widget ficou.",
+  "w.adjT": "O iPhone mudou o lugar de widgets",
   "w.back": "Continuar organizando",
   "w.backF": "Biblioteca",
   "w.backS": "Hoje {n|ele está|eles estão} só na Biblioteca de Apps. Ao gravar, o iPhone {n|o põe|põe todos} no fim da última tela. Algum app do próprio iOS também pode voltar.",

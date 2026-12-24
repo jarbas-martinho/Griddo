@@ -1,11 +1,14 @@
 //! How many things fit on a screen, in the dock and in a folder.
 
-use std::collections::BTreeMap;
+use std::{cmp::Reverse, collections::BTreeMap};
 
 use plist::{Dictionary, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::item::GridSize;
+
+/// Widgets start only at every other row, or at any row when they are lower than this.
+const WIDGET_STEP: u8 = 2;
 
 /// Columns and rows that something takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -128,24 +131,38 @@ impl GridSpec {
         }
     }
 
-    /// Lays the items out in order, each in the first free place where it fits.
+    /// Lays the items out in order, as an iPhone does when it takes new screens.
+    ///
+    /// Icons fill the places from the top left corner. A widget goes to the start that is nearest
+    /// to where it comes, and the icons that are in its way move on. This agrees with what was
+    /// measured on iOS 27.3, but the iPhone has the last word, which is why Griddo always reads the
+    /// screens again after a write.
     ///
     /// The result has one entry per item, with `None` for those that do not fit or whose
-    /// size is unknown. The iPhone has the last word, which is why Griddo always reads the
-    /// screens again after a write.
+    /// size is unknown.
     pub fn arrange<'a>(&self, sizes: impl IntoIterator<Item = &'a GridSize>) -> Vec<Option<Cell>> {
-        let mut taken = vec![false; self.page_slots()];
-        sizes
-            .into_iter()
-            .map(|size| {
-                let span = self.span(size)?;
-                let cell = self.first_free(&taken, span)?;
-                for index in self.slots_of(cell) {
-                    taken[index] = true;
+        // The places that no widget takes, by row and column.
+        let mut open: Vec<usize> = (0..self.page_slots()).collect();
+        let mut icons = Vec::new();
+        let mut cells = Vec::new();
+        for (index, size) in sizes.into_iter().enumerate() {
+            let cell = match self.span(size) {
+                Some(Span::ICON) => {
+                    icons.push(index);
+                    None
                 }
-                Some(cell)
-            })
-            .collect()
+                Some(span) => self.widget_place(&open, icons.len(), span),
+                None => None,
+            };
+            if let Some(cell) = cell {
+                open.retain(|slot| self.slots_of(cell).all(|taken| taken != *slot));
+            }
+            cells.push(cell);
+        }
+        for (index, slot) in icons.into_iter().zip(open) {
+            cells[index] = self.cells(Span::ICON, 1).nth(slot);
+        }
+        cells
     }
 
     /// The order in which the iPhone lists these items once they are on a screen: by row and then
@@ -167,26 +184,45 @@ impl GridSpec {
         self.arrange(sizes).iter().all(Option::is_some)
     }
 
-    fn first_free(&self, taken: &[bool], span: Span) -> Option<Cell> {
-        if span.slots() == 0 || span.columns > self.columns || span.rows > self.rows {
+    /// Where a widget goes when it comes after so many icons.
+    fn widget_place(&self, open: &[usize], icons: usize, span: Span) -> Option<Cell> {
+        if span.slots() == 0 || icons + span.slots() > open.len() {
             return None;
         }
-        let last_row = self.rows - span.rows;
-        let last_column = self.columns - span.columns;
-        (0..=last_row)
-            .flat_map(|row| {
-                (0..=last_column)
-                    .step_by(usize::from(span.columns))
-                    .map(move |column| Cell { column, row, span })
+        let next = open[icons];
+        self.cells(span, span.rows.min(WIDGET_STEP))
+            .filter(|cell| self.slots_of(*cell).all(|slot| open.contains(&slot)))
+            .min_by_key(|cell| {
+                let start = self.slot(cell.column, cell.row);
+                (start.abs_diff(next), Reverse(start))
             })
-            .find(|cell| self.slots_of(*cell).all(|index| !taken[index]))
     }
 
-    fn slots_of(&self, cell: Cell) -> impl Iterator<Item = usize> + use<> {
-        let width = usize::from(self.columns);
-        let columns = usize::from(cell.column)..usize::from(cell.column + cell.span.columns);
-        let rows = usize::from(cell.row)..usize::from(cell.row + cell.span.rows);
-        rows.flat_map(move |row| columns.clone().map(move |column| row * width + column))
+    /// The places where something of this size may start, by row and column.
+    fn cells(&self, span: Span, row_step: u8) -> impl Iterator<Item = Cell> + use<> {
+        let starts = |all: u8, size: u8, step: u8| {
+            let last = all.checked_sub(size);
+            last.into_iter()
+                .flat_map(move |last| (0..=last).step_by(usize::from(step)))
+        };
+        let rows = starts(self.rows, span.rows, row_step);
+        let columns = starts(self.columns, span.columns, span.columns);
+        rows.flat_map(move |row| {
+            let columns = columns.clone();
+            columns.map(move |column| Cell { column, row, span })
+        })
+    }
+
+    fn slot(&self, column: u8, row: u8) -> usize {
+        usize::from(row) * usize::from(self.columns) + usize::from(column)
+    }
+
+    fn slots_of(&self, cell: Cell) -> impl Iterator<Item = usize> {
+        let rows = cell.row..cell.row + cell.span.rows;
+        rows.flat_map(move |row| {
+            let columns = cell.column..cell.column + cell.span.columns;
+            columns.map(move |column| self.slot(column, row))
+        })
     }
 }
 

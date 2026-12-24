@@ -131,7 +131,7 @@ pub enum WriteStep {
 /// What the iPhone shows after a write.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WriteResult {
-    /// Exactly what was asked for.
+    /// What was asked for, except maybe for the place of a widget among the icons.
     Done,
     /// The same as before. The iPhone does this without a word when its screen is locked.
     Ignored,
@@ -144,6 +144,8 @@ pub struct WriteReport {
     pub result: WriteResult,
     /// Apps that were only in the App Library and now have an icon on the last screen.
     pub came_back: Vec<ItemId>,
+    /// Screens where the iPhone put widgets in other places, with everything else as asked.
+    pub adjusted: Vec<usize>,
     /// The copy to go back to.
     pub backup: Backup,
     /// The screens as the iPhone shows them now.
@@ -234,17 +236,20 @@ pub async fn write(
     let seen = Snapshot::from_raw(&after);
     let result = outcome(&asked, &before, &seen);
     let came_back = result.came_back.clone();
-    let is_the_same = || outcome(before.layout(), &before, &seen).is_as_asked();
-    let result = if result.is_as_asked() {
-        WriteResult::Done
+    let is_the_same = || outcome(before.layout(), &before, &seen).is_exact();
+    let (result, adjusted) = if result.is_exact() {
+        (WriteResult::Done, Vec::new())
     } else if came_back.is_empty() && is_the_same() {
-        WriteResult::Ignored
+        (WriteResult::Ignored, Vec::new())
+    } else if result.is_as_asked() {
+        (WriteResult::Done, result.adjusted)
     } else {
-        WriteResult::Different(result)
+        (WriteResult::Different(result), Vec::new())
     };
     Ok(WriteReport {
         result,
         came_back,
+        adjusted,
         backup,
         after,
     })

@@ -148,8 +148,8 @@ async fn going_back_to_the_copy_gives_the_same_screens() {
 
 #[tokio::test]
 async fn a_screen_with_widgets_is_done_when_it_looks_as_it_was_drawn() {
-    // Measured on an iPhone: each thing goes to the first free place, and the answer comes by row
-    // and column, whatever the order in which things were sent.
+    // Measured on an iPhone: the answer comes by row and column, whatever the order in which things
+    // were sent.
     let [small, wide] = ["small", "medium"].map(|size| widget(size, "a", "kind", size));
     let stack = stack("wide", "medium", &[("a", "one"), ("b", "two")]);
     let page = vec![small, app("a", "A"), wide, stack];
@@ -168,6 +168,47 @@ async fn a_screen_with_widgets_is_done_when_it_looks_as_it_was_drawn() {
     assert_eq!(report.result, WriteResult::Done);
     let after = Snapshot::from_raw(&day.iphone.screens());
     assert_eq!(after.layout(), draft.layout());
+}
+
+/// A day that starts with a small widget, two apps and a wide widget, and the proposal to have the
+/// apps first.
+fn apps_before_a_widget(fault: Fault) -> (Day, Proposal) {
+    let [small, wide] = ["small", "medium"].map(|size| widget(size, "a", "kind", size));
+    let page = vec![small, app("a", "A"), app("b", "B"), wide];
+    let mut day = Day::new();
+    day.iphone = SimulatedIphone::with_screens(state(vec![vec![], page]));
+    day.iphone.add_fault(fault);
+    let snapshot = Snapshot::from_raw(&day.iphone.screens());
+    let mut draft = Draft::new(snapshot, GridSpec::default());
+    let page = ["app:a", "app:b", "widget:small", "widget:medium"];
+    let page = page.map(|id| Entry::item(ItemId::new(id)));
+    let mut layout = draft.layout().clone();
+    layout.pages = vec![page.to_vec()];
+    draft.replace(&layout).unwrap();
+    (day, Proposal::new(&draft).unwrap())
+}
+
+#[tokio::test]
+async fn a_widget_that_the_iphone_puts_elsewhere_on_the_screen_is_told() {
+    let (day, proposal) = apps_before_a_widget(Fault::PutsWidgetsFirst);
+
+    let report = day.write(&proposal).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(report.adjusted, [0]);
+
+    let report = Day::new().write(&Day::new().proposal()).await.unwrap();
+    assert!(report.adjusted.is_empty());
+}
+
+#[tokio::test]
+async fn a_widget_that_stays_where_it_was_is_a_write_that_was_ignored() {
+    let (day, proposal) = apps_before_a_widget(Fault::IgnoresWrites);
+
+    let report = day.write(&proposal).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Ignored);
+    assert!(report.adjusted.is_empty());
 }
 
 #[tokio::test]

@@ -43,6 +43,8 @@ pub enum Fault {
     RenewsWidgets,
     /// Puts the last thing of the last screen on a screen of its own on each write.
     MovesTheLastItem,
+    /// Puts the widgets of each screen before its icons on each write.
+    PutsWidgetsFirst,
     /// Does not let this app be removed.
     RefusesRemoval(String),
     /// The cable is pulled when this app is about to be removed.
@@ -282,6 +284,9 @@ impl State {
         let library = std::mem::take(&mut self.library);
         screens = screens::with_icons_at_the_end(&screens, library, grid);
         screens = screens::as_listed(&screens, grid);
+        if self.has(&Fault::PutsWidgetsFirst) {
+            screens = screens::with_widgets_first(&screens);
+        }
         match self.reads_until_shown() {
             0 => self.screens = screens,
             reads => self.pending = Some((screens, reads)),

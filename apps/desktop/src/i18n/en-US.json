@@ -570,6 +570,8 @@
   "usage.unclearS": "You answer for them next.",
   "usage.unreadable": "One of the files couldn’t be opened. Choose again.",
   "usage.use": "Use these dates",
+  "w.adjS": "{a}: the icons are in the order you chose, and the screens here already show where each widget went.",
+  "w.adjT": "The iPhone moved some widgets",
   "w.back": "Keep arranging",
   "w.backF": "Library",
   "w.backS": "Today {n|it is|they are} only in the App Library. When you apply, the iPhone puts {n|it|them all} at the end of the last screen. An app from iOS itself may come back too.",

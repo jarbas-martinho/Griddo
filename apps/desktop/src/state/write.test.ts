@@ -8,7 +8,7 @@ import { groupCameBack, propose, retry, write } from './write';
 
 const proposal: ProposalView = { fingerprint: 'yes-1', changes: [{ type: 'reordered', at: { type: 'dock' } }], widgets: [], comingBack: [], after: viewOf(layoutOf([])) };
 const written = (change: Partial<Written> = {}): Written => ({
-  outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], backup: COPY, home: homeOf(), ...change,
+  outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], adjusted: [], backup: COPY, home: homeOf(), ...change,
 });
 let service: FakeService;
 

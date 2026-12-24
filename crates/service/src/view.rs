@@ -126,7 +126,7 @@ pub struct ProposalView {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum WriteOutcome {
-    /// Exactly what was asked for.
+    /// What was asked for, except maybe for the place of a widget on its screen.
     Done,
     /// Nothing, which is what happens when its screen is locked.
     Ignored,
@@ -148,6 +148,9 @@ pub struct Written {
     pub unexpected: Vec<ItemId>,
     /// Apps that were only in the App Library and now are on the last screen.
     pub came_back: Vec<ItemId>,
+    /// Screens where the iPhone chose other places for the widgets, among the same icons in the
+    /// same order.
+    pub adjusted: Vec<usize>,
     /// The copy to go back to.
     pub backup: Backup,
     /// The iPhone as it is now. When it is not as asked, the draft is still there to try again.

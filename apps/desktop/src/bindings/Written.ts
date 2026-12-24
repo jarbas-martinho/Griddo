@@ -26,6 +26,11 @@ unexpected: Array<ItemId>,
  */
 cameBack: Array<ItemId>, 
 /**
+ * Screens where the iPhone chose other places for the widgets, among the same icons in the
+ * same order.
+ */
+adjusted: Array<number>, 
+/**
  * The copy to go back to.
  */
 backup: Backup, 

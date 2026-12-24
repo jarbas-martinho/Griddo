@@ -56,13 +56,58 @@ fn apps_fill_the_places_beside_a_small_widget() {
 }
 
 #[test]
-fn a_wide_widget_after_an_app_goes_to_the_next_free_rows() {
+fn a_widget_starts_at_every_other_row_and_icons_give_way() {
     let grid = GridSpec::default();
+    let arrange = |icons: usize, widget| {
+        let mut sizes = vec![GridSize::Icon; icons];
+        sizes.push(widget);
+        grid.arrange(&sizes)
+    };
 
-    assert_eq!(
-        grid.arrange(&[GridSize::Icon, GridSize::Medium, GridSize::Icon]),
-        [cell(0, 0, 1, 1), cell(0, 1, 4, 2), cell(1, 0, 1, 1)]
-    );
+    // It goes to the nearest start, so one icon moves on and five stay before it.
+    let one_icon = arrange(1, GridSize::Medium);
+    assert_eq!(one_icon, [cell(0, 2, 1, 1), cell(0, 0, 4, 2)]);
+    assert_eq!(arrange(5, GridSize::Medium)[5], cell(0, 2, 4, 2));
+    assert_eq!(arrange(1, GridSize::Small)[1], cell(2, 0, 2, 2));
+    assert_eq!(arrange(6, GridSize::Large)[6], cell(0, 2, 4, 4));
+    assert_eq!(arrange(9, GridSize::Large)[9], None);
+}
+
+/// An app, a small widget, a medium one and a medium stack, in every order that was sent to a real
+/// iPhone with iOS 27.3, and the order in which it answered.
+#[test]
+fn widgets_go_where_an_iphone_puts_them() {
+    let measured = [
+        ("AMSK", "MASK"),
+        ("AMKS", "MKAS"),
+        ("MAKS", "MKAS"),
+        ("MSKA", "MSAK"),
+        ("SMAK", "SAMK"),
+        ("SMKA", "SAMK"),
+        ("ASMK", "ASMK"),
+        ("MASK", "MASK"),
+        ("MSAK", "MSAK"),
+        ("MKAS", "MKAS"),
+        ("MKSA", "MKSA"),
+        ("SAMK", "SAMK"),
+    ];
+    let grid = GridSpec::default();
+    for (sent, answered) in measured {
+        let sizes: Vec<GridSize> = sent
+            .chars()
+            .map(|letter| match letter {
+                'A' => GridSize::Icon,
+                'S' => GridSize::Small,
+                _ => GridSize::Medium,
+            })
+            .collect();
+        let order = grid.listed_order(&sizes).unwrap();
+        let listed: String = order
+            .iter()
+            .filter_map(|&index| sent.chars().nth(index))
+            .collect();
+        assert_eq!(listed, answered, "sent {sent}");
+    }
 }
 
 #[test]
@@ -79,13 +124,31 @@ fn a_full_screen_takes_nothing_else() {
 }
 
 #[test]
-fn free_places_that_are_apart_do_not_hold_a_widget() {
+fn icons_make_room_for_a_widget_when_there_are_places_enough() {
     let grid = GridSpec::default();
-    // 20 of 24 places taken: the four that remain are a row, not a 2 by 2 block.
     let mut sizes = vec![GridSize::Icon; 20];
     sizes.push(GridSize::Small);
 
-    assert!(!grid.fits(&sizes));
+    // The four places that are left are a row, so two icons go to the last one.
+    let cells = grid.arrange(&sizes);
+    assert_eq!(cells[20], cell(2, 4, 2, 2));
+    assert_eq!(cells[18..20], [cell(0, 5, 1, 1), cell(1, 5, 1, 1)]);
+
+    for sizes in every_list(grid.page_slots(), &grid) {
+        assert!(grid.fits(&sizes), "{sizes:?}");
+    }
+}
+
+#[test]
+fn a_widget_does_not_fit_where_it_cannot_start() {
+    let grid = GridSpec {
+        rows: 5,
+        ..GridSpec::default()
+    };
+
+    // The last row is free and has four places, but it is alone.
+    assert!(grid.fits(&[GridSize::Large, GridSize::Icon]));
+    assert!(!grid.fits(&[GridSize::Large, GridSize::Small]));
 }
 
 #[test]

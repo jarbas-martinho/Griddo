@@ -75,3 +75,28 @@ jobs:
           retention-days: 7
           # They are compressed already.
           compression-level: 0
+
+      # Building does not prove that it opens, and nobody here has the three systems at home.
+      - name: Get what Linux needs to show a window
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y dbus imagemagick xvfb
+      - name: Let this Mac open a program made for Intel
+        if: matrix.name == 'macos-x64'
+        run: /usr/sbin/softwareupdate --install-rosetta --agree-to-license
+      - name: Install the program and open it
+        timeout-minutes: 10
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          screen=()
+          if [ "$RUNNER_OS" = Linux ]; then
+            screen=(dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1400x900x24")
+          fi
+          "${screen[@]}" node scripts/open-installed.mjs "target/$TARGET/release/bundle" opened
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: opened-${{ matrix.name }}
+          path: opened
+          if-no-files-found: ignore
+          retention-days: 7

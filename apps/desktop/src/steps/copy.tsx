@@ -59,10 +59,11 @@ export function CopyStep() {
   const { t } = useTexts();
   const home = useApp((state) => state.home);
   const complete = useApp((state) => state.fullBackup);
+  const saving = useApp(({ copies }) => copies.saving);
   const done = Boolean(home?.copy);
   const next = done
     ? <Button kind="ink" size="lg" icon="clock" onClick={() => { go('usage'); }}>{t('copy.next')}</Button>
-    : <Button kind="ink" size="lg" icon="archive" disabled={!home} onClick={() => void saveCopy()}>{t('copy.cta')}</Button>;
+    : <Button kind="ink" size="lg" icon="archive" disabled={!home || saving} onClick={() => void saveCopy()}>{t('copy.cta')}</Button>;
 
   return (
     <>

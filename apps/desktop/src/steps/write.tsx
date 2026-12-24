@@ -74,6 +74,7 @@ function Changes({ changes, screens }: { changes: Change[]; screens: number }) {
 
 function Checked({ saved }: { saved: boolean }) {
   const { t } = useTexts();
+  const saving = useApp(({ copies }) => copies.saving);
   const line = (ok: boolean, key: TextKey, more?: ReactNode) => (
     <li className={ok ? 'is-ok' : 'is-bad'}><span className="ck"><Icon name={ok ? 'check' : 'x'} size={14} /></span><div><b>{t(key)}</b>{more}</div></li>
   );
@@ -81,7 +82,7 @@ function Checked({ saved }: { saved: boolean }) {
     <Section title={t('w.checks')}>
       <ol className="checks is-tight">
         {line(true, 'w.k1')}{line(true, 'w.k2')}{line(true, 'w.k3')}
-        {saved ? line(true, 'w.k4') : line(false, 'w.k4no', <button type="button" className="link" onClick={() => void saveCopy()}>{t('w.k4cta')}</button>)}
+        {saved ? line(true, 'w.k4') : line(false, 'w.k4no', <button type="button" className="link" disabled={saving} onClick={() => void saveCopy()}>{t('w.k4cta')}</button>)}
       </ol>
     </Section>
   );

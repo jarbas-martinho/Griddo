@@ -6,7 +6,7 @@ import type { Backup, BackupLook } from '../service/types';
 import { COPY, draftOf, fails, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
 import { go } from '../state/navigation';
 import { arrive } from '../state/phone';
-import { get, set } from '../state/store';
+import { get, patch, set } from '../state/store';
 import { CopiesStep } from './copies';
 
 const NOW = layoutOf(['phone'], ['mail', 'maps', ['Play', 'chess', 'cards']], ['bank']);
@@ -157,6 +157,13 @@ describe('the folder', () => {
     expect(title()).toHaveTextContent('Guardada por você');
   });
 
+  test('makes one copy at a time', async () => {
+    service.answers.saveBackup = () => new Promise(() => undefined);
+    await show();
+    await userEvent.click(button('Guardar cópia agora'));
+    expect(button('Guardar cópia agora')).toBeDisabled();
+  });
+
   test('gets a copy that comes from a file', async () => {
     await show();
     service.answers.backups = { folder: '/copies', backups: [copyOf('copy-5', { reason: 'imported' }), ...COPIES], unreadable: [] };
@@ -172,6 +179,9 @@ test('without any copy, offers to make the first one', async () => {
   service.answers.backups = { folder: '/copies', backups: [], unreadable: [] };
   await show(homeOf({ copy: null }));
   expect(screen.getByText('Nenhuma cópia ainda')).toBeVisible();
+  act(() => { patch('copies', { saving: true }); });
+  expect(button('Guardar cópia agora')).toBeDisabled();
+  act(() => { patch('copies', { saving: false }); });
   service.answers.backups = { folder: '/copies', backups: [copyOf('copy-4', { reason: 'asked' })], unreadable: [] };
   await userEvent.click(button('Guardar cópia agora'));
   await act(settle);

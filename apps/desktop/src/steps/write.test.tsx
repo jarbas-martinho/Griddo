@@ -145,6 +145,9 @@ describe('the review', () => {
     await show(homeOf({ copy: null }));
     expect(button('Gravar no iPhone')).toBeDisabled();
     expect(screen.getByText('Falta guardar a cópia das telas')).toBeVisible();
+    act(() => { patch('copies', { saving: true }); });
+    expect(button('Guardar agora')).toBeDisabled();
+    act(() => { patch('copies', { saving: false }); });
     await userEvent.click(button('Guardar agora'));
     await act(settle);
     expect(button('Gravar no iPhone')).toBeEnabled();

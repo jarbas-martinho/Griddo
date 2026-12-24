@@ -439,7 +439,8 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
-.link:hover { text-decoration-thickness: 2px; }
+.link:hover:not(:disabled) { text-decoration-thickness: 2px; }
+.link:disabled { color: var(--ink-3); }
 .chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .chip {
   min-height: 31px;

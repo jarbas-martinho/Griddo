@@ -47,12 +47,16 @@ async function welcome(copy: Backup, said: string): Promise<void> {
 }
 
 export async function saveCopy(): Promise<void> {
+  if (get().copies.saving) return;
+  patch('copies', { saving: true });
   try {
     const copy = await ask({ type: 'saveBackup' });
     set(({ home }) => ({ home: home && { ...home, copy: home.copy ?? copy } }));
     await welcome(copy, texts().t('cp.saved'));
   } catch (problem) {
     complain(problem as ServiceError);
+  } finally {
+    patch('copies', { saving: false });
   }
 }
 

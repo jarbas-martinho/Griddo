@@ -143,6 +143,8 @@ export interface Copies {
   looks: Record<string, BackupLook | ServiceError | null>;
   /** Why there is no list. */
   problem: ServiceError | null;
+  /** Whether a copy is being made, which takes a while. Asking again would make another one. */
+  saving: boolean;
 }
 
 export interface Toast {
@@ -197,7 +199,7 @@ const USAGE: Usage = { state: 'start', pictures: [], read: null, problem: null, 
 export const CLEAN: Clean = { off: [], added: [], sort: 'last', down: true, state: 'list', plan: null, queue: [], space: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
 export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', problem: null, summary: '', forgotten: [], before: null, sent: null };
 export const WRITING: Writing = { job: 'apply', undoable: false, state: 'review', proposal: null, step: null, problem: null, result: null, list: false, grouped: false, written: false };
-const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null };
+const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null, saving: false };
 
 export const noIphone = (ai: AiView): OneIphone => ({
   home: null, items: {}, condition: null, apps: null, measuring: false, wishes: { dock: [], daily: [], work: [] }, work: '', fullBackup: false,

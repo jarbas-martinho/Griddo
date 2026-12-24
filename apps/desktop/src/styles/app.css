@@ -593,15 +593,16 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
 .print-row .cloud { display: inline-block; margin-left: 4px; vertical-align: -2px; }
 .lb {
   display: block;
-  max-width: calc(100% + 7px);
+  /* Two long names side by side: with more than this they would run into each other. */
+  max-width: calc(100% + 2px);
   margin-top: calc(var(--u) * .1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: max(10.5px, calc(var(--u) * .245));
+  font-size: max(10.5px, calc(var(--u) * .235));
   line-height: 1.25;
   font-weight: 540;
-  letter-spacing: -.01em;
+  letter-spacing: -.018em;
   color: #fff;
   text-shadow: 0 1px 2px rgba(4, 14, 50, .7);
 }
@@ -1608,7 +1609,7 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
 .prot > p { color: var(--ink-2); margin: 2px 0 14px; }
 .prot > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px 26px; }
 .prot-item { --u: 32px; display: flex; align-items: center; gap: 11px; line-height: 1.3; }
-.prot-item > span { flex: 1; min-width: 0; }
+.prot-item > span:not(.app-ico) { flex: 1; min-width: 0; }
 .prot-item .link { align-self: flex-start; font-size: 13px; }
 .prot-item b { display: block; font-weight: 600; }
 .prot-item i { font-size: var(--fs-xs); color: var(--ink-2); }

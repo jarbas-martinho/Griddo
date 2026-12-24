@@ -21,7 +21,6 @@ fn reads_an_app_from_the_installation_list() {
         ("CFBundleIdentifier", text("com.example.notes")),
         ("CFBundleShortVersionString", text("4.2")),
         ("CFBundleVersion", text("4200")),
-        ("DynamicDiskUsage", Value::Integer(2_000.into())),
         ("StaticDiskUsage", Value::Integer(50_000.into())),
     ]))
     .unwrap();
@@ -33,11 +32,22 @@ fn reads_an_app_from_the_installation_list() {
             name: "Notas".into(),
             version: Some("4.2".into()),
             source: AppSource::User,
+            offloaded: false,
             app_bytes: Some(50_000),
-            data_bytes: Some(2_000),
         }
     );
-    assert_eq!(app.total_bytes(), Some(52_000));
+}
+
+#[test]
+fn knows_the_apps_that_ios_took_away_to_free_space() {
+    let app = read(dict([
+        ("ApplicationType", text("User")),
+        ("CFBundleIdentifier", text("com.example.notes")),
+        ("IsDemotedApp", Value::Boolean(true)),
+    ]))
+    .unwrap();
+
+    assert!(app.offloaded);
 }
 
 #[test]
@@ -45,9 +55,18 @@ fn an_app_with_little_information_still_shows_up() {
     let app = read(dict([("CFBundleIdentifier", text("com.example.bare"))])).unwrap();
 
     assert_eq!(app.name, "com.example.bare");
-    assert_eq!(app.total_bytes(), None);
+    assert_eq!(app.app_bytes, None);
     // Without a type, treat it as part of iOS: that is the choice that cannot remove it.
     assert_eq!(app.source, AppSource::System);
+}
+
+#[test]
+fn an_app_that_the_iphone_could_not_measure_has_no_data_size() {
+    let measured = |entry: Value| InstalledApp::data_bytes_from(entry.as_dictionary().unwrap());
+
+    let size = Value::Integer(2_000.into());
+    assert_eq!(measured(dict([("DynamicDiskUsage", size)])), Some(2_000));
+    assert_eq!(measured(dict([])), None);
 }
 
 #[test]

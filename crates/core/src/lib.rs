@@ -5,6 +5,7 @@
 //! crate as an [`approval::ApprovedWrite`] or an [`approval::ApprovedRemoval`].
 
 pub mod approval;
+pub mod check;
 pub mod device;
 pub mod error;
 pub mod grid;

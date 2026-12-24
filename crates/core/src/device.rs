@@ -3,7 +3,7 @@
 //! `crates/device` implements it over the USB cable and `crates/simulator` in memory. Both
 //! only carry data: every rule about what may be written lives in the core.
 
-use std::{fmt, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, fmt, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use plist::{Dictionary, Value};
@@ -110,15 +110,17 @@ pub struct InstalledApp {
     pub name: String,
     pub version: Option<String>,
     pub source: AppSource,
-    /// Size of the app itself, in bytes.
+    /// Whether iOS took the app away to free space. Its icon and its data are still there.
+    pub offloaded: bool,
+    /// Size of the app itself, in bytes. Its data takes longer to measure and comes from
+    /// [`DeviceSession::data_sizes`].
     pub app_bytes: Option<u64>,
-    /// Size of the documents and data that are erased with the app, in bytes.
-    pub data_bytes: Option<u64>,
 }
 
 impl InstalledApp {
     /// Reads one entry of the `installation_proxy` reply (`Lookup` or `Browse`).
     ///
+    /// Offloaded apps only come in the reply when the request has `ShowPlaceholders`.
     /// Returns `None` when the entry has no bundle id.
     pub fn from_attributes(attributes: &Dictionary) -> Option<Self> {
         let bundle_id = text(attributes, "CFBundleIdentifier")?.to_owned();
@@ -133,25 +135,32 @@ impl InstalledApp {
             Some("User") => AppSource::User,
             _ => AppSource::System,
         };
-        let bytes = |key| attributes.get(key).and_then(Value::as_unsigned_integer);
+        let offloaded = attributes
+            .get("IsDemotedApp")
+            .and_then(Value::as_boolean)
+            .unwrap_or(false);
         Some(Self {
+            bundle_id,
             name,
             version,
             source,
-            app_bytes: bytes("StaticDiskUsage"),
-            data_bytes: bytes("DynamicDiskUsage"),
-            bundle_id,
+            offloaded,
+            app_bytes: bytes(attributes, "StaticDiskUsage"),
         })
     }
 
-    /// Total space that removing the app gives back, when the iPhone reported any size.
-    pub fn total_bytes(&self) -> Option<u64> {
-        match (self.app_bytes, self.data_bytes) {
-            (None, None) => None,
-            (app, data) => Some(app.unwrap_or(0).saturating_add(data.unwrap_or(0))),
-        }
+    /// Reads the size of the documents and data out of the same kind of entry, in bytes.
+    pub fn data_bytes_from(attributes: &Dictionary) -> Option<u64> {
+        bytes(attributes, "DynamicDiskUsage")
     }
 }
+
+fn bytes(attributes: &Dictionary, key: &str) -> Option<u64> {
+    attributes.get(key).and_then(Value::as_unsigned_integer)
+}
+
+/// Bytes of documents and data by bundle id. They are erased when the app is removed.
+pub type DataSizes = BTreeMap<String, u64>;
 
 /// What can go wrong between the computer and the iPhone.
 ///
@@ -211,7 +220,8 @@ pub trait DeviceGateway: fmt::Debug + Send + Sync {
     /// Lists the iPhones that the computer sees now.
     ///
     /// The interface calls it every few seconds, so it must be quick and must not make the
-    /// iPhone ask anything.
+    /// iPhone ask anything. An iPhone that is reachable by cable and by Wi-Fi comes once, by
+    /// cable.
     async fn devices(&self) -> Result<Vec<DetectedDevice>, DeviceError>;
 
     /// Connects to an iPhone, which asks "Trust This Computer?" the first time.
@@ -237,11 +247,20 @@ pub trait DeviceSession: fmt::Debug + Send + Sync {
 
     /// Replaces the dock and the screens.
     ///
-    /// Success only means that the iPhone took the request. The core reads again to compare.
+    /// Success only means that the iPhone took the request: it is known to ignore some of them
+    /// in silence, such as when the screen is locked. The core reads again to compare.
+    ///
+    /// Returns [`DeviceError::Locked`] without sending anything when the screen is locked.
     async fn write_icon_state(&self, write: ApprovedWrite) -> Result<(), DeviceError>;
 
-    /// Lists the installed apps with their sizes.
+    /// Lists the installed apps, including the offloaded ones.
     async fn apps(&self) -> Result<Vec<InstalledApp>, DeviceError>;
+
+    /// Measures the documents and data of some apps.
+    ///
+    /// The iPhone takes long to measure, so the interface shows the apps first and asks for this
+    /// in small groups. Apps without an answer are left out of the reply.
+    async fn data_sizes(&self, bundle_ids: &[String]) -> Result<DataSizes, DeviceError>;
 
     /// Removes one app and all its data. There is no way back.
     async fn remove_app(&self, removal: ApprovedRemoval) -> Result<(), DeviceError>;

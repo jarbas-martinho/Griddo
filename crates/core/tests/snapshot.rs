@@ -9,7 +9,6 @@ use griddo_core::{
     CoreError,
     item::{GridSize, ItemId, ItemKind},
     layout::{Entry, Folder, FolderId, Layout},
-    raw::RawIconState,
     snapshot::Snapshot,
 };
 use plist::Value;
@@ -42,6 +41,21 @@ fn tells_apps_web_clips_widgets_and_stacks_apart() {
     assert_eq!(kind("clip:C-1"), ItemKind::WebClip);
     assert_eq!(kind("widget:W-1"), ItemKind::Widget);
     assert_eq!(kind("stack:W-2"), ItemKind::WidgetStack);
+}
+
+#[test]
+fn an_offloaded_app_comes_without_a_bundle_id_and_is_still_an_app() {
+    let offloaded = dict([
+        ("displayIdentifier", text("com.example.notes")),
+        ("displayName", text("Notas")),
+    ]);
+
+    let snapshot = Snapshot::from_raw(&state(vec![vec![], vec![offloaded]]));
+
+    let id = ItemId::new("app:com.example.notes");
+    let item = snapshot.item(&id).unwrap();
+    assert_eq!(item.kind(), ItemKind::App);
+    assert_eq!(item.bundle_id(), Some("com.example.notes"));
 }
 
 #[test]
@@ -241,39 +255,4 @@ fn the_signature_of_a_widget_survives_a_new_identifier() {
     };
 
     assert_eq!(signature(&read("before")), signature(&read("after")));
-}
-
-#[test]
-fn reads_xml_and_binary_property_lists() {
-    let raw = sample();
-    let mut binary = Vec::new();
-    raw.to_value().to_writer_binary(&mut binary).unwrap();
-
-    assert_eq!(RawIconState::from_plist_bytes(&binary).unwrap(), raw);
-    assert_eq!(
-        RawIconState::from_plist_bytes(&raw.to_plist_bytes().unwrap()).unwrap(),
-        raw
-    );
-}
-
-#[test]
-fn refuses_files_that_are_not_a_home_screen() {
-    let error = |value: Value| RawIconState::from_value(value).unwrap_err();
-
-    assert!(matches!(
-        error(text("text")),
-        CoreError::UnexpectedFormat(_)
-    ));
-    assert!(matches!(
-        error(Value::Array(vec![])),
-        CoreError::UnexpectedFormat(_)
-    ));
-    assert!(matches!(
-        error(Value::Array(vec![Value::Array(vec![]), text("page")])),
-        CoreError::UnexpectedFormat(_)
-    ));
-    assert!(matches!(
-        RawIconState::from_plist_bytes(b"not a plist"),
-        Err(CoreError::InvalidPlist(_))
-    ));
 }

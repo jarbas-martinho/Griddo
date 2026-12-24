@@ -1,5 +1,7 @@
 //! The home screen exactly as the iPhone sends it.
 
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
 use plist::Value;
 
 use crate::error::CoreError;
@@ -8,6 +10,9 @@ use crate::error::CoreError;
 ///
 /// Items are kept as the property list values that arrived. Griddo only moves them, so
 /// fields it does not know about go back to the iPhone untouched.
+///
+/// The one exception are fractions of a second in dates: an XML property list has no place for
+/// them, and the iPhone is reported to ignore a write that carries them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RawIconState {
     lists: Vec<Vec<Value>>,
@@ -28,7 +33,10 @@ impl RawIconState {
             .into_iter()
             .enumerate()
             .map(|(index, list)| match list {
-                Value::Array(items) => Ok(items),
+                Value::Array(mut items) => {
+                    items.iter_mut().for_each(drop_fractions_of_seconds);
+                    Ok(items)
+                }
                 _ => Err(CoreError::UnexpectedFormat(format!(
                     "entry {index} is not a list of icons"
                 ))),
@@ -75,5 +83,23 @@ impl RawIconState {
         lists.push(dock);
         lists.extend(pages);
         Self { lists }
+    }
+}
+
+fn drop_fractions_of_seconds(value: &mut Value) {
+    match value {
+        Value::Date(date) => *date = whole_seconds((*date).into()).into(),
+        Value::Array(items) => items.iter_mut().for_each(drop_fractions_of_seconds),
+        Value::Dictionary(fields) => fields
+            .iter_mut()
+            .for_each(|(_, value)| drop_fractions_of_seconds(value)),
+        _ => {}
+    }
+}
+
+fn whole_seconds(time: SystemTime) -> SystemTime {
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(after) => UNIX_EPOCH + Duration::from_secs(after.as_secs()),
+        Err(before) => UNIX_EPOCH - Duration::from_secs(before.duration().as_secs()),
     }
 }

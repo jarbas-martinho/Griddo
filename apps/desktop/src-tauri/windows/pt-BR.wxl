@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization Culture="pt-BR" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+  <String Id="LaunchApp">Abrir o Griddo</String>
+  <String Id="DowngradeErrorMessage">Uma versão mais nova do Griddo já está instalada.</String>
+  <String Id="PathEnvVarFeature">Inclui a pasta do Griddo na variável PATH do sistema, para abrir o app a partir de qualquer pasta.</String>
+  <String Id="InstallAppFeature">Instala o Griddo.</String>
+</WixLocalization>

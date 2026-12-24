@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+Comment={{comment}}
+Comment[pt_BR]=Organize as telas do iPhone pelo cabo USB
+Exec={{exec}}{{exec_arg}}
+Icon={{icon}}
+StartupWMClass={{exec}}
+Categories={{categories}}
+Terminal=false

@@ -133,6 +133,30 @@ async fn the_same_yes_is_good_after_unlocking_the_iphone() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn the_same_yes_is_good_after_the_cable_goes_out_and_comes_back() {
+    let desk = desk_with_a_change().await;
+    let fingerprint = desk.service.propose().await.unwrap().fingerprint;
+
+    desk.plug_again();
+    let written = desk.service.write(fingerprint).await.unwrap();
+
+    assert_eq!(written.outcome, WriteOutcome::Done);
+    assert_eq!(desk.iphone.writes(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_write_without_an_answer_is_checked_and_never_sent_again() {
+    let desk = desk_with_a_change().await;
+    desk.iphone.add_fault(Fault::ComesBackAfterWrite);
+    let fingerprint = desk.service.propose().await.unwrap().fingerprint;
+
+    let written = desk.service.write(fingerprint).await.unwrap();
+
+    assert_eq!(written.outcome, WriteOutcome::Done);
+    assert_eq!(desk.iphone.writes(), 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_ignored_write_keeps_the_draft_to_try_again() {
     let desk = desk_with_a_change().await;
     desk.iphone.add_fault(Fault::IgnoresWrites);

@@ -14,6 +14,7 @@ use griddo_core::{
     snapshot::Snapshot,
 };
 use griddo_simulator::{Fault, SimulatedGateway, SimulatedIphone};
+use plist::Value;
 use pretty_assertions::{assert_eq, assert_ne};
 
 fn demo() -> Arc<SimulatedIphone> {
@@ -115,6 +116,57 @@ async fn a_write_brings_back_the_apps_that_were_only_in_the_library() {
     assert_eq!(old, before);
     let library = "Loja de Sapatos, Quiz da Firma, Clube de Vinhos, Dicas";
     assert_eq!(new.join(", "), library);
+}
+
+/// The names of the fields of a value, in order.
+fn fields(value: &Value) -> Vec<&str> {
+    let mut fields: Vec<&str> = value
+        .as_dictionary()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    fields.sort_unstable();
+    fields
+}
+
+#[test]
+fn the_widgets_have_the_fields_that_ios_27_sends() {
+    let snapshot = Snapshot::from_raw(&demo().screens());
+    let widgets: Vec<_> = snapshot
+        .items()
+        .filter(|item| item.kind().is_widget())
+        .collect();
+    assert_eq!(widgets.len(), 3);
+    for widget in widgets {
+        let raw = widget.raw().as_dictionary().unwrap();
+        let mut expected = vec!["allowsExternalSuggestions", "allowsSuggestions"];
+        if widget.kind() == ItemKind::Widget {
+            expected.extend(["bundleIdentifier", "containerBundleIdentifier"]);
+            expected.extend(["displayIdentifier", "elementType"]);
+        } else {
+            expected.extend(["displayIdentifier", "elements"]);
+        }
+        expected.extend(["gridSize", "iconLists", "iconType"]);
+        if widget.kind() == ItemKind::Widget {
+            expected.push("widgetIdentifier");
+        }
+        assert_eq!(fields(widget.raw()), expected);
+        assert_eq!(raw["iconLists"], Value::Array(Vec::new()));
+        let elements = raw.get("elements").and_then(Value::as_array);
+        for element in elements.into_iter().flatten() {
+            assert_eq!(
+                fields(element),
+                [
+                    "bundleIdentifier",
+                    "containerBundleIdentifier",
+                    "elementType",
+                    "uniqueIdentifier",
+                    "widgetIdentifier"
+                ]
+            );
+        }
+    }
 }
 
 #[tokio::test]
@@ -222,6 +274,22 @@ async fn is_found_and_opened_through_the_gateway() {
     );
     iphone.set_connected(false);
     assert!(gateway.devices().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_connection_ends_when_the_cable_goes_out_even_if_it_comes_back() {
+    let iphone = demo();
+    let gateway = SimulatedGateway::new([iphone.clone()]);
+    let id = gateway.devices().await.unwrap()[0].id.clone();
+    let before = gateway.connect(&id).await.unwrap();
+    assert!(before.apps().await.is_ok());
+
+    iphone.set_connected(false);
+    iphone.set_connected(true);
+    let after = gateway.connect(&id).await.unwrap();
+
+    assert_eq!(before.apps().await.unwrap_err(), DeviceError::Disconnected);
+    assert!(after.apps().await.is_ok());
 }
 
 #[tokio::test]

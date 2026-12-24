@@ -4,12 +4,21 @@
 
 mod common;
 
-use std::sync::{Arc, Mutex};
+use std::{
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU32, Ordering},
+    },
+    time::Duration,
+};
 
+use async_trait::async_trait;
 use common::{Desk, app, demo_id, move_to_last_screen, screens_of, without};
 use griddo_core::{
     backup::BackupReason,
-    device::{Connection, DeviceId, DeviceSession, Readiness},
+    device::{
+        Connection, DetectedDevice, DeviceError, DeviceGateway, DeviceId, DeviceSession, Readiness,
+    },
     item::ItemKind,
 };
 use griddo_service::{Computer, MemoryVault, Service, Settings, Theme};
@@ -35,7 +44,7 @@ async fn lists_the_iphones_on_the_cable() {
 #[tokio::test]
 async fn keeps_one_way_to_the_iphones_while_its_settings_are_the_same() {
     let folder = tempfile::tempdir().unwrap();
-    let iphone = SimulatedIphone::demo(std::time::Duration::ZERO).into_shared();
+    let iphone = SimulatedIphone::demo(Duration::ZERO).into_shared();
     let gateway = Arc::new(SimulatedGateway::new([iphone]));
     let made = Arc::new(Mutex::new(Vec::new()));
     let seen = made.clone();
@@ -174,8 +183,70 @@ async fn a_draft_survives_a_pulled_cable() {
 }
 
 #[tokio::test]
+async fn the_connection_goes_on_after_the_cable_goes_out_and_comes_back() {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let edit = move_to_last_screen(&home, WAZE);
+    let draft = desk.service.edit(edit, false).await.unwrap();
+
+    desk.plug_again();
+    let icon = desk.service.icon(WAZE.into()).await;
+    desk.plug_again();
+    let battery = desk.service.condition().await;
+    desk.plug_again();
+    let home = desk.service.refresh().await.unwrap();
+
+    assert!(icon.is_ok() && battery.is_ok());
+    assert_eq!(home.draft.layout, draft.layout);
+}
+
+/// Counts the connections that it opens.
+#[derive(Debug)]
+struct Counting {
+    cable: SimulatedGateway,
+    opened: AtomicU32,
+}
+
+#[async_trait]
+impl DeviceGateway for Counting {
+    async fn devices(&self) -> Result<Vec<DetectedDevice>, DeviceError> {
+        self.cable.devices().await
+    }
+
+    async fn connect(&self, id: &DeviceId) -> Result<Arc<dyn DeviceSession>, DeviceError> {
+        self.opened.fetch_add(1, Ordering::Relaxed);
+        self.cable.connect(id).await
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_new_connection_is_enough_for_all_that_were_waiting() {
+    let iphone = SimulatedIphone::demo(Duration::from_millis(60)).into_shared();
+    let gateway = Arc::new(Counting {
+        cable: SimulatedGateway::new([iphone.clone()]),
+        opened: AtomicU32::new(0),
+    });
+    let folder = tempfile::tempdir().unwrap();
+    let cable = gateway.clone();
+    let service = Service::new(Computer {
+        folder: folder.path().to_owned(),
+        cable: Box::new(move |_| cable.clone()),
+        vault: Arc::new(MemoryVault::default()),
+    });
+    service.connect(demo_id()).await.unwrap();
+    iphone.set_connected(false);
+    iphone.set_connected(true);
+
+    let icon = || service.icon(WAZE.into());
+    let icons = tokio::join!(icon(), icon(), icon());
+
+    assert!(icons.0.is_ok() && icons.1.is_ok() && icons.2.is_ok());
+    assert_eq!(gateway.opened.load(Ordering::Relaxed), 2);
+}
+
+#[tokio::test]
 async fn another_iphone_starts_with_its_own_screens() {
-    let demo = SimulatedIphone::demo(std::time::Duration::ZERO).into_shared();
+    let demo = SimulatedIphone::demo(Duration::ZERO).into_shared();
     let other = SimulatedIphone::with_screens(without(&demo, CHESS)).into_shared();
     let desk = Desk::with([demo, other]);
     let home = desk.connect().await;

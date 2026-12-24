@@ -160,28 +160,29 @@ impl Place {
                     ),
                 ),
             ]),
-            Self::Widget { widget, of, kind } => dictionary([
-                ("containerBundleIdentifier", string(&id_of(of))),
-                ("displayIdentifier", string(&format!("WIDGET-{kind}"))),
-                ("elementType", string("widget")),
-                ("gridSize", string(widget)),
-                ("iconType", string("custom")),
-                ("widgetIdentifier", string(kind)),
-            ]),
+            Self::Widget { widget, of, kind } => dictionary(
+                [
+                    ("displayIdentifier", identifier(kind)),
+                    ("gridSize", string(widget)),
+                ]
+                .into_iter()
+                .chain(widget_of(&id_of(of), kind))
+                .chain(custom()),
+            ),
             Self::Stack { stack, of } => {
                 let element = |(owner, kind): &(String, String)| {
-                    dictionary([
-                        ("containerBundleIdentifier", string(&id_of(owner))),
-                        ("elementType", string("widget")),
-                        ("widgetIdentifier", string(kind)),
-                    ])
+                    let own_id = ("uniqueIdentifier", identifier(&format!("{index}/{kind}")));
+                    dictionary(widget_of(&id_of(owner), kind).into_iter().chain([own_id]))
                 };
-                dictionary([
-                    ("displayIdentifier", string(&format!("STACK-{index}"))),
-                    ("elements", Value::Array(of.iter().map(element).collect())),
-                    ("gridSize", string(stack)),
-                    ("iconType", string("custom")),
-                ])
+                dictionary(
+                    [
+                        ("displayIdentifier", identifier(&format!("stack/{index}"))),
+                        ("elements", Value::Array(of.iter().map(element).collect())),
+                        ("gridSize", string(stack)),
+                    ]
+                    .into_iter()
+                    .chain(custom()),
+                )
             }
             Self::WebClip { clip, url } => dictionary([
                 ("displayIdentifier", string(&format!("CLIP-{index}"))),
@@ -190,6 +191,44 @@ impl Place {
             ]),
         }
     }
+}
+
+/// What says which widget it is, alone or inside a stack.
+fn widget_of(owner: &str, kind: &str) -> [(&'static str, Value); 4] {
+    [
+        ("bundleIdentifier", string(&format!("{owner}.widget"))),
+        ("containerBundleIdentifier", string(owner)),
+        ("elementType", string("widget")),
+        ("widgetIdentifier", string(kind)),
+    ]
+}
+
+/// What a widget and a stack have in common.
+fn custom() -> [(&'static str, Value); 4] {
+    [
+        ("allowsExternalSuggestions", Value::Boolean(true)),
+        ("allowsSuggestions", Value::Boolean(true)),
+        ("iconLists", Value::Array(Vec::new())),
+        ("iconType", string("custom")),
+    ]
+}
+
+/// Looks like the identifiers of an iPhone, and is always the same for the same text.
+fn identifier(text: &str) -> Value {
+    let hash = |start: u64| {
+        text.bytes().fold(start, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+        })
+    };
+    let (start, end) = (hash(0xcbf2_9ce4_8422_2325), hash(0x6c62_272e_07bb_0142));
+    string(&format!(
+        "{:08X}-{:04X}-{:04X}-{:04X}-{:012X}",
+        start >> 32,
+        start >> 16 & 0xffff,
+        start & 0xffff,
+        end >> 48,
+        end & 0xffff_ffff_ffff
+    ))
 }
 
 fn app_value(name: &str, apps: &[App]) -> Value {

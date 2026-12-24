@@ -11,6 +11,7 @@ repository.workspace = true
 ts = ["dep:ts-rs", "griddo-ai/ts", "griddo-core/ts"]
 
 [dependencies]
+async-trait.workspace = true
 base64.workspace = true
 griddo-ai.workspace = true
 griddo-core.workspace = true
@@ -26,7 +27,6 @@ tracing.workspace = true
 ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
-async-trait.workspace = true
 plist.workspace = true
 pretty_assertions.workspace = true
 tempfile.workspace = true

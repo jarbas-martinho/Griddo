@@ -36,6 +36,7 @@ use crate::{
     failure::{Failure, ServiceError},
     file::{FileContent, png_url},
     settings::{CableSettings, Settings, SettingsFile},
+    steady::Steady,
     vault::{MemoryVault, SystemVault, Vault},
     view::{
         About, BackupLook, BackupsView, DraftView, Home, PlanView, ProposalView, Removed, Restored,
@@ -182,7 +183,7 @@ impl Service {
     ///
     /// The first time, the iPhone asks its owner whether to trust this computer.
     pub async fn connect(&self, id: DeviceId) -> Result<Home, Failure> {
-        let iphone = self.gateway().connect(&id).await?;
+        let iphone = Steady::connect(self.gateway(), id).await?;
         let mut open = self.work.lock().await;
         let mut work = Work::read(iphone, &self.copies, now()).await?;
         if let Some(old) = open.as_ref().filter(|old| old.device.id == work.device.id) {

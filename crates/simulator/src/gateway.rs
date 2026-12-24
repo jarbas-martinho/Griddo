@@ -43,7 +43,7 @@ impl DeviceGateway for SimulatedGateway {
             .find(|iphone| iphone.info().id == *id && iphone.is_connected())
             .ok_or(DeviceError::Disconnected)?;
         match iphone.readiness() {
-            Readiness::Ready => Ok(iphone.clone()),
+            Readiness::Ready => Ok(Arc::new(iphone.open())),
             Readiness::Locked => Err(DeviceError::Locked),
             Readiness::NeedsTrust => Err(DeviceError::NeedsTrust),
         }

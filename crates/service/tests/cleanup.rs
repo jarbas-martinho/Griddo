@@ -194,6 +194,18 @@ async fn a_protected_app_needs_a_warning_first() {
 }
 
 #[tokio::test]
+async fn a_removal_starts_even_if_the_cable_went_out_and_came_back() {
+    let desk = Desk::new();
+    desk.connect().await;
+    let plan = desk.service.plan_removal(ids(&[QR]), Vec::new()).await;
+
+    desk.plug_again();
+    let removed = desk.service.remove(plan.unwrap().fingerprint).await;
+
+    assert_eq!(removed.unwrap().apps[0].fate, Fate::Removed);
+}
+
+#[tokio::test]
 async fn the_report_comes_even_when_the_cable_is_pulled() {
     let desk = Desk::new();
     desk.connect().await;

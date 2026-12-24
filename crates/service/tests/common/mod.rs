@@ -49,6 +49,12 @@ impl Desk {
     pub async fn connect(&self) -> Home {
         self.service.connect(demo_id()).await.unwrap()
     }
+
+    /// Takes the cable out and puts it back before anyone looks.
+    pub fn plug_again(&self) {
+        self.iphone.set_connected(false);
+        self.iphone.set_connected(true);
+    }
 }
 
 pub fn service<const N: usize>(

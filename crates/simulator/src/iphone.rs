@@ -33,6 +33,8 @@ pub enum Fault {
     DropsBeforeWrite,
     /// The cable is pulled after the new screens arrive and before the answer.
     DropsAfterWrite,
+    /// The same, but the cable is back at once.
+    ComesBackAfterWrite,
     /// The answer to a write gets lost, but the cable is still there.
     LosesTheAnswer,
     /// Shows the new screens only after being read this many times.
@@ -50,6 +52,8 @@ pub enum Fault {
 #[derive(Debug)]
 struct State {
     connected: bool,
+    /// How many times the cable was pulled.
+    pulls: u32,
     readiness: Readiness,
     screens: RawIconState,
     /// Screens that were written but do not show up yet, and the reads left until they do.
@@ -64,12 +68,15 @@ struct State {
 }
 
 /// An iPhone that lives in memory.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct SimulatedIphone {
     info: DeviceInfo,
     grid: GridSpec,
     delay: Duration,
-    state: Mutex<State>,
+    state: Arc<Mutex<State>>,
+    /// How many times the cable had been pulled when this connection was opened. As with a real
+    /// iPhone, the connection ends for good the next time.
+    opened_after: Option<u32>,
 }
 
 impl SimulatedIphone {
@@ -121,8 +128,10 @@ impl SimulatedIphone {
             info,
             grid: GridSpec::default(),
             delay,
-            state: Mutex::new(State {
+            opened_after: None,
+            state: Arc::new(Mutex::new(State {
                 connected: true,
+                pulls: 0,
                 readiness: Readiness::Ready,
                 screens,
                 pending: None,
@@ -132,7 +141,7 @@ impl SimulatedIphone {
                 condition: Condition::default(),
                 faults: Vec::new(),
                 writes: 0,
-            }),
+            })),
         }
     }
 
@@ -158,7 +167,12 @@ impl SimulatedIphone {
     }
 
     pub fn set_connected(&self, connected: bool) {
-        self.state().connected = connected;
+        let mut state = self.state();
+        if connected {
+            state.connected = true;
+        } else {
+            state.pull_the_cable();
+        }
     }
 
     pub fn set_readiness(&self, readiness: Readiness) {
@@ -189,6 +203,14 @@ impl SimulatedIphone {
         self.state().writes
     }
 
+    /// A connection to this iPhone.
+    pub(crate) fn open(&self) -> Self {
+        Self {
+            opened_after: Some(self.state().pulls),
+            ..self.clone()
+        }
+    }
+
     pub(crate) fn info(&self) -> &DeviceInfo {
         &self.info
     }
@@ -211,7 +233,8 @@ impl SimulatedIphone {
             tokio::time::sleep(self.delay).await;
         }
         let state = self.state();
-        if state.connected {
+        let has_ended = self.opened_after.is_some_and(|pulls| pulls != state.pulls);
+        if state.connected && !has_ended {
             Ok(state)
         } else {
             Err(DeviceError::Disconnected)
@@ -227,6 +250,11 @@ fn is_part_of_ios(bundle_id: &str) -> bool {
 impl State {
     fn has(&self, fault: &Fault) -> bool {
         self.faults.contains(fault)
+    }
+
+    fn pull_the_cable(&mut self) {
+        self.connected = false;
+        self.pulls += 1;
     }
 
     fn reads_until_shown(&self) -> u32 {
@@ -290,12 +318,14 @@ impl DeviceSession for SimulatedIphone {
             return Err(DeviceError::Locked);
         }
         if state.has(&Fault::DropsBeforeWrite) {
-            state.connected = false;
+            state.pull_the_cable();
             return Err(DeviceError::Disconnected);
         }
         state.receive(write.into_state(), &self.grid);
-        if state.has(&Fault::DropsAfterWrite) {
-            state.connected = false;
+        let comes_back = state.has(&Fault::ComesBackAfterWrite);
+        if comes_back || state.has(&Fault::DropsAfterWrite) {
+            state.pull_the_cable();
+            state.connected = comes_back;
             return Err(DeviceError::Disconnected);
         }
         if state.has(&Fault::LosesTheAnswer) {
@@ -324,7 +354,7 @@ impl DeviceSession for SimulatedIphone {
             return Err(DeviceError::Locked);
         }
         if state.has(&Fault::DropsOnRemoval(bundle_id.to_owned())) {
-            state.connected = false;
+            state.pull_the_cable();
             return Err(DeviceError::Disconnected);
         }
         let is_installed = state.apps.iter().any(|app| app.bundle_id == bundle_id);

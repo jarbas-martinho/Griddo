@@ -12,6 +12,7 @@ mod file;
 mod request;
 mod service;
 mod settings;
+mod steady;
 mod vault;
 mod view;
 mod work;

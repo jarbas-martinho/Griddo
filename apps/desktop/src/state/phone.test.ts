@@ -121,14 +121,17 @@ describe('an open iPhone', () => {
     expect(Object.keys(get().items)).toEqual(['notes']);
   });
 
-  test('brings the rest of what is shown about it, and lives without it', async () => {
-    const service = new FakeService({
-      devices: [iphone()], connect: homeOf(), condition: { batteryPercent: 82, totalBytes: 128e9, freeBytes: null },
-      wallpaper: fails('device.refused'), guessWishes: { dock: ['phone'], daily: ['mail'], work: [] },
-    });
+  const CONDITION = { batteryPercent: 82, totalBytes: 128e9, freeBytes: null };
+  const WISHES = { dock: ['phone'], daily: ['mail'], work: [] };
+
+  test.each([
+    [{ condition: CONDITION, guessWishes: fails('device.refused') }, { condition: CONDITION, wishes: { dock: [], daily: [], work: [] } }],
+    [{ condition: fails('device.refused'), guessWishes: WISHES }, { condition: null, wishes: WISHES }],
+  ])('brings the rest of what is shown about it, and lives without what does not come', async (answers, shown) => {
+    const service = new FakeService({ devices: [iphone()], connect: homeOf(), ...answers });
     await look();
     await settle();
-    expect(get()).toMatchObject({ condition: { batteryPercent: 82 }, wallpaper: null, wishes: { dock: ['phone'], daily: ['mail'] }, toast: null });
+    expect(get()).toMatchObject({ ...shown, toast: null });
     expect(service.requests('cleanup')).toHaveLength(1);
   });
 });

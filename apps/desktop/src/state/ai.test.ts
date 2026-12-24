@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Provider } from '../service/types';
 import { AI, SETTINGS } from '../test/fake';
-import { aiPlace } from './ai';
+import { aiPlace, asUrl } from './ai';
 
 const place = (provider: string, addresses: Record<string, string> = {}) => aiPlace({ ...AI, provider }, { ...SETTINGS.ai, addresses });
 
@@ -13,6 +13,18 @@ test('tells a program of this computer from a company', () => {
 test('follows the address that the person chose', () => {
   expect(place('here', { here: 'http://192.168.0.5:11434/v1' })).toEqual({ name: 'Here', here: false });
   expect(place('one', { one: 'http://127.0.0.1:9/v1' }).here).toBe(true);
+});
+
+test('knows an address in a system that has no newer functions', () => {
+  const newer = Object.getOwnPropertyDescriptor(URL, 'parse');
+  Reflect.deleteProperty(URL, 'parse');
+  try {
+    expect(asUrl('http://box.lan:8080/v1')?.host).toBe('box.lan:8080');
+    expect(asUrl('box')).toBeNull();
+    expect(place('here')).toMatchObject({ here: true });
+  } finally {
+    if (newer) Object.defineProperty(URL, 'parse', newer);
+  }
 });
 
 test('names by its address the one that the person describes', () => {

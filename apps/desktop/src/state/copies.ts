@@ -7,6 +7,9 @@ import { go } from './navigation';
 import { get, patch, set, texts, WRITING, type Writing } from './store';
 import { stopThinking } from './suggest';
 
+/** How much a copy holds, for the texts. A shortcut to a site is one more app for who looks at the screen. */
+export const amountOf = ({ contents }: Backup): { p: number; n: number } => ({ p: contents.screens, n: contents.apps + contents.webClips });
+
 /** Finds out what a copy would give on the iPhone of now. */
 export async function lookAt(id: string): Promise<void> {
   const isAsked = () => id in get().copies.looks;

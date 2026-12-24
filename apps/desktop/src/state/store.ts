@@ -158,7 +158,6 @@ export interface OneIphone {
   home: Home | null;
   items: Record<string, ItemView>;
   condition: Condition | null;
-  wallpaper: string | null;
   /** The installed apps, as candidates to leave. */
   apps: CleanupApp[] | null;
   /** Whether the size of what is inside of the apps is still being asked for. */
@@ -201,7 +200,7 @@ export const WRITING: Writing = { job: 'apply', undoable: false, state: 'review'
 const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null };
 
 export const noIphone = (ai: AiView): OneIphone => ({
-  home: null, items: {}, condition: null, wallpaper: null, apps: null, measuring: false, wishes: { dock: [], daily: [], work: [] }, work: '', fullBackup: false,
+  home: null, items: {}, condition: null, apps: null, measuring: false, wishes: { dock: [], daily: [], work: [] }, work: '', fullBackup: false,
   board: BOARD, usage: USAGE, clean: CLEAN, suggestion: { ...SUGGESTION, by: ai.ready ? 'ai' : 'rules' }, writing: WRITING, copies: COPIES,
 });
 

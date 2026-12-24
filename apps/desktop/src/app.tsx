@@ -4,13 +4,26 @@ import { Menu } from './board/menu';
 import { onShortcut } from './frame/shortcuts';
 import { Side } from './frame/side';
 import { Spoken, Toast } from './frame/toast';
+import { CleanDialog } from './dialogs/clean';
+import { KeyDialog } from './dialogs/key';
+import { SentDialog } from './dialogs/sent';
 import { cx } from './parts/cx';
-import { get, type StepId, useApp } from './state/store';
+import { type DialogId, get, type StepId, useApp } from './state/store';
+import { CleanStep } from './steps/clean';
 import { ConnectStep } from './steps/connect';
+import { CopiesStep } from './steps/copies';
 import { CopyStep } from './steps/copy';
+import { HelpStep } from './steps/help';
 import { ScreensStep } from './steps/screens';
+import { SettingsStep } from './steps/settings';
+import { UsageStep } from './steps/usage';
+import { WriteStep } from './steps/write';
 
-const VIEWS: Partial<Record<StepId, () => ReactNode>> = { connect: ConnectStep, copy: CopyStep, screens: ScreensStep };
+const VIEWS: Record<StepId, ReactNode> = {
+  connect: <ConnectStep />, copy: <CopyStep />, usage: <UsageStep />, clean: <CleanStep />, screens: <ScreensStep />, write: <WriteStep />,
+  copies: <CopiesStep />, settings: <SettingsStep />, help: <HelpStep />,
+};
+const DIALOGS: Record<DialogId, ReactNode> = { key: <KeyDialog />, clean: <CleanDialog />, sent: <SentDialog /> };
 /** These have no sheet at the right. */
 const FULL: StepId[] = ['settings', 'help'];
 
@@ -42,6 +55,8 @@ function useTitleFocus(): void {
 
 export function App() {
   const step = useApp((state) => state.step);
+  const dialog = useApp((state) => state.dialog);
+  const grid = useApp(({ home, about }) => (home ?? about).grid);
   const still = useApp(({ settings }) => settings.reduceMotion);
   usePage();
   useTitleFocus();
@@ -50,15 +65,18 @@ export function App() {
     return () => { window.removeEventListener('keydown', onShortcut); };
   }, []);
 
-  const View = VIEWS[step];
   const full = FULL.includes(step);
   return (
-    <div className={cx('app', `step-${step}`, full && 'is-full', still && 'no-motion')}>
+    <div
+      className={cx('app', `step-${step}`, full && 'is-full', still && 'no-motion')}
+      style={{ '--cols': grid.columns, '--rows': grid.rows, '--folder-cols': grid.folderColumns, '--folder-rows': grid.folderRows }}
+    >
       <Side />
-      <div key={step} className={cx('content', full && 'is-full')}>{View && <View />}</div>
+      <div key={step} className={cx('content', full && 'is-full')}>{VIEWS[step]}</div>
       <Menu />
       <Ghost />
       <div id="fly" aria-hidden="true" />
+      {dialog && DIALOGS[dialog]}
       <Toast />
       <Spoken />
     </div>

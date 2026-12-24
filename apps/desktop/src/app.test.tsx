@@ -2,10 +2,11 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { App } from './app';
-import { draftOf, FakeService, homeOf, iphone, layoutOf, SETTINGS, settle } from './test/fake';
+import { draftOf, FakeService, homeOf, installed, iphone, layoutOf, SETTINGS, settle } from './test/fake';
 import { say, toast } from './state/messages';
+import { go } from './state/navigation';
 import { arrive } from './state/phone';
-import { get, type Link, patch, set } from './state/store';
+import { get, type Link, patch, set, type StepId } from './state/store';
 
 let service: FakeService;
 const side = () => within(screen.getByRole('navigation', { name: 'Etapas' }));
@@ -74,6 +75,44 @@ describe('the side column', () => {
     await show();
     act(() => { set({ link: { type: 'searching', problem: null } }); });
     expect(side().getByText('O iPhone saiu do cabo')).toBeVisible();
+  });
+});
+
+describe('every step', () => {
+  test.each<[StepId, string]>([
+    ['connect', 'iPhone A conectado'], ['copy', 'As telas já estão guardadas'], ['usage', 'Mostre o que você usa'], ['clean', 'Limpeza'],
+    ['screens', 'Organize as telas'], ['write', 'Confira antes de gravar'], ['copies', 'Original'], ['settings', 'Ajustes'],
+    ['help', 'O que o Griddo não faz'],
+  ])('%s has its place', async (id, title) => {
+    await show();
+    act(() => { go(id); });
+    await act(settle);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(title);
+  });
+
+  test('draws the screens with the shape that they have on the iPhone', async () => {
+    const { container } = render(<App />);
+    const app = container.querySelector<HTMLElement>('.app');
+    expect(app?.style.getPropertyValue('--rows')).toBe('6');
+    await act(async () => { arrive(homeOf({ grid: { ...homeOf().grid, columns: 5, rows: 7, folderColumns: 4, folderRows: 2 } })); await settle(); });
+    expect(['--cols', '--rows', '--folder-cols', '--folder-rows'].map((name) => app?.style.getPropertyValue(name))).toEqual(['5', '7', '4', '2']);
+  });
+});
+
+describe('the questions that stop everything', () => {
+  const dialog = () => screen.queryByRole('dialog');
+
+  test('show over any step', async () => {
+    await show();
+    expect(dialog()).toBeNull();
+    act(() => { set({ dialog: 'key' }); });
+    expect(dialog()).toHaveAccessibleName('Adicione a sua chave de IA');
+    act(() => { patch('clean', { queue: [installed('chess')] }); set({ dialog: 'clean' }); });
+    expect(dialog()).toHaveAccessibleName('Remover 1 app do iPhone?');
+    act(() => { patch('suggestion', { sent: { provider: 'One', address: 'https://one.example', model: 'model-1', instructions: 'Rules', text: 'Words' } }); set({ dialog: 'sent' }); });
+    expect(dialog()).toHaveAccessibleName('O que vai para One');
+    act(() => { set({ dialog: null }); });
+    expect(dialog()).toBeNull();
   });
 });
 

@@ -76,7 +76,6 @@ export function homeOf(change: Partial<Home> = {}, layout = layoutOf(['phone'], 
 /** What is asked for behind the scenes whenever an iPhone opens. */
 const QUIET: Answers = {
   condition: { batteryPercent: null, totalBytes: null, freeBytes: null },
-  wallpaper: null,
   guessWishes: { dock: [], daily: [], work: [] },
   cleanup: [],
   backups: { folder: '/copies', backups: [COPY], unreadable: [] },

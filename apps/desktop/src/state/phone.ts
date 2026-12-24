@@ -34,7 +34,6 @@ async function learnMore(home: Home, same: boolean): Promise<void> {
   const still = () => get().home?.device.id === home.device.id;
   await Promise.allSettled([
     ask({ type: 'condition' }).then((condition) => { if (still()) set({ condition }); }),
-    ask({ type: 'wallpaper' }).then((wallpaper) => { if (still()) set({ wallpaper }); }),
     same ? null : ask({ type: 'guessWishes' }).then((wishes) => { if (still()) set({ wishes }); }),
     reviewApps().then(measureApps),
   ]);

@@ -14,7 +14,7 @@ const PAST = layoutOf(['phone'], ['maps', 'mail', ['Play', 'chess', 'cards']], [
 const copyOf = (id: string, change: Partial<Backup> = {}): Backup => ({ ...COPY, id, ...change });
 const COPIES = [
   copyOf('copy-3', { createdAt: '2026-12-24T15:00:00Z', reason: 'beforeRemoval' }),
-  copyOf('copy-2', { createdAt: '2026-12-24T14:00:00Z', reason: 'beforeWrite', contents: { screens: 9, folders: 0, apps: 210, webClips: 0, widgets: 2 } }),
+  copyOf('copy-2', { createdAt: '2026-12-24T14:00:00Z', reason: 'beforeWrite', contents: { screens: 9, folders: 0, apps: 209, webClips: 1, widgets: 2 } }),
   COPY,
 ];
 const look = (change: Partial<BackupLook> = {}): BackupLook => ({ screens: viewOf(PAST), gone: [], added: [], ...change });

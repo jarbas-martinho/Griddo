@@ -1,6 +1,7 @@
 import { Button } from '../parts/button';
 import { Dialog } from '../parts/dialog';
 import { Details } from '../parts/panel';
+import { asUrl } from '../state/ai';
 import { set, useApp, useTexts } from '../state/store';
 
 const close = () => { set({ dialog: null }); };
@@ -11,7 +12,7 @@ export function SentDialog() {
   const sent = useApp(({ suggestion }) => suggestion.sent);
   if (!sent) return null;
   const { address, model, text, instructions } = sent;
-  const p = sent.provider ?? URL.parse(address)?.host ?? address;
+  const p = sent.provider ?? asUrl(address)?.host ?? address;
   return (
     <Dialog title={t('sent.title', { p })} className="sent-dialog" onClose={close} foot={<Button kind="ink" data-autofocus onClick={close}>{t('g.close')}</Button>}>
       <p className="lead">{t('sent.lead')}</p>

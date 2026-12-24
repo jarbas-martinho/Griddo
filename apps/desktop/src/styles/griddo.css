@@ -1,0 +1,172 @@
+/* What only the app has. The design is in app.css, and these follow its sizes and its colors. */
+
+:root {
+  /* The shape of the screens. The iPhone that is open brings its own. */
+  --cols: 4;
+  --rows: 6;
+  --folder-cols: 3;
+  --folder-rows: 3;
+  /* The iPhone does not tell its wallpaper, so this one stands for all of them. */
+  --wall: url("../assets/wallpaper.webp");
+}
+
+/* ---------- window ---------- */
+.brand { display: flex; align-items: center; padding-left: 17px; }
+.side { grid-area: 2 / 1; }
+.content { grid-area: 1 / 2 / -1; }
+.threshold {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  height: 100vh;
+  padding: 24px;
+  background: var(--side);
+  color: var(--ink);
+  font: 400 var(--fs-s)/1.5 var(--font);
+  text-align: center;
+}
+.threshold h1 { margin-top: 18px; font-size: var(--fs-xl); font-weight: 640; line-height: 1.14; }
+.threshold .lead { max-width: 44ch; }
+.threshold .btn { width: auto; margin-top: 10px; }
+/* Most of the time the window opens before there is anything to wait for. */
+.is-opening { animation: wake .3s .5s ease-out both; }
+
+/* ---------- parts ---------- */
+.app-ico.is-blank { display: block; border-radius: 27%; background: var(--tray); }
+.sheet .is-blank, .dock .is-blank, .phone .is-blank, .folder-view .is-blank, #ghost .is-blank { background: rgba(232, 242, 255, .3); }
+.note p { margin-top: 7px; }
+.note .btn { margin-top: 9px; }
+.note .row .btn { margin-top: 0; }
+.note .row { margin-top: 9px; }
+.check .small { display: block; margin-top: 1px; font-weight: 400; font-variation-settings: var(--straight); }
+.facts code, .set-row code { overflow-wrap: anywhere; }
+.device-list { display: grid; gap: 8px; }
+.device-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 14px;
+  border-radius: calc(14px * var(--q));
+  corner-shape: squircle;
+  box-shadow: inset 0 0 0 1.5px var(--line-2);
+  text-align: left;
+  line-height: 1.3;
+}
+.device-list button:hover { background: var(--hover); box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.device-list span { flex: 1; min-width: 0; }
+.device-list b { display: block; font-size: 14.5px; font-weight: 620; font-variation-settings: var(--round); overflow-wrap: anywhere; }
+.device-list i { font-size: var(--fs-xs); color: var(--ink-2); }
+
+/* ---------- screens ---------- */
+/* It is there to be turned off as a whole, not to be a box. */
+.board-in { display: contents; }
+.sheet-undrawn { max-width: calc(var(--u) * 6.2); margin: 9px 8px 0; color: var(--table-ink); font-size: var(--fs-xs); }
+.prow.is-ghost { opacity: .5; }
+
+/* ---------- usage ---------- */
+.is-over { border-color: var(--ink); background: var(--slot); }
+.prints.is-over { border-radius: calc(18px * var(--q)); corner-shape: squircle; outline: 2.5px dashed var(--ink); outline-offset: 8px; }
+.print-row > .is-blank { grid-column: 1; }
+.print-row > .bar { align-self: center; height: 6px; border-radius: 3px; background: var(--tray); }
+.print-row > i.bar { width: 28px; }
+.print-row > span.bar { grid-column: 2; width: 72%; }
+.print.is-picture { display: grid; gap: 8px; align-content: start; }
+.print.is-picture img { width: 100%; height: auto; max-height: 380px; border-radius: 10px; object-fit: cover; object-position: top; }
+.print.is-picture figcaption { overflow: hidden; color: var(--ink-2); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
+.print.is-picture .icon-btn {
+  position: absolute;
+  right: -7px;
+  top: -7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.print.is-add {
+  display: flex;
+  flex-direction: column;
+  min-height: 200px;
+  background: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--table-ink), transparent 55%);
+  white-space: normal;
+}
+.print.is-add:hover:not(:disabled) { background: var(--slot); box-shadow: inset 0 0 0 2px var(--table-ink); }
+.answers { max-width: 1120px; margin: 0 auto; padding: 20px 24px 18px; }
+.answers + .answers { margin-top: var(--gap); }
+.answers .miss-top { padding: 0 0 12px; }
+.answers .miss-top b { font-size: var(--fs-m); }
+.answers .miss-top span { max-width: 74ch; font-size: 13px; }
+.answer-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 0 30px; }
+.answers .miss-row { --u: 28px; gap: 10px; min-height: 44px; }
+.answers .miss-row > b { font-size: 13.5px; }
+.answers .miss-row > i { color: var(--ink-2); font-size: var(--fs-xs); white-space: nowrap; }
+.answers .miss-row button:not(.icon-btn) { min-width: 40px; min-height: 28px; font-size: 12.5px; }
+.answers .miss-row .field { width: 142px; height: 32px; padding: 0 9px; font-size: 13px; }
+.answers .miss-row .icon-btn { width: 26px; min-width: 0; padding: 0; background: none; }
+.answers .miss-row .icon-btn:hover:not(:disabled) { background: var(--hover); }
+.names { display: flex; flex-wrap: wrap; gap: 0 .35em; margin: 2px 0 7px; font-weight: 600; }
+.names li:not(:last-child)::after { content: ","; }
+.app-pick { display: grid; gap: 10px; }
+.qs h3 { margin-top: 5px; font-size: var(--fs-s); font-weight: 600; line-height: 1.3; }
+.pick-add { corner-shape: squircle; border-radius: calc(11px * var(--q)); }
+
+/* ---------- cleanup, write and copies ---------- */
+.empty-paper { display: grid; }
+.empty .spin { width: 26px; height: 26px; border-width: 3.5px; }
+.deltas .spin { color: var(--ink-2); }
+.cc-head [role="img"] { display: inline-flex; color: var(--ink-2); }
+
+/* ---------- questions that stop everything ---------- */
+.key-dialog { width: min(540px, 100%); }
+.lbl-row label { font-weight: 600; }
+.sent-dialog { width: min(680px, 100%); }
+.sent-text {
+  max-height: 280px;
+  margin: 0;
+  padding: 13px 15px;
+  overflow: auto;
+  border-radius: calc(14px * var(--q));
+  corner-shape: squircle;
+  background: var(--panel-2);
+  font: 12.5px/1.55 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+
+/* ---------- settings and help ---------- */
+.settings .h-s { margin-bottom: 4px; }
+.settings .details { border-bottom: 0; }
+.settings .details-body { padding-bottom: 0; }
+.settings .details section { margin-top: 20px; }
+.settings .details .h-s { font-size: 14px; }
+.settings .set-row:last-child { border-bottom: 1px solid var(--line); }
+.set-row > div:first-child { min-width: 0; }
+.typed { display: inline-flex; align-items: center; gap: 9px; }
+.typed i { min-width: 5ch; color: var(--ink-2); font-size: 13px; }
+.typed .field { height: 34px; }
+.typed.is-number .field { width: 82px; text-align: right; }
+.typed.is-address .field { width: 216px; }
+.words { display: grid; gap: 11px; }
+.words .row { flex-wrap: nowrap; max-width: 420px; }
+.words .field { flex: 1; min-width: 0; height: 36px; }
+button.chip { display: inline-flex; align-items: center; gap: 7px; }
+.chip.is-still { display: inline-flex; align-items: center; background: var(--panel-2); box-shadow: none; }
+.settings .about { margin-top: 34px; }
+.about p { line-height: 1.5; text-wrap: pretty; }
+.about p span { display: block; }
+.keys dt { flex-wrap: wrap; }
+
+/* ---------- smaller windows ---------- */
+@media (max-width: 1080px) {
+  .wordmark { display: none; }
+  .threshold .wordmark, .about .wordmark { display: block; }
+}
+@media (max-width: 780px) {
+  .brand { display: none; }
+}

@@ -8,7 +8,7 @@ import { Icon } from '../parts/icon';
 import { Note, Sheet } from '../parts/panel';
 import { openCopiesFolder, ServiceError } from '../service';
 import type { Backup, BackupLook, Home } from '../service/types';
-import { importCopy, lookAt, openInDraft, pickCopy, restoreCopy, saveCopy } from '../state/copies';
+import { amountOf, importCopy, lookAt, openInDraft, pickCopy, restoreCopy, saveCopy } from '../state/copies';
 import { complain } from '../state/messages';
 import { useApp, useTexts } from '../state/store';
 import { NeedIphone } from './need-iphone';
@@ -158,7 +158,7 @@ function Copies({ home, list, copy }: { home: Home; list: Backup[]; copy: Backup
         </div>
       </main>
       <Sheet
-        label={t('nav.copies')} title={nameOf(copy)} lead={`${stamp(copy.createdAt)}. ${t('cp.meta', { p: copy.contents.screens, n: copy.contents.apps })}.`}
+        label={t('nav.copies')} title={nameOf(copy)} lead={`${stamp(copy.createdAt)}. ${t('cp.meta', amountOf(copy))}.`}
         foot={(
           <>
             <Button kind="cable" size="lg" icon="usb" disabled={!open || !ready || same} onClick={() => void restoreCopy(copy.id)}>{t('cp.cta')}</Button>

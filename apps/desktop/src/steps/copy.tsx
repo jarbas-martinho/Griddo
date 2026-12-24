@@ -8,7 +8,7 @@ import { Note, PathLine, Sheet } from '../parts/panel';
 import { platform } from '../parts/platform';
 import { openCopiesFolder, type ServiceError } from '../service';
 import type { Home } from '../service/types';
-import { saveCopy } from '../state/copies';
+import { amountOf, saveCopy } from '../state/copies';
 import { complain } from '../state/messages';
 import { go } from '../state/navigation';
 import { set, useApp, useTexts } from '../state/store';
@@ -32,7 +32,7 @@ function Paper({ home }: { home: Home }) {
         <span className="tab-ico"><Icon name={copy ? 'lock-simple' : 'archive'} weight="fill" size={18} /></span>
         <div>
           <b>{copy ? t('copy.file', { d: stamp(copy.createdAt) }) : t('w.today')}</b>
-          {copy && <span>{t('cp.meta', { p: copy.contents.screens, n: copy.contents.apps })}</span>}
+          {copy && <span>{t('cp.meta', amountOf(copy))}</span>}
         </div>
       </header>
       {box.width > 0 && <ScreensRow screens={now} unit={unit} className={copy ? undefined : 'is-ghost'} />}

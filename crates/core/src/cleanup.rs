@@ -1,0 +1,148 @@
+//! Finding apps that may leave.
+//!
+//! The iPhone does not tell the computer when an app was last used, so that comes from the
+//! person: typed in, or read from pictures of the storage screen. Nothing here removes anything.
+
+use std::{cmp::Reverse, collections::BTreeMap};
+
+use serde::{Deserialize, Serialize};
+use time::Date;
+
+use crate::{
+    device::{AppSource, DataSizes, InstalledApp},
+    protect::{Protection, Protections},
+};
+
+time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
+
+/// When an app was last opened, as shown on the iPhone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub enum LastUse {
+    On {
+        #[serde(with = "iso_date")]
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        date: Date,
+    },
+    Never,
+}
+
+/// Last use by bundle id. An app that is not here has an unknown last use.
+pub type LastUses = BTreeMap<String, LastUse>;
+
+/// What makes an app a candidate to leave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct CleanupPolicy {
+    /// An app not opened for more days than this is a candidate.
+    pub unused_days: u16,
+    /// Whether an app that iOS already took away to free space is a candidate too.
+    pub offloaded: bool,
+}
+
+impl Default for CleanupPolicy {
+    fn default() -> Self {
+        Self {
+            unused_days: 21,
+            offloaded: true,
+        }
+    }
+}
+
+/// Why Griddo suggests removing an app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub enum Suggestion {
+    NotUsedFor {
+        days: i64,
+    },
+    NeverUsed,
+    /// iOS took the app away to free space, and only its data is left.
+    Offloaded,
+}
+
+/// An app that the person installed, seen as a candidate to leave.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct CleanupApp {
+    pub bundle_id: String,
+    pub name: String,
+    pub offloaded: bool,
+    pub app_bytes: Option<u64>,
+    /// Size of the documents and data, which are lost with the app.
+    pub data_bytes: Option<u64>,
+    pub last_use: Option<LastUse>,
+    /// Why Griddo does not suggest it, whatever the last use.
+    pub protection: Option<Protection>,
+    pub suggestion: Option<Suggestion>,
+}
+
+impl CleanupApp {
+    pub fn total_bytes(&self) -> u64 {
+        let (app, data) = (self.app_bytes, self.data_bytes);
+        app.unwrap_or(0).saturating_add(data.unwrap_or(0))
+    }
+}
+
+/// Goes over the apps that the person installed: suggestions first, then the largest ones.
+///
+/// Apps that are part of iOS are left out, since they cannot be removed from here.
+pub fn review(
+    apps: &[InstalledApp],
+    data_sizes: &DataSizes,
+    last_uses: &LastUses,
+    protections: &Protections,
+    policy: CleanupPolicy,
+    today: Date,
+) -> Vec<CleanupApp> {
+    let mut review: Vec<CleanupApp> = apps
+        .iter()
+        .filter(|app| app.source == AppSource::User)
+        .map(|app| {
+            let last_use = last_uses.get(&app.bundle_id).copied();
+            let protection = protections.of(app);
+            let suggestion = match protection {
+                Some(_) => None,
+                None => suggestion(app, last_use, policy, today),
+            };
+            CleanupApp {
+                bundle_id: app.bundle_id.clone(),
+                name: app.name.clone(),
+                offloaded: app.offloaded,
+                app_bytes: app.app_bytes,
+                data_bytes: data_sizes.get(&app.bundle_id).copied(),
+                last_use,
+                protection,
+                suggestion,
+            }
+        })
+        .collect();
+    review.sort_by_cached_key(|app| {
+        (
+            app.suggestion.is_none(),
+            Reverse(app.total_bytes()),
+            app.name.to_lowercase(),
+        )
+    });
+    review
+}
+
+fn suggestion(
+    app: &InstalledApp,
+    last_use: Option<LastUse>,
+    policy: CleanupPolicy,
+    today: Date,
+) -> Option<Suggestion> {
+    match last_use {
+        Some(LastUse::On { date }) => {
+            let days = (today - date).whole_days();
+            (days > i64::from(policy.unused_days)).then_some(Suggestion::NotUsedFor { days })
+        }
+        Some(LastUse::Never) => Some(Suggestion::NeverUsed),
+        None => (policy.offloaded && app.offloaded).then_some(Suggestion::Offloaded),
+    }
+}

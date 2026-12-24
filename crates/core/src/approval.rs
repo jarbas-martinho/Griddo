@@ -14,7 +14,6 @@ pub struct ApprovedWrite {
 }
 
 impl ApprovedWrite {
-    #[cfg_attr(not(any(test, feature = "test-support")), expect(dead_code))]
     pub(crate) fn new(state: RawIconState) -> Self {
         Self { state }
     }
@@ -43,7 +42,6 @@ pub struct ApprovedRemoval {
 }
 
 impl ApprovedRemoval {
-    #[cfg_attr(not(any(test, feature = "test-support")), expect(dead_code))]
     pub(crate) fn new(bundle_id: impl Into<String>) -> Self {
         Self {
             bundle_id: bundle_id.into(),

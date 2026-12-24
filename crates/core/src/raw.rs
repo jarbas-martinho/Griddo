@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use plist::Value;
 
-use crate::error::CoreError;
+use crate::{error::CoreError, item::is_folder};
 
 /// Home screen as read from the iPhone: the dock first, then one list per screen.
 ///
@@ -76,6 +76,20 @@ impl RawIconState {
     /// Items of each screen, in order.
     pub fn pages(&self) -> &[Vec<Value>] {
         self.lists.get(1..).unwrap_or_default()
+    }
+
+    /// Everything on the screens, with the folders opened.
+    pub(crate) fn loose_values(&self) -> impl Iterator<Item = &Value> {
+        self.lists.iter().flatten().flat_map(|value| {
+            let folder = value
+                .as_dictionary()
+                .filter(|_| is_folder(value))
+                .and_then(|fields| fields.get("iconLists"))
+                .and_then(Value::as_array);
+            let inside = folder.into_iter().flatten().filter_map(Value::as_array);
+            let alone = (!is_folder(value)).then_some(value);
+            alone.into_iter().chain(inside.flatten())
+        })
     }
 
     pub(crate) fn from_lists(dock: Vec<Value>, pages: Vec<Vec<Value>>) -> Self {

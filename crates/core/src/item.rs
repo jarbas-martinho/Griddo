@@ -326,6 +326,8 @@ fn widget_signature(widget: &Dictionary) -> String {
 }
 
 /// Short fingerprint of a value that ignores key order and volatile fields.
+///
+/// It tells values apart. It is not made to resist someone who wants two of them to match.
 pub(crate) fn content_hash(value: &Value) -> String {
     let mut hasher = Sha256::new();
     hash_value(value, &mut hasher);

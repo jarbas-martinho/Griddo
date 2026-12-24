@@ -1,0 +1,311 @@
+//! Writing to an iPhone, on good and on bad days.
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::sync::Mutex;
+
+use common::{app, sample};
+use griddo_core::{
+    backup::BackupStore,
+    compare::Change,
+    draft::Draft,
+    edit::{Edit, Picked, Place},
+    grid::GridSpec,
+    item::ItemId,
+    layout::FolderId,
+    raw::RawIconState,
+    snapshot::Snapshot,
+    write::{Patience, Proposal, WriteError, WriteReport, WriteResult, WriteStep, write},
+};
+use griddo_simulator::{Fault, SimulatedIphone};
+use plist::Value;
+use pretty_assertions::assert_eq;
+use tempfile::TempDir;
+use time::{OffsetDateTime, macros::datetime};
+
+const NOW: OffsetDateTime = datetime!(2026-12-24 14:30:05 -3);
+const PATIENCE: Patience = Patience {
+    reads: 4,
+    wait_ms: 0,
+};
+
+struct Day {
+    iphone: SimulatedIphone,
+    folder: TempDir,
+    steps: Mutex<Vec<WriteStep>>,
+}
+
+impl Day {
+    fn new() -> Self {
+        Self {
+            iphone: SimulatedIphone::with_screens(sample()),
+            folder: tempfile::tempdir().unwrap(),
+            steps: Mutex::default(),
+        }
+    }
+
+    fn with(fault: Fault) -> Self {
+        let day = Self::new();
+        day.iphone.add_fault(fault);
+        day
+    }
+
+    fn copies(&self) -> BackupStore {
+        BackupStore::new(self.folder.path())
+    }
+
+    /// A proposal that moves an app, renames a folder and creates another.
+    fn proposal(&self) -> Proposal {
+        let snapshot = Snapshot::from_raw(&self.iphone.screens());
+        let mut draft = Draft::new(snapshot, GridSpec::default());
+        let id = ItemId::new("app:com.example.alone");
+        for edit in [
+            Edit::Move {
+                picked: vec![Picked::Item { id }],
+                to: Place::Screen {
+                    screen: 0,
+                    index: 0,
+                },
+            },
+            Edit::RenameFolder {
+                folder: FolderId::new("folder:Jogos"),
+                name: "Diversão".into(),
+            },
+            Edit::CreateFolder {
+                name: "Web".into(),
+                items: vec![ItemId::new("clip:C-1"), ItemId::new("app:com.google.Maps")],
+            },
+        ] {
+            draft.apply(&edit).unwrap();
+        }
+        Proposal::new(&draft).unwrap()
+    }
+
+    async fn write(&self, proposal: &Proposal) -> Result<WriteReport, WriteError> {
+        let approved = proposal.approve(proposal.fingerprint())?;
+        let progress = |step| self.steps.lock().unwrap().push(step);
+        let copies = self.copies();
+        write(&self.iphone, &copies, approved, PATIENCE, NOW, &progress).await
+    }
+
+    /// Whether the iPhone shows what it showed at the start of the day.
+    fn is_untouched(&self) -> bool {
+        self.iphone.screens() == sample()
+    }
+
+    fn saved_screens(&self, report: &WriteReport) -> RawIconState {
+        let id = griddo_core::device::DeviceId::new("SIMULATED-0000");
+        self.copies().read(&id, &report.backup.id).unwrap()
+    }
+}
+
+#[tokio::test]
+async fn writes_what_was_approved_after_making_a_copy() {
+    let day = Day::new();
+    let proposal = day.proposal();
+
+    let report = day.write(&proposal).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(report.after, day.iphone.screens());
+    assert_eq!(day.saved_screens(&report), sample());
+    let after = Snapshot::from_raw(&day.iphone.screens());
+    let folders: Vec<&str> = after.layout().folders().map(|f| f.name.as_str()).collect();
+    assert_eq!(folders, ["Web", "Bancos", "Diversão"]);
+    assert_eq!(after.layout().pages.len(), 2);
+    assert_eq!(
+        *day.steps.lock().unwrap(),
+        [
+            WriteStep::Reading,
+            WriteStep::Copying,
+            WriteStep::Writing,
+            WriteStep::Checking { read: 1 },
+        ]
+    );
+}
+
+#[tokio::test]
+async fn going_back_to_the_copy_gives_the_same_screens() {
+    let day = Day::new();
+    let report = day.write(&day.proposal()).await.unwrap();
+    let backup = Snapshot::from_raw(&day.saved_screens(&report));
+    let now = Snapshot::from_raw(&day.iphone.screens());
+    let grid = GridSpec::default();
+    let restored =
+        griddo_core::carry::carry_over(backup.layout(), &backup, &now, &grid, "Pasta").unwrap();
+    let mut draft = Draft::new(now, grid);
+    draft.replace(&restored.layout).unwrap();
+
+    let report = day.write(&Proposal::new(&draft).unwrap()).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Done);
+    assert!(day.is_untouched());
+}
+
+#[tokio::test]
+async fn writes_nothing_without_the_yes_to_this_very_proposal() {
+    let day = Day::new();
+    let proposal = day.proposal();
+    let snapshot = Snapshot::from_raw(&day.iphone.screens());
+    let mut draft = Draft::new(snapshot, GridSpec::default());
+    draft.apply(&Edit::MoveScreen { from: 0, to: 1 }).unwrap();
+    let other = Proposal::new(&draft).unwrap();
+
+    let result = proposal.approve(other.fingerprint());
+
+    assert!(matches!(result, Err(WriteError::NotApproved)));
+}
+
+#[tokio::test]
+async fn proposes_only_what_changes_something_and_fits() {
+    let snapshot = Snapshot::from_raw(&sample());
+    let mut draft = Draft::new(snapshot, GridSpec::default());
+    assert!(matches!(
+        Proposal::new(&draft),
+        Err(WriteError::NothingChanged)
+    ));
+
+    let id = ItemId::new("app:com.example.alone");
+    let edit = Edit::Move {
+        picked: vec![Picked::Item { id }],
+        to: Place::Dock { index: 0 },
+    };
+    draft.apply(&edit).unwrap();
+    assert!(matches!(
+        Proposal::new(&draft),
+        Err(WriteError::DoesNotFit(_))
+    ));
+}
+
+#[tokio::test]
+async fn an_icon_moved_on_the_iphone_meanwhile_does_not_get_in_the_way() {
+    let day = Day::new();
+    let proposal = day.proposal();
+    let snapshot = Snapshot::from_raw(&sample());
+    let mut moved = snapshot.layout().clone();
+    moved.pages.reverse();
+    let moved = snapshot.compose(&moved).unwrap();
+    day.iphone.set_screens(moved.clone());
+
+    let report = day.write(&proposal).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(day.saved_screens(&report), moved);
+}
+
+#[tokio::test]
+async fn stops_when_an_app_came_or_went_since_the_approval() {
+    let day = Day::new();
+    let proposal = day.proposal();
+    let Value::Array(mut lists) = sample().to_value() else {
+        unreachable!()
+    };
+    lists.push(Value::Array(vec![app("com.example.new", "Novo")]));
+    let changed = RawIconState::from_value(Value::Array(lists)).unwrap();
+    day.iphone.set_screens(changed.clone());
+
+    let result = day.write(&proposal).await;
+
+    assert!(matches!(result, Err(WriteError::IphoneChanged)));
+    assert_eq!(day.iphone.screens(), changed);
+    assert_eq!(day.iphone.writes(), 0);
+}
+
+#[tokio::test]
+async fn writes_nothing_when_the_copy_cannot_be_made() {
+    let day = Day::new();
+    let blocked = day.folder.path().join("blocked");
+    std::fs::write(&blocked, "a file where the folder should be").unwrap();
+    let proposal = day.proposal();
+    let approved = proposal.approve(proposal.fingerprint()).unwrap();
+
+    let copies = BackupStore::new(blocked);
+    let result = write(&day.iphone, &copies, approved, PATIENCE, NOW, &|_| {}).await;
+
+    assert!(matches!(result, Err(WriteError::Backup(_))));
+    assert_eq!(day.iphone.writes(), 0);
+}
+
+#[tokio::test]
+async fn a_locked_iphone_is_reported_and_stays_as_it_was() {
+    let day = Day::with(Fault::Locked);
+
+    let error = day.write(&day.proposal()).await.unwrap_err();
+
+    assert_eq!(error.code(), "device.locked");
+    assert!(day.is_untouched());
+}
+
+#[tokio::test]
+async fn notices_when_the_iphone_ignores_the_write() {
+    let day = Day::with(Fault::IgnoresWrites);
+
+    let report = day.write(&day.proposal()).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Ignored);
+    let checks = |step: &&WriteStep| matches!(step, WriteStep::Checking { .. });
+    assert_eq!(day.steps.lock().unwrap().iter().filter(checks).count(), 4);
+}
+
+#[tokio::test]
+async fn waits_for_an_iphone_that_takes_a_while() {
+    let day = Day::with(Fault::TakesReads(2));
+
+    let report = day.write(&day.proposal()).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Done);
+}
+
+#[tokio::test]
+async fn new_widget_ids_are_not_a_difference() {
+    let day = Day::with(Fault::RenewsWidgets);
+
+    let report = day.write(&day.proposal()).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Done);
+}
+
+#[tokio::test]
+async fn says_what_the_iphone_did_differently() {
+    let day = Day::with(Fault::MovesTheLastItem);
+
+    let report = day.write(&day.proposal()).await.unwrap();
+
+    let WriteResult::Different(outcome) = report.result else {
+        panic!("{:?}", report.result);
+    };
+    assert!(matches!(
+        &outcome.differences[..],
+        [Change::ItemMoved { item, .. }] if item.as_str() == "app:com.example.notes"
+    ));
+    assert!(outcome.missing.is_empty() && outcome.unexpected.is_empty());
+}
+
+#[tokio::test]
+async fn reads_again_when_the_answer_gets_lost() {
+    let day = Day::with(Fault::LosesTheAnswer);
+
+    let report = day.write(&day.proposal()).await.unwrap();
+
+    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(day.iphone.writes(), 1);
+}
+
+#[tokio::test]
+async fn a_pulled_cable_never_causes_a_second_write() {
+    for fault in [Fault::DropsBeforeWrite, Fault::DropsAfterWrite] {
+        let day = Day::with(fault);
+
+        let error = day.write(&day.proposal()).await.unwrap_err();
+
+        assert_eq!(error.code(), "write.unconfirmed");
+        assert!(day.iphone.writes() <= 1);
+        let WriteError::Unconfirmed { backup, .. } = error else {
+            unreachable!()
+        };
+        let id = griddo_core::device::DeviceId::new("SIMULATED-0000");
+        assert_eq!(day.copies().read(&id, &backup.id).unwrap(), sample());
+    }
+}

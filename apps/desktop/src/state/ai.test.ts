@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import type { Provider } from '../service/types';
 import { AI, SETTINGS } from '../test/fake';
 import { aiPlace } from './ai';
 
@@ -15,7 +16,8 @@ test('follows the address that the person chose', () => {
 });
 
 test('names by its address the one that the person describes', () => {
-  const ai = { ...AI, provider: 'other', providers: [...AI.providers, { ...AI.providers[1]!, id: 'other', name: null, address: '' }] };
+  const other: Provider = { id: 'other', name: null, company: null, protocol: 'openAi', address: '', keyPage: null, needsKey: false, model: null };
+  const ai = { ...AI, provider: 'other', providers: [...AI.providers, other] };
   expect(aiPlace(ai, { ...SETTINGS.ai, addresses: { other: 'http://box.lan:8080/v1' } })).toEqual({ name: 'box.lan:8080', here: false });
   expect(aiPlace(ai, SETTINGS.ai)).toEqual({ name: '', here: false });
 });

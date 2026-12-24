@@ -80,7 +80,7 @@ export async function prepareRemoval(): Promise<void> {
       chosen: apps.map(({ bundleId }) => bundleId),
       warned: apps.filter(({ protection }) => protection !== null).map(({ bundleId }) => bundleId),
     });
-    patch('clean', { plan, problem: null });
+    patch('clean', { plan, queue: apps, space: get().condition, problem: null });
     set({ dialog: 'clean' });
   } catch (problem) {
     complain(problem as ServiceError);

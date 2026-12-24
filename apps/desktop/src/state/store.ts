@@ -88,6 +88,9 @@ export interface Clean {
   down: boolean;
   state: 'list' | 'running' | 'done';
   plan: PlanView | null;
+  /** What was known about the apps of the plan, and the space before it. After the removal the iPhone no longer tells. */
+  queue: CleanupApp[];
+  space: Condition | null;
   step: RemovalStep | null;
   stopping: boolean;
   problem: ServiceError | null;
@@ -154,6 +157,8 @@ export interface OneIphone {
   wallpaper: string | null;
   /** The installed apps, as candidates to leave. */
   apps: CleanupApp[] | null;
+  /** Whether the size of what is inside of the apps is still being asked for. */
+  measuring: boolean;
   wishes: Wishes;
   /** What the person works with, in their own words. */
   work: string;
@@ -186,13 +191,13 @@ export type Boot = Pick<State, 'version' | 'settings' | 'ai'>;
 
 const BOARD: Board = { view: 'draft', zoom: 1, find: '', folder: null, renaming: false, picked: [], menu: null, drag: null, focus: null };
 const USAGE: Usage = { state: 'start', pictures: [], read: null, problem: null, marks: {} };
-export const CLEAN: Clean = { off: [], added: [], sort: 'last', down: true, state: 'list', plan: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
+export const CLEAN: Clean = { off: [], added: [], sort: 'last', down: true, state: 'list', plan: null, queue: [], space: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
 export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', problem: null, summary: '', forgotten: [], before: null, sent: null };
 export const WRITING: Writing = { job: 'apply', undoable: false, state: 'review', proposal: null, step: null, problem: null, result: null, list: false, written: false };
 const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null };
 
 export const noIphone = (ai: AiView): OneIphone => ({
-  home: null, items: {}, condition: null, wallpaper: null, apps: null, wishes: { dock: [], daily: [], work: [] }, work: '', fullBackup: false,
+  home: null, items: {}, condition: null, wallpaper: null, apps: null, measuring: false, wishes: { dock: [], daily: [], work: [] }, work: '', fullBackup: false,
   board: BOARD, usage: USAGE, clean: CLEAN, suggestion: { ...SUGGESTION, by: ai.ready ? 'ai' : 'rules' }, writing: WRITING, copies: COPIES,
 });
 

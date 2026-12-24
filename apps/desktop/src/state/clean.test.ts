@@ -97,6 +97,21 @@ describe('removing', () => {
     expect(get()).toMatchObject({ dialog: null, clean: { state: 'done', result: { apps: [{ name: 'Game' }] } } });
   });
 
+  test('keeps what was known about the list, which is gone from the iPhone in the end', async () => {
+    set({ condition: { batteryPercent: null, totalBytes: 100, freeBytes: 30 } });
+    toggle(['com.example.radio', 'com.example.atlas'], false);
+    await prepareRemoval();
+    service.answers.cleanup = [];
+    service.answers.remove = removed();
+    await remove();
+    await settle();
+    expect(get().apps).toEqual([]);
+    expect(get().clean.queue).toMatchObject([{ bundleId: 'com.example.game', name: 'Game' }]);
+    expect(get().clean.space).toMatchObject({ totalBytes: 100, freeBytes: 30 });
+    finishCleaning();
+    expect(get().clean).toMatchObject({ queue: [], space: null });
+  });
+
   test('needs a plan', async () => {
     await remove();
     expect(service.requests('remove')).toEqual([]);

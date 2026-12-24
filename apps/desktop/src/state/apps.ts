@@ -21,10 +21,15 @@ const busy = () => get().writing.state === 'running' || get().clean.state === 'r
 export async function measureApps(): Promise<void> {
   const device = get().home?.device.id;
   const left = (get().apps ?? []).filter(({ dataBytes }) => dataBytes === null).map(({ bundleId }) => bundleId);
-  while (left.length && isOpen(device) && !busy()) {
-    const sizes = await ask({ type: 'measureData', bundleIds: left.splice(0, GROUP) });
-    if (!isOpen(device)) return;
-    const known = (app: CleanupApp) => ({ ...app, dataBytes: sizes[app.bundleId] ?? app.dataBytes });
-    set(({ apps }) => ({ apps: apps && apps.map(known) }));
+  set({ measuring: left.length > 0 });
+  try {
+    while (left.length && isOpen(device) && !busy()) {
+      const sizes = await ask({ type: 'measureData', bundleIds: left.splice(0, GROUP) });
+      if (!isOpen(device)) return;
+      const known = (app: CleanupApp) => ({ ...app, dataBytes: sizes[app.bundleId] ?? app.dataBytes });
+      set(({ apps }) => ({ apps: apps && apps.map(known) }));
+    }
+  } finally {
+    if (isOpen(device)) set({ measuring: false });
   }
 }

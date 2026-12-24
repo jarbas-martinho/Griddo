@@ -11,6 +11,7 @@ use time::Date;
 use crate::{
     device::{AppSource, DataSizes, InstalledApp},
     protect::{Protection, Protections},
+    topics::{Language, Topic},
 };
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
@@ -71,6 +72,8 @@ pub enum CleanupReason {
 pub struct CleanupApp {
     pub bundle_id: String,
     pub name: String,
+    /// Name of its subject, such as "Finance".
+    pub subject: String,
     pub offloaded: bool,
     pub app_bytes: Option<u64>,
     /// Size of the documents and data, which are lost with the app.
@@ -98,6 +101,7 @@ pub fn review(
     protections: &Protections,
     policy: CleanupPolicy,
     today: Date,
+    language: Language,
 ) -> Vec<CleanupApp> {
     let mut review: Vec<CleanupApp> = apps
         .iter()
@@ -112,6 +116,7 @@ pub fn review(
             CleanupApp {
                 bundle_id: app.bundle_id.clone(),
                 name: app.name.clone(),
+                subject: Topic::of(app).name(language).to_owned(),
                 offloaded: app.offloaded,
                 app_bytes: app.app_bytes,
                 data_bytes: data_sizes.get(&app.bundle_id).copied(),

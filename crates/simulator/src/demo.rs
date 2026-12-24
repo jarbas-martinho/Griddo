@@ -1,7 +1,7 @@
 //! The iPhone of the demonstration mode. Its owner, documents and shops are made up.
 
 use griddo_core::{
-    device::{AppSource, DataSizes, DeviceInfo, InstalledApp},
+    device::{AppSource, Condition, DataSizes, DeviceInfo, InstalledApp},
     raw::RawIconState,
 };
 use plist::{Dictionary, Value};
@@ -13,6 +13,7 @@ const MEGABYTE: u64 = 1_000_000;
 #[derive(Deserialize)]
 struct File {
     info: DeviceInfo,
+    condition: Condition,
     apps: Vec<App>,
     dock: Vec<Place>,
     screens: Vec<Vec<Place>>,
@@ -59,6 +60,7 @@ enum Place {
 
 pub(crate) struct Demo {
     pub(crate) info: DeviceInfo,
+    pub(crate) condition: Condition,
     pub(crate) screens: RawIconState,
     /// Icons of the apps that are on no screen.
     pub(crate) library: Vec<Value>,
@@ -113,6 +115,7 @@ pub(crate) fn load() -> Demo {
             .map(|app| (app.id.clone(), app.last_used_days))
             .collect(),
         info: file.info,
+        condition: file.condition,
     }
 }
 

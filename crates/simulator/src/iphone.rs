@@ -9,8 +9,8 @@ use async_trait::async_trait;
 use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
     device::{
-        Connection, DataSizes, DeviceError, DeviceId, DeviceInfo, DeviceSession, InstalledApp,
-        Readiness,
+        Condition, Connection, DataSizes, DeviceError, DeviceId, DeviceInfo, DeviceSession,
+        InstalledApp, Readiness,
     },
     grid::GridSpec,
     raw::RawIconState,
@@ -56,6 +56,7 @@ struct State {
     library: Vec<Value>,
     apps: Vec<InstalledApp>,
     data_sizes: DataSizes,
+    condition: Condition,
     faults: Vec<Fault>,
     writes: u32,
 }
@@ -79,6 +80,7 @@ impl SimulatedIphone {
         let mut state = iphone.state();
         state.library = demo.library;
         state.data_sizes = demo.data_sizes;
+        state.condition = demo.condition;
         drop(state);
         iphone
     }
@@ -125,6 +127,7 @@ impl SimulatedIphone {
                 library: Vec::new(),
                 apps,
                 data_sizes: DataSizes::new(),
+                condition: Condition::default(),
                 faults: Vec::new(),
                 writes: 0,
             }),
@@ -318,14 +321,22 @@ impl DeviceSession for SimulatedIphone {
         if !is_installed || state.has(&Fault::RefusesRemoval(bundle_id.to_owned())) {
             return Err(DeviceError::Refused(format!("cannot remove {bundle_id}")));
         }
-        state.apps.retain(|app| app.bundle_id != bundle_id);
-        state.data_sizes.remove(bundle_id);
+        let removed = state.apps.extract_if(.., |app| app.bundle_id == bundle_id);
+        let app_bytes: u64 = removed.filter_map(|app| app.app_bytes).sum();
+        let data_bytes = state.data_sizes.remove(bundle_id).unwrap_or(0);
+        if let Some(free) = &mut state.condition.free_bytes {
+            *free += app_bytes + data_bytes;
+        }
         state.library.retain(|icon| {
             let fields = icon.as_dictionary();
             fields.is_none_or(|fields| !screens::belongs_to(fields, bundle_id))
         });
         state.screens = screens::without_app(&state.screens, bundle_id);
         Ok(())
+    }
+
+    async fn condition(&self) -> Result<Condition, DeviceError> {
+        Ok(self.reach().await?.condition)
     }
 
     async fn icon_png(&self, display_identifier: &str) -> Result<Vec<u8>, DeviceError> {

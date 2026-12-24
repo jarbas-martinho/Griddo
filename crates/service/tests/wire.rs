@@ -25,7 +25,7 @@ async fn requests_and_replies_travel_as_json() {
     let connect = request(json!({ "type": "connect", "id": "SIMULATED-DEMO" }));
     let home = desk.service.answer(connect).await.unwrap();
     let edit = json!({ "type": "moveScreen", "from": 0, "to": 1 });
-    let edit = request(json!({ "type": "edit", "edit": edit }));
+    let edit = request(json!({ "type": "edit", "edit": edit, "makeRoom": false }));
     let draft = desk.service.answer(edit).await.unwrap();
     let nothing = desk.service.answer(plain("disconnect")).await.unwrap();
 
@@ -33,6 +33,15 @@ async fn requests_and_replies_travel_as_json() {
     assert_eq!(home["draft"]["changed"], false);
     assert_eq!(draft["canUndo"], true);
     assert_eq!(nothing, Value::Null);
+}
+
+#[tokio::test]
+async fn tells_the_version_of_the_program() {
+    let desk = Desk::new();
+
+    let about = desk.service.answer(plain("about")).await.unwrap();
+
+    assert_eq!(about["version"], env!("CARGO_PKG_VERSION"));
 }
 
 #[tokio::test]

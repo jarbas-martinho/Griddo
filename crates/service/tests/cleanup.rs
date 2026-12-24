@@ -4,16 +4,17 @@
 
 mod common;
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, time::Duration};
 
 use common::{Desk, app, move_to_last_screen, screens_of};
 use griddo_core::{
     cleanup::{CleanupApp, CleanupReason, LastUse},
     protect::Protection,
     removal::{Fate, RemovalStep},
+    topics::Language,
 };
 use griddo_service::{Event, Settings};
-use griddo_simulator::Fault;
+use griddo_simulator::{Fault, SimulatedIphone};
 use pretty_assertions::assert_eq;
 
 const BANK: &str = "com.example.bancoaurora";
@@ -54,6 +55,24 @@ async fn suggests_from_what_the_person_told() {
 }
 
 #[tokio::test]
+async fn tells_the_subject_of_each_app_in_the_chosen_language() {
+    let desk = Desk::new();
+    desk.connect().await;
+    let subject = async |language| {
+        let settings = Settings {
+            language: Some(language),
+            ..Settings::default()
+        };
+        desk.service.save_settings(settings).await.unwrap();
+        let apps = desk.service.cleanup().await.unwrap();
+        find(&apps, BANK).subject.clone()
+    };
+
+    assert_eq!(subject(Language::PtBr).await, "Finanças");
+    assert_eq!(subject(Language::EnUs).await, "Finance");
+}
+
+#[tokio::test]
 async fn measures_the_data_of_a_few_apps_at_a_time() {
     let desk = Desk::new();
     desk.connect().await;
@@ -73,7 +92,7 @@ async fn removes_only_the_list_that_was_approved() {
     let desk = Desk::new();
     let home = desk.connect().await;
     let edit = move_to_last_screen(&home, WAZE);
-    desk.service.edit(edit).await.unwrap();
+    desk.service.edit(edit, false).await.unwrap();
     let mut events = desk.service.events();
     let chosen = ids(&[FLASHLIGHT, QR]);
 
@@ -108,6 +127,42 @@ async fn a_plan_is_good_for_one_removal() {
     let code = Some("device.refused".to_owned());
     assert_eq!(removed.apps[0].fate, Fate::StillThere { code });
     assert_eq!(again.code, "removal.notApproved");
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_person_can_stop_between_two_removals() {
+    let iphone = SimulatedIphone::demo(Duration::from_millis(60));
+    let desk = Desk::with([iphone.into_shared()]);
+    desk.connect().await;
+    let plan = async |chosen: &[&str]| {
+        let plan = desk.service.plan_removal(ids(chosen), Vec::new()).await;
+        plan.unwrap().fingerprint
+    };
+    let mut events = desk.service.events();
+
+    let removing = desk.service.remove(plan(&[FLASHLIGHT, QR]).await);
+    let stopping = async {
+        loop {
+            let event = events.recv().await.unwrap();
+            let step = RemovalStep::Removing {
+                number: 1,
+                total: 2,
+                name: "Lanterna Pro".into(),
+            };
+            if event == (Event::Removal { step }) {
+                break;
+            }
+        }
+        desk.service.stop_removal().await.unwrap();
+    };
+    let (stopped, ()) = tokio::join!(removing, stopping);
+    let next = desk.service.remove(plan(&[QR]).await).await.unwrap();
+
+    let stopped = stopped.unwrap();
+    let fates: Vec<&Fate> = stopped.apps.iter().map(|app| &app.fate).collect();
+    assert_eq!(fates, [&Fate::Removed, &Fate::NotTried]);
+    assert_eq!(stopped.stopped_by, None);
+    assert_eq!(next.apps[0].fate, Fate::Removed);
 }
 
 #[tokio::test]

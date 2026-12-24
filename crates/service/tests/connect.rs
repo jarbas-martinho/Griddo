@@ -4,13 +4,16 @@
 
 mod common;
 
+use std::sync::{Arc, Mutex};
+
 use common::{Desk, app, demo_id, move_to_last_screen, screens_of, without};
 use griddo_core::{
     backup::BackupReason,
-    device::{Connection, DeviceId, Readiness},
+    device::{Connection, DeviceId, DeviceSession, Readiness},
     item::ItemKind,
 };
-use griddo_simulator::SimulatedIphone;
+use griddo_service::{Computer, MemoryVault, Service, Settings, Theme};
+use griddo_simulator::{SimulatedGateway, SimulatedIphone};
 use pretty_assertions::assert_eq;
 
 const CHESS: &str = "com.example.xadrezmestre";
@@ -28,6 +31,40 @@ async fn lists_the_iphones_on_the_cable() {
     assert_eq!(devices[0].readiness, Readiness::Ready);
 }
 
+/// One way to the iPhones takes care of one change at a time, so there cannot be two of them.
+#[tokio::test]
+async fn keeps_one_way_to_the_iphones_while_its_settings_are_the_same() {
+    let folder = tempfile::tempdir().unwrap();
+    let iphone = SimulatedIphone::demo(std::time::Duration::ZERO).into_shared();
+    let gateway = Arc::new(SimulatedGateway::new([iphone]));
+    let made = Arc::new(Mutex::new(Vec::new()));
+    let seen = made.clone();
+    let service = Service::new(Computer {
+        folder: folder.path().to_owned(),
+        cable: Box::new(move |settings| {
+            seen.lock().unwrap().push(settings.address.clone());
+            gateway.clone()
+        }),
+        vault: Arc::new(MemoryVault::default()),
+    });
+
+    service.devices().await.unwrap();
+    service.connect(demo_id()).await.unwrap();
+    let mut settings = Settings {
+        theme: Theme::Dark,
+        ..Settings::default()
+    };
+    service.save_settings(settings.clone()).await.unwrap();
+    service.devices().await.unwrap();
+    assert_eq!(*made.lock().unwrap(), [""]);
+
+    settings.cable.address = "127.0.0.1:27015".into();
+    service.save_settings(settings).await.unwrap();
+    service.devices().await.unwrap();
+    service.connect(demo_id()).await.unwrap();
+    assert_eq!(*made.lock().unwrap(), ["", "127.0.0.1:27015"]);
+}
+
 #[tokio::test]
 async fn opening_an_iphone_shows_its_screens() {
     let desk = Desk::new();
@@ -37,7 +74,12 @@ async fn opening_an_iphone_shows_its_screens() {
     assert_eq!(home.device.name, "iPhone de demonstração");
     assert_eq!(home.draft.layout.pages.len(), 5);
     assert!(!home.draft.changed && !home.draft.can_undo && !home.draft.can_redo);
-    assert_eq!(home.draft.problems, []);
+    assert_eq!(home.now.layout, home.draft.layout);
+    assert_eq!(home.now.cells, home.draft.cells);
+    let mut library: Vec<&str> = home.library.iter().map(|app| app.name.as_str()).collect();
+    library.sort_unstable();
+    let expected = ["Clube de Vinhos", "Loja de Sapatos", "Quiz da Firma"];
+    assert_eq!(library, expected);
     let item = |id| home.items.iter().find(|item| item.id == id).unwrap();
     let farm = item(app("com.example.fazendafeliz"));
     assert_eq!(farm.name, "Fazenda Feliz");
@@ -45,7 +87,19 @@ async fn opening_an_iphone_shows_its_screens() {
     assert_eq!(farm.icon.as_deref(), Some("com.example.fazendafeliz"));
     let mut widgets = home.items.iter().filter(|item| item.kind.is_widget());
     let weather = widgets.find(|item| item.name == "Tempo").unwrap();
-    assert_eq!(weather.icon, None);
+    assert_eq!(weather.icon.as_deref(), Some("com.apple.weather"));
+}
+
+#[tokio::test]
+async fn tells_the_battery_and_the_storage_of_the_open_iphone() {
+    let desk = Desk::new();
+
+    let before = desk.service.condition().await.unwrap_err();
+    desk.connect().await;
+    let condition = desk.service.condition().await.unwrap();
+
+    assert_eq!(before.code, "service.noIphone");
+    assert_eq!(condition, desk.iphone.condition().await.unwrap());
 }
 
 #[tokio::test]
@@ -88,13 +142,14 @@ async fn reading_again_keeps_the_draft_and_brings_what_changed() {
     let desk = Desk::new();
     let home = desk.connect().await;
     let edit = move_to_last_screen(&home, WAZE);
-    desk.service.edit(edit).await.unwrap();
+    desk.service.edit(edit, false).await.unwrap();
     desk.iphone.set_screens(without(&desk.iphone, FLASHLIGHT));
 
     let home = desk.service.refresh().await.unwrap();
 
     assert!(home.draft.changed);
     assert_eq!(screens_of(&home.draft.layout, WAZE), [4]);
+    assert_eq!(screens_of(&home.now.layout, WAZE), [0]);
     assert!(home.items.iter().all(|item| item.id != app(FLASHLIGHT)));
     let draft = desk.service.undo().await.unwrap();
     assert_eq!(screens_of(&draft.layout, WAZE), [0]);
@@ -106,7 +161,7 @@ async fn a_draft_survives_a_pulled_cable() {
     let desk = Desk::new();
     let home = desk.connect().await;
     let edit = move_to_last_screen(&home, WAZE);
-    let draft = desk.service.edit(edit).await.unwrap();
+    let draft = desk.service.edit(edit, false).await.unwrap();
 
     desk.iphone.set_connected(false);
     let failure = desk.service.refresh().await.unwrap_err();
@@ -125,7 +180,7 @@ async fn another_iphone_starts_with_its_own_screens() {
     let desk = Desk::with([demo, other]);
     let home = desk.connect().await;
     let edit = move_to_last_screen(&home, WAZE);
-    desk.service.edit(edit).await.unwrap();
+    desk.service.edit(edit, false).await.unwrap();
 
     let other = desk.service.connect(DeviceId::new("SIMULATED-0000")).await;
 

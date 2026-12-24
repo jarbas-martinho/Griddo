@@ -6,6 +6,7 @@ use crate::{
     error::CoreError,
     grid::{Cell, GridSpec},
     layout::{Entry, Layout},
+    repair::repair,
     snapshot::Snapshot,
 };
 
@@ -42,9 +43,24 @@ impl Draft {
         &self.layout
     }
 
-    /// Makes one change. When it is refused, the draft stays as it was.
+    /// Makes one change. It is refused when something would not fit, and then the draft stays as
+    /// it was.
     pub fn apply(&mut self, edit: &Edit) -> Result<(), EditError> {
         let layout = edit::apply(edit, &self.layout, &self.snapshot, &self.grid)?;
+        let problems = check::problems(&self.snapshot, &layout, &self.grid);
+        if let Some(problem) = problems.into_iter().next() {
+            return Err(EditError::DoesNotFit(problem));
+        }
+        self.step_to(layout);
+        Ok(())
+    }
+
+    /// Makes one change, and what does not fit goes to the next screen with room.
+    ///
+    /// Folders without a name get `folder_name`.
+    pub fn apply_making_room(&mut self, edit: &Edit, folder_name: &str) -> Result<(), EditError> {
+        let layout = edit::apply(edit, &self.layout, &self.snapshot, &self.grid)?;
+        let layout = repair(&layout, &self.snapshot, &self.grid, folder_name)?;
         self.step_to(layout);
         Ok(())
     }
@@ -91,12 +107,17 @@ impl Draft {
 
     /// Where each entry of each screen goes, in the same order. `None` for what does not fit.
     pub fn cells(&self) -> Vec<Vec<Option<Cell>>> {
+        self.cells_of(&self.layout)
+    }
+
+    /// The same for another layout with the items of this read.
+    pub fn cells_of(&self, layout: &Layout) -> Vec<Vec<Option<Cell>>> {
         let arrange = |page: &Vec<Entry>| {
             let entries = page.iter();
             self.grid
                 .arrange(entries.map(|entry| check::size_of(&self.snapshot, entry)))
         };
-        self.layout.pages.iter().map(arrange).collect()
+        layout.pages.iter().map(arrange).collect()
     }
 
     /// What has to be solved before the draft can be written.

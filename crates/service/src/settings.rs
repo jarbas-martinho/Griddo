@@ -32,6 +32,8 @@ pub struct Settings {
     /// `None` until the interface finds out the one of the system or the person chooses.
     pub language: Option<Language>,
     pub theme: Theme,
+    /// Whether to change the screens without movement, even when the system does not ask for it.
+    pub reduce_motion: bool,
     pub organize: OrganizeOptions,
     pub cleanup: CleanupPolicy,
     pub protections: OwnProtections,

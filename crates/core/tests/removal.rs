@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::{sync::Mutex, time::Duration};
+use std::{ops::ControlFlow, sync::Mutex, time::Duration};
 
 use griddo_core::{
     backup::BackupStore,
@@ -53,7 +53,10 @@ impl Day {
     async fn remove(&self, chosen: &[&str]) -> RemovalReport {
         let plan = self.plan(chosen, &[]).await.unwrap();
         let approved = plan.approve(plan.fingerprint()).unwrap();
-        let progress = |step| self.steps.lock().unwrap().push(step);
+        let progress = |step| {
+            self.steps.lock().unwrap().push(step);
+            ControlFlow::Continue(())
+        };
         let copies = BackupStore::new(self.folder.path());
         remove(&self.iphone, &copies, approved, NOW, &progress)
             .await
@@ -153,7 +156,8 @@ async fn removes_nothing_when_the_copy_cannot_be_made() {
     let approved = plan.approve(plan.fingerprint()).unwrap();
 
     let copies = BackupStore::new(blocked);
-    let result = remove(&day.iphone, &copies, approved, NOW, &|_| {}).await;
+    let go_on = |_| ControlFlow::Continue(());
+    let result = remove(&day.iphone, &copies, approved, NOW, &go_on).await;
 
     assert!(matches!(result, Err(RemovalError::Backup(_))));
     assert!(day.has(FARM).await);
@@ -171,6 +175,26 @@ async fn goes_on_when_the_iphone_refuses_one_app() {
     };
     assert_eq!(fates(&report), [&refused, &Fate::Removed]);
     assert_eq!(report.stopped_by, None);
+}
+
+#[tokio::test]
+async fn stops_before_the_next_one_when_the_person_asks() {
+    let day = Day::new();
+    let plan = day.plan(&[FARM, RACE], &[]).await.unwrap();
+    let approved = plan.approve(plan.fingerprint()).unwrap();
+    let copies = BackupStore::new(day.folder.path());
+    let only_the_first = |step| match step {
+        RemovalStep::Removing { number: 2, .. } => ControlFlow::Break(()),
+        _ => ControlFlow::Continue(()),
+    };
+
+    let report = remove(&day.iphone, &copies, approved, NOW, &only_the_first)
+        .await
+        .unwrap();
+
+    assert_eq!(fates(&report), [&Fate::Removed, &Fate::NotTried]);
+    assert_eq!(report.stopped_by, None);
+    assert!(day.has(RACE).await);
 }
 
 #[tokio::test]

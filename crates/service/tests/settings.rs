@@ -18,6 +18,7 @@ async fn settings_are_still_there_when_the_app_opens_again() {
     let settings = Settings {
         language: Some(Language::PtBr),
         theme: Theme::Dark,
+        reduce_motion: true,
         cleanup: CleanupPolicy {
             unused_days: 60,
             offloaded: false,

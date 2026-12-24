@@ -17,7 +17,7 @@ async fn desk_with_a_change() -> Desk {
     let desk = Desk::new();
     let home = desk.connect().await;
     let edit = move_to_last_screen(&home, WAZE);
-    desk.service.edit(edit).await.unwrap();
+    desk.service.edit(edit, false).await.unwrap();
     desk
 }
 
@@ -29,7 +29,8 @@ async fn a_proposal_tells_everything_before_the_person_decides() {
 
     assert_eq!(proposal.changes.len(), 1);
     assert_eq!(proposal.widgets.len(), 3);
-    let mut names = proposal.coming_back;
+    let coming_back = proposal.coming_back.iter();
+    let mut names: Vec<&str> = coming_back.map(|app| app.name.as_str()).collect();
     names.sort_unstable();
     let expected = ["Clube de Vinhos", "Loja de Sapatos", "Quiz da Firma"];
     assert_eq!(names, expected);
@@ -155,6 +156,24 @@ async fn a_copy_goes_to_the_draft_and_the_person_writes_it() {
     assert!(restored.added.contains(&wine), "{:?}", restored.added);
     let undone = desk.service.undo().await.unwrap();
     assert_eq!(undone.layout, written.home.draft.layout);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_copy_can_be_seen_before_it_goes_to_the_draft() {
+    let desk = desk_with_a_change().await;
+    let proposal = desk.service.propose().await.unwrap();
+    let written = desk.service.write(proposal.fingerprint).await.unwrap();
+    let id = written.backup.id;
+
+    let look = desk.service.look_at_backup(id.clone()).await.unwrap();
+    let draft = desk.service.refresh().await.unwrap().draft;
+    let restored = desk.service.restore(id).await.unwrap();
+
+    assert_eq!(draft, written.home.draft);
+    assert_eq!(screens_of(&look.screens.layout, WAZE), [0]);
+    assert_eq!(look.screens.layout, restored.draft.layout);
+    assert_eq!(look.screens.cells, restored.draft.cells);
+    assert_eq!((look.gone, look.added), (restored.gone, restored.added));
 }
 
 #[tokio::test]

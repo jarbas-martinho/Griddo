@@ -204,6 +204,17 @@ fn bytes(attributes: &Dictionary, key: &str) -> Option<u64> {
 /// Bytes of documents and data by bundle id. They are erased when the app is removed.
 pub type DataSizes = BTreeMap<String, u64>;
 
+/// Battery and storage of an iPhone. What it does not tell stays `None`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Condition {
+    /// From 0 to 100.
+    pub battery_percent: Option<u8>,
+    pub total_bytes: Option<u64>,
+    pub free_bytes: Option<u64>,
+}
+
 /// What can go wrong between the computer and the iPhone.
 ///
 /// The messages are for logs. The interface shows its own text, picked by [`DeviceError::code`].
@@ -311,6 +322,11 @@ pub trait DeviceSession: fmt::Debug + Send + Sync {
 
     /// Icon of an app or web clip as PNG, by the `displayIdentifier` of the item.
     async fn icon_png(&self, display_identifier: &str) -> Result<Vec<u8>, DeviceError>;
+
+    /// Battery and storage, only for the person to see.
+    async fn condition(&self) -> Result<Condition, DeviceError> {
+        Ok(Condition::default())
+    }
 
     /// Home screen wallpaper as PNG, when the iPhone offers it.
     async fn wallpaper_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {

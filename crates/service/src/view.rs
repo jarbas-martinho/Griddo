@@ -3,7 +3,6 @@
 use griddo_ai::{Provider, Tokens};
 use griddo_core::{
     backup::Backup,
-    check::Problem,
     compare::Change,
     device::{DeviceInfo, InstalledApp},
     grid::{Cell, GridSpec, Span},
@@ -22,9 +21,41 @@ pub struct Home {
     pub grid: GridSpec,
     /// Everything on the screens and in the dock.
     pub items: Vec<ItemView>,
+    /// Apps that the person installed and that are only in the App Library.
+    pub library: Vec<AppName>,
+    /// The screens as they are on the iPhone.
+    pub now: ScreensView,
     pub draft: DraftView,
     /// The copy with the screens as they are on the iPhone, unless it could not be saved.
     pub copy: Option<Backup>,
+}
+
+/// An app, by the id that gives its icon and by the name to show.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct AppName {
+    pub bundle_id: String,
+    pub name: String,
+}
+
+impl From<&InstalledApp> for AppName {
+    fn from(app: &InstalledApp) -> Self {
+        Self {
+            bundle_id: app.bundle_id.clone(),
+            name: app.name.clone(),
+        }
+    }
+}
+
+/// A layout ready to be drawn.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct ScreensView {
+    pub layout: Layout,
+    /// Place of each entry of each screen, in the same order. `None` for what does not fit.
+    pub cells: Vec<Vec<Option<Cell>>>,
 }
 
 /// An app, a site or a widget.
@@ -38,7 +69,7 @@ pub struct ItemView {
     pub size: GridSize,
     /// `None` when this version does not know the size.
     pub span: Option<Span>,
-    /// What to ask an icon for. Widgets have none.
+    /// What to ask an icon for. A widget has the one of its app.
     pub icon: Option<String>,
     /// Whether iOS took the app away to free space, leaving its icon and its data.
     pub offloaded: bool,
@@ -50,10 +81,8 @@ pub struct ItemView {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct DraftView {
     pub layout: Layout,
-    /// Place of each entry of each screen, in the same order. `None` for what does not fit.
+    /// The same as in [`ScreensView`].
     pub cells: Vec<Vec<Option<Cell>>>,
-    /// What has to be solved before the draft can be written.
-    pub problems: Vec<Problem>,
     /// Whether it is different from what is on the iPhone.
     pub changed: bool,
     pub can_undo: bool,
@@ -70,9 +99,9 @@ pub struct ProposalView {
     pub changes: Vec<Change>,
     /// Widgets that may forget their settings.
     pub widgets: Vec<ItemId>,
-    /// Names of the apps that are only in the App Library and will get an icon on the last
-    /// screen. Apps of iOS may do the same, and there is no way to know which.
-    pub coming_back: Vec<String>,
+    /// Apps that are only in the App Library and will get an icon on the last screen. Apps of
+    /// iOS may do the same, and there is no way to know which.
+    pub coming_back: Vec<AppName>,
 }
 
 /// What the iPhone did with the new screens.
@@ -120,6 +149,18 @@ pub struct BackupsView {
     pub unreadable: Vec<String>,
 }
 
+/// What a copy would give on the iPhone of now, before it goes to the draft.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct BackupLook {
+    pub screens: ScreensView,
+    /// Names of what the copy has and the iPhone no longer has.
+    pub gone: Vec<String>,
+    /// What the copy does not have. It goes to the end.
+    pub added: Vec<ItemId>,
+}
+
 /// A copy that went to the draft.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -154,6 +195,14 @@ pub struct Removed {
     pub stopped_by: Option<String>,
     /// The iPhone as it is now, unless it could not be read.
     pub home: Option<Home>,
+}
+
+/// This program.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct About {
+    pub version: &'static str,
 }
 
 /// The AI in use and the others.

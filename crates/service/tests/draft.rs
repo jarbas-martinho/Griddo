@@ -6,9 +6,9 @@ mod common;
 
 use common::{Desk, app, move_to_last_screen, screens_of};
 use griddo_core::{
-    edit::Edit,
+    edit::{Edit, Picked, Place},
     grid::{Cell, Span},
-    layout::FolderId,
+    layout::{Entry, FolderId},
     organize::OrganizeOptions,
     topics::Language,
 };
@@ -23,7 +23,7 @@ async fn each_change_can_be_undone_and_redone() {
     let home = desk.connect().await;
 
     let edit = move_to_last_screen(&home, WAZE);
-    let changed = desk.service.edit(edit).await.unwrap();
+    let changed = desk.service.edit(edit, false).await.unwrap();
     let undone = desk.service.undo().await.unwrap();
     let redone = desk.service.redo().await.unwrap();
 
@@ -39,7 +39,7 @@ async fn starting_over_can_be_undone_too() {
     let desk = Desk::new();
     let home = desk.connect().await;
     let edit = move_to_last_screen(&home, WAZE);
-    let changed = desk.service.edit(edit).await.unwrap();
+    let changed = desk.service.edit(edit, false).await.unwrap();
 
     let reset = desk.service.reset().await.unwrap();
     let undone = desk.service.undo().await.unwrap();
@@ -54,11 +54,60 @@ async fn a_refused_change_says_why_and_changes_nothing() {
     let home = desk.connect().await;
 
     let folder = FolderId::new("folder:Nenhuma");
-    let failure = desk.service.edit(Edit::DissolveFolder { folder }).await;
+    let edit = Edit::DissolveFolder { folder };
+    let failure = desk.service.edit(edit, false).await;
 
     assert_eq!(failure.unwrap_err().code, "edit.unknownFolder");
     let refreshed = desk.service.refresh().await.unwrap();
     assert_eq!(refreshed.draft, home.draft);
+}
+
+#[tokio::test]
+async fn a_change_can_be_seen_before_it_is_made() {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let edit = move_to_last_screen(&home, WAZE);
+    let refused = Edit::Move {
+        picked: vec![Picked::Item { id: app(WAZE) }],
+        to: Place::Dock { index: 0 },
+    };
+
+    let preview = desk.service.preview(edit.clone()).await.unwrap();
+    let failure = desk.service.preview(refused).await.unwrap_err();
+    let still = desk.service.refresh().await.unwrap();
+    let made = desk.service.edit(edit, false).await.unwrap();
+
+    assert_eq!(preview, made);
+    assert_eq!(failure.code, "edit.dockTooFull");
+    assert_eq!(still.draft, home.draft);
+}
+
+#[tokio::test]
+async fn a_full_screen_takes_one_more_when_the_person_asks_to_make_room() {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let to_the_first_screen = |entry: &Entry| match entry {
+        Entry::Item { id } if id.as_str().starts_with("app:") => Some(Edit::Move {
+            picked: vec![Picked::Item { id: id.clone() }],
+            to: Place::Screen {
+                screen: 0,
+                index: 0,
+            },
+        }),
+        _ => None,
+    };
+    let elsewhere = home.draft.layout.pages[1..].iter().flatten();
+    for edit in elsewhere.filter_map(to_the_first_screen) {
+        let Err(refused) = desk.service.edit(edit.clone(), false).await else {
+            continue;
+        };
+        assert_eq!(refused.code, "edit.screenTooFull");
+        let made = desk.service.edit(edit, true).await.unwrap();
+        assert!(made.changed);
+        assert!(desk.service.propose().await.is_ok());
+        return;
+    }
+    panic!("the first screen was never full");
 }
 
 #[tokio::test]
@@ -95,7 +144,7 @@ async fn organizes_by_the_rules_in_the_chosen_language() {
 
     let names: Vec<&str> = draft.layout.folders().map(|f| f.name.as_str()).collect();
     assert!(names.contains(&"Games"), "{names:?}");
-    assert_eq!(draft.problems, []);
+    assert!(desk.service.propose().await.is_ok());
     let undone = desk.service.undo().await.unwrap();
     assert_eq!(undone.layout, home.draft.layout);
 }

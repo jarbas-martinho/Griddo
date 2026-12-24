@@ -221,7 +221,7 @@ async fn an_app_can_leave_while_the_ai_thinks() {
 
     let draft = suggestion.unwrap().draft;
     assert!(!home.draft.changed && draft.changed);
-    assert_eq!(draft.problems, []);
+    assert!(desk.service.propose().await.is_ok());
     assert!(draft.layout.item_ids().all(|id| *id != app(flashlight)));
 }
 

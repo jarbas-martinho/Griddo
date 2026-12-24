@@ -169,12 +169,10 @@ async fn proposes_only_what_changes_something_and_fits() {
         Err(WriteError::NothingChanged)
     ));
 
-    let id = ItemId::new("app:com.example.alone");
-    let edit = Edit::Move {
-        picked: vec![Picked::Item { id }],
-        to: Place::Dock { index: 0 },
-    };
-    draft.apply(&edit).unwrap();
+    let mut layout = draft.layout().clone();
+    let first = layout.pages.remove(0);
+    layout.dock.extend(first);
+    draft.replace(&layout).unwrap();
     assert!(matches!(
         Proposal::new(&draft),
         Err(WriteError::DoesNotFit(_))

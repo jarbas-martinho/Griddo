@@ -4,6 +4,7 @@ use griddo_core::{
     cleanup::{CleanupPolicy, CleanupReason, LastUse, LastUses, review},
     device::{AppSource, DataSizes, InstalledApp},
     protect::{Protection, Protections},
+    topics::Language,
 };
 use pretty_assertions::assert_eq;
 use time::{Date, macros::date};
@@ -33,10 +34,19 @@ fn suggestions(
 ) -> Vec<(String, Option<CleanupReason>)> {
     let protections = Protections::default();
     let sizes = DataSizes::new();
-    review(apps, &sizes, last_uses, &protections, policy, TODAY)
-        .into_iter()
-        .map(|app| (app.name, app.suggestion))
-        .collect()
+    let language = Language::PtBr;
+    review(
+        apps,
+        &sizes,
+        last_uses,
+        &protections,
+        policy,
+        TODAY,
+        language,
+    )
+    .into_iter()
+    .map(|app| (app.name, app.suggestion))
+    .collect()
 }
 
 #[test]
@@ -85,6 +95,7 @@ fn never_suggests_a_protected_app_and_says_why() {
         &Protections::default(),
         CleanupPolicy::default(),
         TODAY,
+        Language::PtBr,
     );
 
     assert_eq!(review[0].protection, Some(Protection::Bank));
@@ -126,6 +137,7 @@ fn leaves_ios_apps_out_and_puts_the_largest_first() {
         &Protections::default(),
         CleanupPolicy::default(),
         TODAY,
+        Language::PtBr,
     );
 
     let sizes = review.iter().map(|app| (&*app.name, app.total_bytes()));

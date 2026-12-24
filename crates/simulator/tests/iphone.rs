@@ -137,6 +137,25 @@ async fn removing_an_app_takes_its_icon_its_widgets_and_its_data() {
 }
 
 #[tokio::test]
+async fn removing_an_app_frees_the_space_of_the_app_and_of_its_data() {
+    let iphone = demo();
+    let chosen = "com.example.blocos3d";
+    let before = iphone.condition().await.unwrap();
+    let apps = iphone.apps().await.unwrap();
+    let app = apps.iter().find(|app| app.bundle_id == chosen).unwrap();
+    let data = iphone.data_sizes(&[chosen.to_owned()]).await.unwrap()[chosen];
+
+    let removal = ApprovedRemoval::for_tests(chosen);
+    iphone.remove_app(removal).await.unwrap();
+
+    let after = iphone.condition().await.unwrap();
+    let freed = after.free_bytes.unwrap() - before.free_bytes.unwrap();
+    assert_eq!(freed, app.app_bytes.unwrap() + data);
+    assert_eq!(after.total_bytes, before.total_bytes);
+    assert!(before.battery_percent.is_some());
+}
+
+#[tokio::test]
 async fn does_not_remove_what_is_part_of_ios() {
     let iphone = demo();
     let before = iphone.screens();

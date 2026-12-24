@@ -1,7 +1,5 @@
 //! What would not fit on the iPhone.
 
-use serde::{Deserialize, Serialize};
-
 use crate::{
     grid::GridSpec,
     item::{GridSize, ItemId},
@@ -12,13 +10,7 @@ use crate::{
 /// Something in a layout that the iPhone would refuse or change on its own.
 ///
 /// Screens are counted from zero and do not include the dock.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    tag = "type",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Problem {
     DockTooFull {
         count: usize,

@@ -18,7 +18,7 @@ use griddo_core::{
 };
 use time::OffsetDateTime;
 
-use crate::view::{DraftView, Home, ItemView};
+use crate::view::{AppName, DraftView, Home, ItemView, ScreensView};
 
 /// Everything about the open iPhone: the connection, what was read and what is being prepared.
 #[derive(Debug)]
@@ -117,26 +117,44 @@ impl Work {
     }
 
     pub(crate) fn home(&self) -> Home {
-        let items = self.draft.snapshot().items();
+        let snapshot = self.draft.snapshot();
         Home {
             device: self.device.clone(),
             grid: self.draft.grid().clone(),
-            items: items.map(|item| self.item_view(item)).collect(),
+            items: snapshot.items().map(|item| self.item_view(item)).collect(),
+            library: self.library(),
+            now: self.screens(snapshot.layout().normalized()),
             draft: self.draft_view(),
             copy: self.copy.clone(),
         }
     }
 
     pub(crate) fn draft_view(&self) -> DraftView {
-        let draft = &self.draft;
+        self.view_of(&self.draft)
+    }
+
+    pub(crate) fn view_of(&self, draft: &Draft) -> DraftView {
         DraftView {
             layout: draft.layout().clone(),
             cells: draft.cells(),
-            problems: draft.problems(),
             changed: draft.is_changed(),
             can_undo: draft.can_undo(),
             can_redo: draft.can_redo(),
         }
+    }
+
+    /// Any layout with the items that the iPhone has now, ready to be drawn.
+    pub(crate) fn screens(&self, layout: Layout) -> ScreensView {
+        ScreensView {
+            cells: self.draft.cells_of(&layout),
+            layout,
+        }
+    }
+
+    /// The apps that a write brings back to the last screen.
+    pub(crate) fn library(&self) -> Vec<AppName> {
+        let apps = self.draft.snapshot().only_in_library(&self.apps);
+        apps.into_iter().map(AppName::from).collect()
     }
 
     pub(crate) fn name_of(&self, item: &Item) -> String {
@@ -146,13 +164,14 @@ impl Work {
     fn item_view(&self, item: &Item) -> ItemView {
         let mut apps = self.apps.iter();
         let app = apps.find(|app| item.bundle_id() == Some(&app.bundle_id));
+        let owner = item.owners().first().map(String::as_str);
         ItemView {
             id: item.id().clone(),
             kind: item.kind(),
             name: self.name_of(item),
             size: item.size().clone(),
             span: self.draft.grid().span(item.size()),
-            icon: item.icon_identifier().map(str::to_owned),
+            icon: item.icon_identifier().or(owner).map(str::to_owned),
             offloaded: app.is_some_and(|app| app.offloaded),
         }
     }

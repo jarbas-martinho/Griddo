@@ -6,8 +6,10 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::{
+    check::Problem,
+    error::CoreError,
     grid::GridSpec,
-    item::{GridSize, ItemId},
+    item::ItemId,
     layout::{Entry, Folder, FolderId, Layout},
     snapshot::Snapshot,
 };
@@ -74,10 +76,6 @@ pub enum Edit {
         from: usize,
         to: usize,
     },
-    /// Pushes what does not fit on a screen to the next ones.
-    SpillScreen {
-        screen: usize,
-    },
 }
 
 /// Why a change was refused. The layout stays as it was.
@@ -93,8 +91,10 @@ pub enum EditError {
     UnknownScreen(usize),
     #[error("{0} is a widget, which only goes on screens")]
     WidgetOutsideScreen(ItemId),
-    #[error("the size of {0} is not known")]
-    UnknownSize(ItemId),
+    #[error("the iPhone would not take it: {0:?}")]
+    DoesNotFit(Problem),
+    #[error("no room could be made for it: {0}")]
+    NoRoom(#[from] CoreError),
 }
 
 impl EditError {
@@ -106,15 +106,29 @@ impl EditError {
             Self::UnknownFolder(_) => "edit.unknownFolder",
             Self::UnknownScreen(_) => "edit.unknownScreen",
             Self::WidgetOutsideScreen(_) => "edit.widgetOutsideScreen",
-            Self::UnknownSize(_) => "edit.unknownSize",
+            Self::DoesNotFit(problem) => match problem {
+                Problem::DockTooFull { .. } => "edit.dockTooFull",
+                Problem::WidgetInDock { .. } | Problem::WidgetInFolder { .. } => {
+                    "edit.widgetOutsideScreen"
+                }
+                Problem::ScreenTooFull { .. } => "edit.screenTooFull",
+                Problem::ScreenDoesNotFit { .. } => "edit.screenDoesNotFit",
+                Problem::UnknownSize { .. } => "edit.unknownSize",
+                Problem::TooManyScreens { .. } => "edit.tooManyScreens",
+                Problem::FolderPageTooFull { .. } | Problem::TooManyFolderPages { .. } => {
+                    "edit.folderTooFull"
+                }
+                Problem::FolderWithoutName { .. } => "edit.folderWithoutName",
+            },
+            Self::NoRoom(error) => error.code(),
         }
     }
 }
 
 /// Applies one change and returns the new layout.
 ///
-/// No change loses or repeats an item. A change may leave a screen or the dock too full, which
-/// [`crate::check::problems`] reports, so that a person can put things in before taking others out.
+/// No change loses or repeats an item, but it may leave a screen or the dock too full.
+/// [`Draft`](crate::draft::Draft) looks at that.
 pub fn apply(
     edit: &Edit,
     layout: &Layout,
@@ -132,7 +146,6 @@ pub fn apply(
         Edit::RenameFolder { folder, name } => editor.folder(folder)?.name.clone_from(name),
         Edit::DissolveFolder { folder } => editor.dissolve(folder)?,
         Edit::MoveScreen { from, to } => editor.move_screen(*from, *to)?,
-        Edit::SpillScreen { screen } => editor.spill(*screen)?,
     }
     Ok(editor.layout.normalized())
 }
@@ -243,47 +256,6 @@ impl Editor<'_> {
         let screen = self.layout.pages.remove(from);
         insert(&mut self.layout.pages, to, [screen]);
         Ok(())
-    }
-
-    fn spill(&mut self, first: usize) -> Result<(), EditError> {
-        self.screen(first)?;
-        let mut screen = first;
-        while let Some(entries) = self.layout.pages.get(screen) {
-            let mut keep = entries.len();
-            while keep > 1 && !self.fits(&entries[..keep])? {
-                keep -= 1;
-            }
-            let rest = self.layout.pages[screen].split_off(keep);
-            if rest.is_empty() {
-                break;
-            }
-            screen += 1;
-            if screen == self.layout.pages.len() {
-                self.layout.pages.push(rest);
-            } else {
-                insert(&mut self.layout.pages[screen], 0, rest);
-            }
-        }
-        Ok(())
-    }
-
-    fn fits(&self, entries: &[Entry]) -> Result<bool, EditError> {
-        let mut sizes = Vec::with_capacity(entries.len());
-        for entry in entries {
-            let size = match entry {
-                Entry::Item { id } => {
-                    let item = self.snapshot.item(id);
-                    let size = item.map_or(&GridSize::Icon, |item| item.size());
-                    if self.grid.span(size).is_none() {
-                        return Err(EditError::UnknownSize(id.clone()));
-                    }
-                    size
-                }
-                Entry::Folder(_) => &GridSize::Icon,
-            };
-            sizes.push(size);
-        }
-        Ok(self.grid.fits(sizes))
     }
 
     /// Drops repeats, items that go along with their own folder, and the target itself.

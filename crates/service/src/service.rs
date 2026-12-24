@@ -3,20 +3,25 @@
 use std::{
     collections::BTreeMap,
     fmt,
+    ops::ControlFlow,
     path::PathBuf,
-    sync::{Arc, PoisonError, RwLock},
+    sync::{
+        Arc, PoisonError, RwLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
 use griddo_core::{
     backup::{Backup, BackupId, BackupReason, BackupStore},
+    carry::Carried,
     cleanup::{self, CleanupApp, LastUse},
-    device::{DataSizes, DetectedDevice, DeviceGateway, DeviceId, DeviceSession},
+    device::{Condition, DataSizes, DetectedDevice, DeviceGateway, DeviceId, DeviceSession},
     edit::Edit,
     item::ItemId,
     organize::{self, OrganizeOptions, Wishes},
     protect::Protections,
-    removal::{self, RemovalError, RemovalPlan},
+    removal::{self, RemovalError, RemovalPlan, RemovalStep},
     snapshot::Snapshot,
     topics::{Language, Topic},
     write::{self, Proposal, WriteError, WriteResult},
@@ -33,8 +38,8 @@ use crate::{
     settings::{CableSettings, Settings, SettingsFile},
     vault::{MemoryVault, SystemVault, Vault},
     view::{
-        BackupsView, DraftView, Home, PlanView, ProposalView, Removed, Restored, WriteOutcome,
-        Written,
+        About, BackupLook, BackupsView, DraftView, Home, PlanView, ProposalView, Removed, Restored,
+        WriteOutcome, Written,
     },
     work::Work,
 };
@@ -45,7 +50,7 @@ const EVENTS: usize = 256;
 /// How long each answer of the demonstration takes, close to what a real iPhone does.
 const DEMO_DELAY: Duration = Duration::from_millis(60);
 
-/// Gives the way to the iPhones. The settings may change, so it is asked for on every use.
+/// Makes the way to the iPhones, which the service keeps until its settings change.
 type Cable = Box<dyn Fn(&CableSettings) -> Arc<dyn DeviceGateway> + Send + Sync>;
 
 /// What the service needs from the computer where it runs.
@@ -78,6 +83,8 @@ impl fmt::Debug for Computer {
 /// Answers the interface. There is one for the whole program.
 pub struct Service {
     cable: Cable,
+    /// The way to the iPhones. A real one takes care of one change at a time, so there is only one.
+    gateway: RwLock<Arc<dyn DeviceGateway>>,
     copies: BackupStore,
     settings_file: SettingsFile,
     settings: RwLock<Settings>,
@@ -89,6 +96,8 @@ pub struct Service {
     iphone: RwLock<Option<Arc<dyn DeviceSession>>>,
     events: broadcast::Sender<Event>,
     pub(crate) given_up: Notify,
+    /// Whether the person asked the removal going on to stop.
+    enough_removed: AtomicBool,
 }
 
 impl fmt::Debug for Service {
@@ -100,10 +109,12 @@ impl fmt::Debug for Service {
 impl Service {
     pub fn new(computer: Computer) -> Self {
         let settings_file = SettingsFile::new(computer.folder.clone());
+        let settings = settings_file.read();
         Self {
+            gateway: RwLock::new((computer.cable)(&settings.cable)),
             cable: computer.cable,
             copies: BackupStore::new(computer.folder.join("backups")),
-            settings: RwLock::new(settings_file.read()),
+            settings: RwLock::new(settings),
             settings_file,
             vault: computer.vault,
             passing_keys: MemoryVault::default(),
@@ -111,6 +122,7 @@ impl Service {
             iphone: RwLock::new(None),
             events: broadcast::channel(EVENTS).0,
             given_up: Notify::new(),
+            enough_removed: AtomicBool::new(false),
         }
     }
 
@@ -144,6 +156,11 @@ impl Service {
         MutexGuard::try_map(work, Option::as_mut).map_err(|_| ServiceError::NoIphone)
     }
 
+    fn gateway(&self) -> Arc<dyn DeviceGateway> {
+        let gateway = self.gateway.read();
+        gateway.unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
     fn iphone(&self) -> Result<Arc<dyn DeviceSession>, ServiceError> {
         let iphone = self.iphone.read().unwrap_or_else(PoisonError::into_inner);
         iphone.clone().ok_or(ServiceError::NoIphone)
@@ -158,16 +175,14 @@ impl Service {
 impl Service {
     /// The iPhones on the cable. Asking does not make any of them show anything.
     pub async fn devices(&self) -> Result<Vec<DetectedDevice>, Failure> {
-        let gateway = (self.cable)(&self.chosen().cable);
-        Ok(gateway.devices().await?)
+        Ok(self.gateway().devices().await?)
     }
 
     /// Opens an iPhone. When it was already open, the draft goes on from where it was.
     ///
     /// The first time, the iPhone asks its owner whether to trust this computer.
     pub async fn connect(&self, id: DeviceId) -> Result<Home, Failure> {
-        let gateway = (self.cable)(&self.chosen().cable);
-        let iphone = gateway.connect(&id).await?;
+        let iphone = self.gateway().connect(&id).await?;
         let mut open = self.work.lock().await;
         let mut work = Work::read(iphone, &self.copies, now()).await?;
         if let Some(old) = open.as_ref().filter(|old| old.device.id == work.device.id) {
@@ -228,13 +243,32 @@ impl Service {
         let wallpaper = self.iphone()?.wallpaper_png().await?;
         Ok(wallpaper.map(|png| png_url(&png)))
     }
+
+    /// Battery and storage, as they are now.
+    pub async fn condition(&self) -> Result<Condition, Failure> {
+        Ok(self.iphone()?.condition().await?)
+    }
 }
 
 /// The draft. Nothing here reaches the iPhone.
 impl Service {
-    pub async fn edit(&self, edit: Edit) -> Result<DraftView, Failure> {
+    /// What a change would give, to show it while the person drags.
+    pub async fn preview(&self, edit: Edit) -> Result<DraftView, Failure> {
+        let work = self.work().await?;
+        let mut draft = work.draft.clone();
+        draft.apply(&edit)?;
+        Ok(work.view_of(&draft))
+    }
+
+    /// Makes a change. One that does not fit is refused, unless the person said that what is in
+    /// the way can go to another screen.
+    pub async fn edit(&self, edit: Edit, make_room: bool) -> Result<DraftView, Failure> {
         let mut work = self.work().await?;
-        work.draft.apply(&edit)?;
+        if make_room {
+            work.draft.apply_making_room(&edit, self.folder_name())?;
+        } else {
+            work.draft.apply(&edit)?;
+        }
         Ok(work.after_a_change())
     }
 
@@ -285,12 +319,11 @@ impl Service {
     pub async fn propose(&self) -> Result<ProposalView, Failure> {
         let mut work = self.work().await?;
         let proposal = Proposal::new(&work.draft)?;
-        let coming_back = work.draft.snapshot().only_in_library(&work.apps);
         let view = ProposalView {
             fingerprint: proposal.fingerprint().to_owned(),
             changes: proposal.changes(),
             widgets: proposal.widgets().map(|item| item.id().clone()).collect(),
-            coming_back: coming_back.iter().map(|app| app.name.clone()).collect(),
+            coming_back: work.library(),
         };
         work.proposal = Some(proposal);
         Ok(view)
@@ -362,18 +395,36 @@ impl Service {
         Ok(self.copies.import(&work.device, &content, now())?)
     }
 
+    /// Shows a copy as it would be on the iPhone of now. The draft stays as it is.
+    pub async fn look_at_backup(&self, id: BackupId) -> Result<BackupLook, Failure> {
+        let work = self.work().await?;
+        let (carried, gone) = self.bring_back(&work, &id)?;
+        Ok(BackupLook {
+            screens: work.screens(carried.layout),
+            gone,
+            added: carried.added,
+        })
+    }
+
     /// Takes a copy to the draft, for the person to look at before writing.
     pub async fn restore(&self, id: BackupId) -> Result<Restored, Failure> {
         let mut work = self.work().await?;
-        let copy = self.copies.read(&work.device.id, &id)?;
-        let copy = Snapshot::from_raw(&copy);
-        let carried = work.carry(copy.layout(), &copy, self.folder_name())?;
+        let (carried, gone) = self.bring_back(&work, &id)?;
         work.draft.replace(&carried.layout)?;
         Ok(Restored {
             draft: work.after_a_change(),
-            gone: names_of(&carried.gone, &copy, &work),
+            gone,
             added: carried.added,
         })
+    }
+
+    /// A copy made of what the iPhone has now, and the names of what it no longer has.
+    fn bring_back(&self, work: &Work, id: &BackupId) -> Result<(Carried, Vec<String>), Failure> {
+        let copy = self.copies.read(&work.device.id, id)?;
+        let copy = Snapshot::from_raw(&copy);
+        let carried = work.carry(copy.layout(), &copy, self.folder_name())?;
+        let gone = names_of(&carried.gone, &copy, work);
+        Ok((carried, gone))
     }
 }
 
@@ -392,7 +443,16 @@ impl Service {
         } = self.chosen();
         let protections = Protections::new(&protections);
         let (sizes, uses, today) = (&work.data_sizes, &work.last_uses, now().date());
-        cleanup::review(&work.apps, sizes, uses, &protections, policy, today)
+        let language = self.language();
+        cleanup::review(
+            &work.apps,
+            sizes,
+            uses,
+            &protections,
+            policy,
+            today,
+            language,
+        )
     }
 
     /// Takes in what the person told about the last use of some apps. `None` forgets it.
@@ -448,7 +508,15 @@ impl Service {
         let mut work = self.work().await?;
         let plan = work.plan.take().ok_or(RemovalError::NotApproved)?;
         let approved = plan.approve(&fingerprint)?;
-        let progress = |step| self.tell(Event::Removal { step });
+        self.enough_removed.store(false, Ordering::Relaxed);
+        let progress = |step| {
+            let is_a_turn = matches!(step, RemovalStep::Removing { .. });
+            if is_a_turn && self.enough_removed.load(Ordering::Relaxed) {
+                return ControlFlow::Break(());
+            }
+            self.tell(Event::Removal { step });
+            ControlFlow::Continue(())
+        };
         let iphone = work.iphone.clone();
         let report = removal::remove(&*iphone, &self.copies, approved, now(), &progress).await?;
         let home = self.read_again(&mut work).await;
@@ -459,10 +527,22 @@ impl Service {
             home: home.ok(),
         })
     }
+
+    /// Lets the removal going on finish the app of the moment and leave the others alone.
+    pub async fn stop_removal(&self) -> Result<(), Failure> {
+        self.enough_removed.store(true, Ordering::Relaxed);
+        Ok(())
+    }
 }
 
 /// What the person chose.
 impl Service {
+    pub async fn about(&self) -> Result<About, Failure> {
+        Ok(About {
+            version: env!("CARGO_PKG_VERSION"),
+        })
+    }
+
     pub async fn settings(&self) -> Result<Settings, Failure> {
         Ok(self.chosen())
     }
@@ -470,10 +550,15 @@ impl Service {
     /// Saves the settings and gives back what was saved, which may have been brought to limits.
     pub async fn save_settings(&self, settings: Settings) -> Result<Settings, Failure> {
         let settings = self.settings_file.save(settings)?;
-        let chosen = self.settings.write();
-        chosen
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone_from(&settings);
+        let old = {
+            let chosen = self.settings.write();
+            let mut chosen = chosen.unwrap_or_else(PoisonError::into_inner);
+            std::mem::replace(&mut *chosen, settings.clone())
+        };
+        if old.cable != settings.cable {
+            let gateway = (self.cable)(&settings.cable);
+            *self.gateway.write().unwrap_or_else(PoisonError::into_inner) = gateway;
+        }
         if let Ok(mut work) = self.work().await {
             // An app on the list may have become a protected one.
             work.plan = None;

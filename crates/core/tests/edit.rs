@@ -6,7 +6,6 @@ mod common;
 
 use common::{app, folder, state, widget};
 use griddo_core::{
-    check::{Problem, problems},
     draft::Draft,
     edit::{Edit, EditError, Picked, Place, apply},
     grid::GridSpec,
@@ -294,35 +293,67 @@ fn moves_whole_screens() {
     );
 }
 
+/// A dock and screens with this many apps, called `d0`, `a0`, `b0` and so on.
+fn full_of<const N: usize>(counts: [(&str, usize); N]) -> Draft {
+    let apps = counts.map(|(prefix, count)| -> Vec<Value> {
+        let name = |number| format!("{prefix}{number}");
+        (0..count).map(|n| app(&name(n), "App")).collect()
+    });
+    let snapshot = Snapshot::from_raw(&state(apps.into()));
+    Draft::new(snapshot, GridSpec::default())
+}
+
 #[test]
-fn what_does_not_fit_goes_to_the_next_screens() {
-    let apps = |prefix: &str, count: usize| -> Vec<Value> {
-        (0..count)
-            .map(|n| app(&format!("{prefix}{n}"), "App"))
-            .collect()
-    };
-    let snapshot = Snapshot::from_raw(&state(vec![apps("d", 3), apps("a", 24), apps("b", 23)]));
-    let grid = GridSpec::default();
-    let mut draft = Draft::new(snapshot, grid);
-    let to = Place::Screen {
+fn a_change_that_would_not_fit_is_refused() {
+    let mut draft = full_of([("d", 4), ("a", 24), ("b", 1)]);
+    let mut refuse = |edit: Edit| draft.apply(&edit).unwrap_err().code();
+    let screen = Place::Screen {
         screen: 0,
         index: 0,
     };
-    let picked = vec![item("d0"), item("d1"), item("d2")];
-    draft.apply(&move_to(picked, to)).unwrap();
-    assert!(matches!(
-        draft.problems()[..],
-        [Problem::ScreenTooFull { screen: 0, .. }]
-    ));
+    let dock = Place::Dock { index: 0 };
+    let without_name = Edit::CreateFolder {
+        name: " ".into(),
+        items: items(&["a0"]),
+    };
 
-    draft.apply(&Edit::SpillScreen { screen: 0 }).unwrap();
+    let codes = [
+        refuse(move_to(vec![item("b0")], screen)),
+        refuse(move_to(vec![item("b0")], dock)),
+        refuse(without_name),
+    ];
+
+    let expected = [
+        "edit.screenTooFull",
+        "edit.dockTooFull",
+        "edit.folderWithoutName",
+    ];
+    assert_eq!(codes, expected);
+    assert!(!draft.is_changed() && !draft.can_undo());
+}
+
+#[test]
+fn what_does_not_fit_can_go_to_the_next_screen_with_room() {
+    let mut draft = full_of([("d", 1), ("a", 24), ("b", 24), ("c", 1)]);
+    let original = draft.layout().clone();
+    let screen = Place::Screen {
+        screen: 0,
+        index: 0,
+    };
+
+    draft
+        .apply_making_room(&move_to(vec![item("d0")], screen), "Pasta")
+        .unwrap();
 
     assert_eq!(draft.problems(), []);
     let pages = &draft.layout().pages;
     let sizes: Vec<usize> = pages.iter().map(Vec::len).collect();
     assert_eq!(sizes, [24, 24, 2]);
-    assert_eq!(pages[1][0], Entry::item(ItemId::new("app:a21")));
-    assert_eq!(pages[2][0], Entry::item(ItemId::new("app:b21")));
+    assert_eq!(pages[0][0], Entry::item(ItemId::new("app:d0")));
+    assert_eq!(pages[1], original.pages[1]);
+    assert_eq!(pages[2][1], Entry::item(ItemId::new("app:a23")));
+    assert!(draft.undo());
+    assert_eq!(*draft.layout(), original);
 }
 
 #[test]
@@ -449,7 +480,6 @@ fn any_edit() -> impl Strategy<Value = Edit> {
         }),
         1 => any_folder.prop_map(|folder| Edit::DissolveFolder { folder }),
         1 => (0..4_usize, 0..4_usize).prop_map(|(from, to)| Edit::MoveScreen { from, to }),
-        1 => (0..4_usize).prop_map(|screen| Edit::SpillScreen { screen }),
     ]
 }
 
@@ -467,17 +497,24 @@ proptest! {
                 prop_assert_eq!(&next, &next.normalized());
                 layout = next;
             }
-            if let Edit::SpillScreen { screen } = edit {
-                let full = problems(&snapshot, &layout, &grid)
-                    .into_iter()
-                    .any(|problem| matches!(
-                        problem,
-                        Problem::ScreenTooFull { screen: full, .. }
-                            | Problem::ScreenDoesNotFit { screen: full, .. }
-                            if full == *screen
-                    ));
-                prop_assert!(!full);
-            }
+        }
+    }
+
+    #[test]
+    fn no_sequence_of_changes_leaves_a_draft_that_does_not_fit(
+        edits in proptest::collection::vec((any_edit(), any::<bool>()), 1..30)
+    ) {
+        let grid = GridSpec { columns: 2, rows: 3, dock_capacity: 2, ..GridSpec::default() };
+        let mut draft = Draft::new(small(), grid);
+        for (edit, make_room) in &edits {
+            // A refused change leaves the draft as it was, which is checked too.
+            drop(if *make_room {
+                draft.apply_making_room(edit, "Pasta")
+            } else {
+                draft.apply(edit)
+            });
+            prop_assert_eq!(draft.problems(), []);
+            prop_assert!(draft.snapshot().check_items(draft.layout()).is_ok());
         }
     }
 }

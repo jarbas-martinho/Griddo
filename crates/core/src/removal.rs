@@ -2,7 +2,7 @@
 //!
 //! Removing an app erases its data, and there is no way back.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, ops::ControlFlow};
 
 use plist::Value;
 use serde::{Deserialize, Serialize};
@@ -172,15 +172,16 @@ impl RemovalError {
 
 /// Removes the approved apps one by one, and lists the apps again to see what really left.
 ///
-/// An app that the iPhone refuses to remove does not stop the others. Any other problem does.
+/// An app that the iPhone refuses to remove does not stop the others. Any other problem does,
+/// and so does `progress` when it breaks at the turn of an app.
 pub async fn remove(
     iphone: &dyn DeviceSession,
     copies: &BackupStore,
     ApprovedPlan(apps): ApprovedPlan,
     now: OffsetDateTime,
-    progress: &(dyn Fn(RemovalStep) + Send + Sync),
+    progress: &(dyn Fn(RemovalStep) -> ControlFlow<()> + Send + Sync),
 ) -> Result<RemovalReport, RemovalError> {
-    progress(RemovalStep::Copying);
+    let _ = progress(RemovalStep::Copying);
     let device = iphone.info().await?;
     let screens = iphone.read_icon_state().await?;
     let backup = copies.save_if_new(&device, &screens, BackupReason::BeforeRemoval, now)?;
@@ -188,11 +189,14 @@ pub async fn remove(
     let mut results = Vec::with_capacity(apps.len());
     let mut stopped_by = None;
     for (index, app) in apps.iter().enumerate() {
-        progress(RemovalStep::Removing {
+        let turn = progress(RemovalStep::Removing {
             number: index + 1,
             total: apps.len(),
             name: app.name.clone(),
         });
+        if turn.is_break() {
+            break;
+        }
         let removal = ApprovedRemoval::new(&app.bundle_id);
         let result = iphone.remove_app(removal).await;
         let stop = result.as_ref().err().filter(|error| stops_the_work(error));
@@ -203,7 +207,7 @@ pub async fn remove(
         }
     }
 
-    progress(RemovalStep::Checking);
+    let _ = progress(RemovalStep::Checking);
     let left = iphone.apps().await.ok();
     let is_left = |app: &InstalledApp| {
         let mut left = left.iter().flatten();

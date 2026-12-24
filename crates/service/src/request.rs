@@ -6,7 +6,7 @@ use griddo_ai::{ModelChoice, UsageReading};
 use griddo_core::{
     backup::{Backup, BackupId},
     cleanup::{CleanupApp, LastUse},
-    device::{DataSizes, DetectedDevice, DeviceId},
+    device::{Condition, DataSizes, DetectedDevice, DeviceId},
     edit::Edit,
     organize::{OrganizeOptions, Wishes},
 };
@@ -19,8 +19,8 @@ use crate::{
     service::Service,
     settings::Settings,
     view::{
-        AiPreview, AiSuggestion, AiView, BackupsView, DraftView, Home, PlanView, ProposalView,
-        Removed, Restored, Written,
+        About, AiPreview, AiSuggestion, AiView, BackupLook, BackupsView, DraftView, Home, PlanView,
+        ProposalView, Removed, Restored, Written,
     },
 };
 
@@ -77,8 +77,10 @@ requests! {
     Refresh => refresh -> Home;
     Icon { identifier: String } => icon -> String;
     Wallpaper => wallpaper -> Option<String>;
+    Condition => condition -> Condition;
 
-    Edit { edit: Edit } => edit -> DraftView;
+    Preview { edit: Edit } => preview -> DraftView;
+    Edit { edit: Edit, make_room: bool } => edit -> DraftView;
     Undo => undo -> DraftView;
     Redo => redo -> DraftView;
     Reset => reset -> DraftView;
@@ -90,6 +92,7 @@ requests! {
     Backups => backups -> BackupsView;
     SaveBackup => save_backup -> Backup;
     ImportBackup { file: FileContent } => import_backup -> Backup;
+    LookAtBackup { id: BackupId } => look_at_backup -> BackupLook;
     Restore { id: BackupId } => restore -> Restored;
 
     Cleanup => cleanup -> Vec<CleanupApp>;
@@ -97,7 +100,9 @@ requests! {
     MeasureData { bundle_ids: Vec<String> } => measure_data -> DataSizes;
     PlanRemoval { chosen: Vec<String>, warned: Vec<String> } => plan_removal -> PlanView;
     Remove { fingerprint: String } => remove -> Removed;
+    StopRemoval => stop_removal -> ();
 
+    About => about -> About;
     Settings => settings -> Settings;
     SaveSettings { settings: Settings } => save_settings -> Settings;
 

@@ -24,6 +24,6 @@ pub use service::{Computer, Service};
 pub use settings::{CableSettings, PictureSettings, Settings, Theme};
 pub use vault::{MemoryVault, SystemVault, Vault, VaultError};
 pub use view::{
-    AiPreview, AiSuggestion, AiView, BackupsView, DraftView, Home, ItemView, PlanView,
-    ProposalView, Removed, Restored, WriteOutcome, Written,
+    About, AiPreview, AiSuggestion, AiView, AppName, BackupLook, BackupsView, DraftView, Home,
+    ItemView, PlanView, ProposalView, Removed, Restored, ScreensView, WriteOutcome, Written,
 };

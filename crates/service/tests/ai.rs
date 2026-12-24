@@ -4,14 +4,22 @@
 
 mod common;
 
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeMap,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
-use common::{Desk, app, screens_of, service, without};
+use common::{Desk, app, demo_id, screens_of, service, without};
 use griddo_ai::{AiSettings, ApiKey};
 use griddo_core::{cleanup::LastUse, organize::Wishes};
 use griddo_service::{AiView, Service, Settings, Vault, VaultError};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
+use tokio::sync::Notify;
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{header, method, path},
@@ -283,6 +291,69 @@ async fn waiting_for_the_ai_can_be_given_up() {
     }
 
     assert_eq!(asking.await.unwrap().unwrap_err().code, "ai.cancelled");
+}
+
+/// A password manager that opens a window of its own, and only answers when the person closes it.
+#[derive(Debug, Default)]
+struct WaitsForThePerson {
+    asked: Notify,
+    answered: AtomicBool,
+}
+
+impl Vault for WaitsForThePerson {
+    fn get(&self, _: &str) -> Result<Option<ApiKey>, VaultError> {
+        self.asked.notify_one();
+        while !self.answered.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Ok(ApiKey::new(KEY))
+    }
+
+    fn set(&self, _: &str, _: &ApiKey) -> Result<(), VaultError> {
+        Ok(())
+    }
+
+    fn forget(&self, _: &str) -> Result<(), VaultError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn giving_up_works_while_the_password_manager_waits_for_the_person() {
+    let server = MockServer::start().await;
+    for name in ["organize", "read", "models"] {
+        let desk = Desk::new();
+        let vault = Arc::new(WaitsForThePerson::default());
+        let iphone = [desk.iphone.clone()];
+        let service = service(desk.folder.path(), vault.clone(), iphone);
+        let settings = settings_for(server.uri());
+        service.save_settings(settings).await.unwrap();
+        service.connect(demo_id()).await.unwrap();
+
+        let asking = async {
+            let failure = match name {
+                "organize" => {
+                    let suggestion = service.ai_organize(Wishes::default(), String::new());
+                    suggestion.await.err()
+                }
+                "read" => {
+                    let picture = b"\x89PNG made up".to_vec();
+                    service.ai_read_usage(vec![picture.into()]).await.err()
+                }
+                _ => service.ai_models().await.err(),
+            };
+            failure.map(|failure| failure.code)
+        };
+        let giving_up = async {
+            vault.asked.notified().await;
+            service.ai_cancel().await.unwrap();
+            vault.answered.store(true, Ordering::SeqCst);
+        };
+        let (code, ()) = tokio::join!(asking, giving_up);
+
+        assert_eq!(code.as_deref(), Some("ai.cancelled"), "{name}");
+        assert!(server.received_requests().await.unwrap().is_empty());
+    }
 }
 
 #[tokio::test]

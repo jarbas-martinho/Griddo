@@ -63,8 +63,7 @@ impl Service {
 
     /// The models that the key gives access to.
     pub async fn ai_models(&self) -> Result<Vec<ModelChoice>, Failure> {
-        let assistant = self.assistant().await?;
-        self.unless_given_up(async { Ok(assistant.models().await?) })
+        self.unless_given_up(async { Ok(self.assistant().await?.models().await?) })
             .await
     }
 
@@ -99,6 +98,15 @@ impl Service {
         wishes: Wishes,
         words: String,
     ) -> Result<AiSuggestion, Failure> {
+        self.unless_given_up(self.organize_with_ai(wishes, words))
+            .await
+    }
+
+    async fn organize_with_ai(
+        &self,
+        wishes: Wishes,
+        words: String,
+    ) -> Result<AiSuggestion, Failure> {
         let assistant = self.assistant().await?;
         // The answer may take minutes, and the rest of the program does not wait for it.
         let work = self.work().await?;
@@ -115,8 +123,7 @@ impl Service {
             words: &words,
             language: self.language(),
         };
-        let suggestion = async { Ok(griddo_ai::organize(&*assistant, &request).await?) };
-        let suggestion = self.unless_given_up(suggestion).await?;
+        let suggestion = griddo_ai::organize(&*assistant, &request).await?;
 
         let mut work = self.work().await?;
         if work.device.id != device {
@@ -139,11 +146,13 @@ impl Service {
             .into_iter()
             .map(|file| Picture::new(file.into_bytes()))
             .collect::<Result<_, _>>()?;
-        let assistant = self.assistant().await?;
-        let apps = self.work().await?.apps.clone();
-        let today = now().date();
-        let reading = griddo_ai::read_usage(&*assistant, pictures, &apps, today);
-        self.unless_given_up(async { Ok(reading.await?) }).await
+        self.unless_given_up(async {
+            let assistant = self.assistant().await?;
+            let apps = self.work().await?.apps.clone();
+            let today = now().date();
+            Ok(griddo_ai::read_usage(&*assistant, pictures, &apps, today).await?)
+        })
+        .await
     }
 
     /// Gives up on the AI, whatever it is doing.
@@ -152,6 +161,8 @@ impl Service {
         Ok(())
     }
 
+    /// Everything that waits has to be inside, since the password manager and the iPhone may take
+    /// long too, and a cancel that nobody waits for is lost.
     async fn unless_given_up<T>(
         &self,
         work: impl Future<Output = Result<T, Failure>>,

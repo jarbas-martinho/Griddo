@@ -7,7 +7,7 @@ import { Button } from './parts/button';
 import { watchCable } from './state/phone';
 import { prepare } from './state/start';
 import { open } from './state/store';
-import { listenToWork } from './state/work';
+import { explainRefusedClose, listenToWork } from './state/work';
 
 /** The rest of the program did not answer, so not even the language of the person is known. */
 function NotOpened({ onRetry }: { onRetry: () => Promise<void> }) {
@@ -41,7 +41,7 @@ export async function start(root: Root): Promise<() => void> {
       root.render(<NotOpened onRetry={attempt} />);
       return;
     }
-    going.push(listenToWork(), watchCable());
+    going.push(listenToWork(), explainRefusedClose(), watchCable());
     root.render(<App />);
   };
   root.render(<Opening />);

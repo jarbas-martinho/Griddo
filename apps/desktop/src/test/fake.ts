@@ -88,6 +88,7 @@ export class FakeService implements Bridge {
   readonly asked: ServiceRequest[] = [];
   answers: Answers;
   #handlers = new Set<(event: ServiceEvent) => void>();
+  #closing = new Set<() => void>();
 
   constructor(answers: Answers = {}) {
     this.answers = { ...QUIET, ...answers };
@@ -112,6 +113,16 @@ export class FakeService implements Bridge {
 
   tell(event: ServiceEvent) {
     for (const handler of this.#handlers) handler(event);
+  }
+
+  onCloseRefused(handler: () => void) {
+    this.#closing.add(handler);
+    return () => this.#closing.delete(handler);
+  }
+
+  /** The person tried to close the window while the iPhone was being changed. */
+  refuseClose() {
+    for (const handler of this.#closing) handler();
   }
 
   /** The requests of one kind, in order. */

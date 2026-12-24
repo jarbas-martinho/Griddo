@@ -33,7 +33,11 @@ describe('the texts', () => {
       .flatMap((source) => [...source.matchAll(/=>\s*(?:\{\s*)?"((?:ai|backup|core|device|edit|removal|service|settings|vault|write)\.\w+)"/g)])
       .map((match) => match[1] ?? '');
     expect(codes.length).toBeGreaterThan(50);
-    for (const code of [...new Set(codes), 'vault.unavailable']) {
+    const ofTheWindow = read('apps/desktop/src-tauri/src', /\.rs$/)
+      .flatMap((source) => [...source.matchAll(/failure\("(window\.\w+)"/g)])
+      .map((match) => match[1] ?? '');
+    expect(ofTheWindow).toContain('window.notOpened');
+    for (const code of [...new Set(codes), ...ofTheWindow, 'vault.unavailable']) {
       expect(ptBR, code).toHaveProperty([`fail.${code}`]);
     }
   });

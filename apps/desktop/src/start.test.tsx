@@ -28,6 +28,13 @@ test('opens the window and looks for an iPhone on the cable', async () => {
   expect(service.requests('connect')).toHaveLength(1);
 });
 
+test('says why the window did not close', async () => {
+  const service = new FakeService({ settings: SETTINGS, about: ABOUT, ai: AI, devices: [] });
+  await run();
+  act(() => { service.refuseClose(); });
+  expect(document.querySelector('.toast')).toHaveTextContent('O Griddo fica aberto até o iPhone terminar');
+});
+
 test('says that it did not open, and tries again', async () => {
   const service = new FakeService({ settings: fails('app.unreachable'), about: ABOUT, ai: AI, devices: [] });
   await run();

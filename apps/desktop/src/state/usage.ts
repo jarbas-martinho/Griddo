@@ -89,11 +89,14 @@ export function today(): string {
 
 /** Answers "Do you still use it?". The same answer again takes it back. */
 export async function mark(bundleId: string, answer: 'yes' | 'no'): Promise<void> {
-  const { [bundleId]: old, ...others } = get().usage.marks;
-  const again = old === answer;
+  const again = get().usage.marks[bundleId] === answer;
   try {
     await keep({ [bundleId]: again ? null : answer === 'yes' ? { type: 'on', date: today() } : { type: 'never' } });
-    patch('usage', { marks: again ? others : { ...others, [bundleId]: answer } });
+    // Other answers may have been given in the meantime.
+    patch('usage', ({ marks }): Partial<Usage> => {
+      const others = Object.fromEntries(Object.entries(marks).filter(([id]) => id !== bundleId));
+      return { marks: again ? others : { ...others, [bundleId]: answer } };
+    });
   } catch (problem) {
     complain(problem as ServiceError);
   }

@@ -108,6 +108,16 @@ describe('answers by hand', () => {
     vi.useRealTimers();
   });
 
+  test('are all kept when they come faster than the iPhone answers', async () => {
+    const answers: (() => void)[] = [];
+    service.answers.setLastUses = () => new Promise((resolve) => { answers.push(() => { resolve([]); }); });
+    const marking = [mark('com.example.mail', 'no'), mark('com.example.maps', 'yes')];
+    await settle();
+    for (const answer of answers) answer();
+    await Promise.all(marking);
+    expect(get().usage.marks).toEqual({ 'com.example.mail': 'no', 'com.example.maps': 'yes' });
+  });
+
   test('that could not be kept say so', async () => {
     service.answers.setLastUses = fails('service.noIphone');
     await mark('com.example.mail', 'yes');

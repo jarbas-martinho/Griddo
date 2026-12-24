@@ -1,0 +1,80 @@
+//! Choosing an AI.
+
+#![allow(clippy::unwrap_used)]
+
+use griddo_ai::{AiError, AiSettings, ApiKey, connect, provider, providers};
+
+fn with_address(address: &str) -> AiSettings {
+    let mut settings = AiSettings {
+        provider: "other".into(),
+        ..AiSettings::default()
+    };
+    let address = (settings.provider.clone(), address.to_owned());
+    settings.addresses = [address].into();
+    settings
+}
+
+#[test]
+fn every_provider_has_what_the_settings_need() {
+    for provider in providers() {
+        let settings = AiSettings::default();
+        if provider.id == "other" {
+            assert_eq!(settings.address(provider), Err(AiError::BadAddress));
+        } else {
+            assert!(provider.name.is_some());
+            assert!(settings.address(provider).is_ok(), "{}", provider.id);
+            assert_eq!(provider.key_page.is_some(), provider.needs_key);
+        }
+    }
+    assert_eq!(AiSettings::default().provider, "anthropic");
+    assert!(matches!(provider("x"), Err(AiError::UnknownProvider(_))));
+}
+
+#[test]
+fn asks_for_a_key_only_when_it_is_needed() {
+    let mut settings = AiSettings::default();
+    assert_eq!(connect(&settings, None).unwrap_err(), AiError::NoKey);
+    let key = ApiKey::new(" sk-123\n").unwrap();
+    assert!(connect(&settings, Some(&key)).is_ok());
+
+    settings.provider = "ollama".into();
+    assert!(connect(&settings, None).is_ok());
+    assert_eq!(ApiKey::new("  "), None);
+}
+
+#[test]
+fn accepts_plain_http_only_nearby() {
+    let other = provider("other").unwrap();
+    for good in [
+        "https://ai.example.com/v1/",
+        "http://localhost:1234/v1",
+        "http://127.0.0.1:8080",
+        "http://192.168.0.10:11434/v1",
+        "http://computador.local/v1",
+        "http://[::1]:8080",
+    ] {
+        let address = with_address(good).address(other).unwrap();
+        assert_eq!(address, good.trim_end_matches('/'));
+    }
+    for insecure in ["http://ai.example.com/v1", "http://8.8.8.8/v1"] {
+        let address = with_address(insecure).address(other);
+        assert_eq!(address, Err(AiError::InsecureAddress));
+    }
+    for bad in ["", "ai.example.com", "file:///etc/passwd", "ftp://a.b"] {
+        let address = with_address(bad).address(other);
+        assert_eq!(address, Err(AiError::BadAddress), "{bad}");
+    }
+}
+
+#[test]
+fn never_prints_the_key() {
+    let key = ApiKey::new("sk-secret").unwrap();
+    let assistant = connect(&AiSettings::default(), Some(&key)).unwrap();
+    let mut settings = with_address("https://ai.example.com/v1");
+    let other = connect(&settings, Some(&key)).unwrap();
+    settings.models = [("other".into(), "m".into())].into();
+
+    let printed = format!("{key:?} {assistant:?} {other:?} {settings:?}");
+
+    assert!(!printed.contains("secret"), "{printed}");
+}

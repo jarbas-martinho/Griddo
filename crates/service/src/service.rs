@@ -4,7 +4,7 @@ use std::{
     collections::BTreeMap,
     fmt,
     ops::ControlFlow,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, PoisonError, RwLock,
         atomic::{AtomicBool, Ordering},
@@ -100,6 +100,8 @@ pub struct Service {
     pub(crate) given_up: Notify,
     /// Whether the person asked the removal going on to stop.
     enough_removed: AtomicBool,
+    /// Whether a write or a removal is going on.
+    changing: AtomicBool,
 }
 
 impl fmt::Debug for Service {
@@ -125,12 +127,23 @@ impl Service {
             events: broadcast::channel(EVENTS).0,
             given_up: Notify::new(),
             enough_removed: AtomicBool::new(false),
+            changing: AtomicBool::new(false),
         }
     }
 
     /// News of the requests that take long.
     pub fn events(&self) -> broadcast::Receiver<Event> {
         self.events.subscribe()
+    }
+
+    /// Whether a write or a removal is going on, which is no time to end the program.
+    pub fn is_changing(&self) -> bool {
+        self.changing.load(Ordering::SeqCst)
+    }
+
+    /// Where the copies of the screens of every iPhone are. It appears with the first copy.
+    pub fn copies_folder(&self) -> &Path {
+        self.copies.root()
     }
 
     /// Nobody may be listening, and that is fine.
@@ -340,8 +353,10 @@ impl Service {
         let patience = self.chosen().patience;
         let progress = |step| self.tell(Event::Write { step });
         let iphone = work.iphone.clone();
+        let change = Change::begin(&self.changing);
         let report =
             write::write(&*iphone, &self.copies, approved, patience, now(), &progress).await;
+        drop(change);
         if matches!(report, Err(WriteError::Unconfirmed { .. })) {
             // It may be done already, so the same yes is not good for a second time.
             work.proposal = None;
@@ -521,7 +536,9 @@ impl Service {
             ControlFlow::Continue(())
         };
         let iphone = work.iphone.clone();
+        let change = Change::begin(&self.changing);
         let report = removal::remove(&*iphone, &self.copies, approved, now(), &progress).await?;
+        drop(change);
         let home = self.read_again(&mut work).await;
         Ok(Removed {
             apps: report.apps,
@@ -571,6 +588,23 @@ impl Service {
             work.plan = None;
         }
         Ok(settings)
+    }
+}
+
+/// Marks a write or a removal while it goes on, however it ends. They wait for one another, so
+/// there is never more than one.
+struct Change<'a>(&'a AtomicBool);
+
+impl<'a> Change<'a> {
+    fn begin(changing: &'a AtomicBool) -> Self {
+        changing.store(true, Ordering::SeqCst);
+        Self(changing)
+    }
+}
+
+impl Drop for Change<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
     }
 }
 

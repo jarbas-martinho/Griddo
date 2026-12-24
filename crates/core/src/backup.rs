@@ -170,6 +170,10 @@ impl BackupStore {
         Self { root: root.into() }
     }
 
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Folder with the copies of one iPhone.
     ///
     /// Its name is a fingerprint, so that the identifier of the iPhone is not on the disk.

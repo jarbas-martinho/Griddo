@@ -17,9 +17,12 @@
       "com.google.Authenticator", "com.lastpass.ilastpass", "com.microsoft.azureauthenticator"
     ],
     "words": [
-      "1password", "2fa", "authenticator", "authy", "autenticador", "bitwarden", "certificado",
-      "dashlane", "itoken", "keepass", "keeper", "lastpass", "okta", "otp", "password",
-      "passwords", "senha", "senhas", "strongbox", "token", "vault", "yubico"
+      "1password", "2 etapas", "2 factor", "2 fatores", "2 step", "2fa", "autenticação",
+      "autenticador", "authentication", "authenticator", "authy", "bitwarden", "certificado",
+      "dashlane", "dois fatores", "duas etapas", "duplo fator", "hotp", "itoken", "keepass",
+      "keeper", "lastpass", "mfa", "okta", "otp", "password", "passwords", "segundo fator",
+      "senha", "senhas", "strongbox", "token", "tokens", "totp", "two factor", "two step", "vault",
+      "yubico"
     ]
   },
   "message": {

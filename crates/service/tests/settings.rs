@@ -115,6 +115,23 @@ async fn tells_when_the_file_could_not_be_used() {
     assert!(lost(&service).await);
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn only_the_owner_can_read_the_settings() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let desk = Desk::new();
+    let folder = desk.folder.path().join("griddo");
+    let iphone = [desk.iphone.clone()];
+    let service = common::service(&folder, desk.vault.clone(), iphone);
+    let mode = |path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+
+    service.save_settings(Settings::default()).await.unwrap();
+
+    assert_eq!(mode(folder.join("settings.json")), 0o600);
+    assert_eq!(mode(folder), 0o700);
+}
+
 #[tokio::test]
 async fn a_file_of_an_older_version_keeps_what_it_has() {
     let desk = Desk::new();

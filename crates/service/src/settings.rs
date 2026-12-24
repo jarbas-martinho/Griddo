@@ -233,10 +233,20 @@ impl SettingsFile {
 
     fn replace(&self, settings: &Settings) -> io::Result<()> {
         let mut unread = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
-        fs::create_dir_all(&self.folder)?;
+        // Only the owner can open them, where the system has such a thing.
+        let mut folder = fs::DirBuilder::new();
+        folder.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut folder, 0o700);
+        folder.create(&self.folder)?;
+
         let path = self.folder.join("settings.json");
         let new = self.folder.join("settings.new.json");
-        let mut file = fs::File::create(&new)?;
+        let mut file = fs::OpenOptions::new();
+        file.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut file, 0o600);
+        let mut file = file.open(&new)?;
         file.write_all(&serde_json::to_vec_pretty(settings)?)?;
         // Without this, some systems could keep the new name and not what is in the file.
         file.sync_all()?;

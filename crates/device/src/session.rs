@@ -197,7 +197,8 @@ impl DeviceSession for UsbSession {
             Ok(Condition {
                 battery_percent: battery.filter(|percent| *percent <= 100),
                 total_bytes: ask_number(&mut lockdown, STORAGE, "TotalDiskCapacity").await?,
-                free_bytes: ask_number(&mut lockdown, STORAGE, "TotalDataAvailable").await?,
+                // `TotalDataAvailable` also counts what iOS could erase by itself.
+                free_bytes: ask_number(&mut lockdown, STORAGE, "AmountDataAvailable").await?,
             })
         })
         .await

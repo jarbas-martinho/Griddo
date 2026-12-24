@@ -154,6 +154,22 @@ async fn says_when_an_app_has_no_icon() {
     assert_eq!(error.unwrap_err().code(), "device.unexpectedReply");
 }
 
+#[tokio::test]
+async fn takes_a_picture_of_the_first_screen() {
+    let usb = FakeUsb::start().await;
+
+    let picture = session(&usb).await.first_screen_png().await;
+
+    assert_eq!(picture, Ok(Some(b"png of the first screen".to_vec())));
+}
+
+#[tokio::test]
+async fn goes_without_a_picture_that_the_iphone_does_not_give() {
+    let usb = FakeUsb::with(|phone| phone.first_screen = None).await;
+
+    assert_eq!(session(&usb).await.first_screen_png().await, Ok(None));
+}
+
 // ---------------------------------------------------------------- the connection
 
 #[tokio::test]

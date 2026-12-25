@@ -80,7 +80,7 @@ async fn opening_an_iphone_shows_its_screens() {
 
     let home = desk.connect().await;
 
-    assert_eq!(home.device.name, "iPhone de demonstração");
+    assert_eq!(home.device.name, "iPhone Demo");
     assert_eq!(home.draft.layout.pages.len(), 5);
     assert!(!home.draft.changed && !home.draft.can_undo && !home.draft.can_redo);
     assert_eq!(home.now.layout, home.draft.layout);

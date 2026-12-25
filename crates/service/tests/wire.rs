@@ -29,7 +29,7 @@ async fn requests_and_replies_travel_as_json() {
     let draft = desk.service.answer(edit).await.unwrap();
     let nothing = desk.service.answer(plain("disconnect")).await.unwrap();
 
-    assert_eq!(home["device"]["name"], "iPhone de demonstração");
+    assert_eq!(home["device"]["name"], "iPhone Demo");
     assert_eq!(home["draft"]["changed"], false);
     assert_eq!(draft["canUndo"], true);
     assert_eq!(nothing, Value::Null);

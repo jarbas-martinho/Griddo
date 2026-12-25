@@ -262,7 +262,7 @@ async fn shows_all_that_will_be_sent_before_sending() {
     assert!(preview.text.contains("Waze") && preview.text.contains("Trabalho com vendas"));
     let everything = serde_json::to_string(&preview).unwrap();
     assert!(!everything.contains("SIMULATED-DEMO"));
-    assert!(!everything.contains("iPhone de demonstração"));
+    assert!(!everything.contains("iPhone Demo"));
     assert!(!everything.contains(WAZE));
 }
 

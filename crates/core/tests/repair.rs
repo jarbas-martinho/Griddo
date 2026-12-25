@@ -133,6 +133,25 @@ fn folders_get_a_name_an_id_and_the_right_pages() {
 }
 
 #[test]
+fn what_does_not_fit_in_a_folder_stays_out_of_it() {
+    let mut lists = vec![vec![]];
+    lists.extend(apps("a", 137).chunks(24).map(<[Value]>::to_vec));
+    let snapshot = Snapshot::from_raw(&state(lists));
+    let names: Vec<String> = (0..137).map(|n| format!("a{n}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let layout = Layout {
+        dock: vec![],
+        pages: vec![vec![new_folder("new:1", "Cheia", &[&names])]],
+    };
+
+    let layout = fixed(&snapshot, &layout);
+
+    let folder = layout.folders().next().unwrap();
+    assert_eq!(folder.pages.len(), 15);
+    assert_eq!(layout.pages[0][1..], [entry("a135"), entry("a136")]);
+}
+
+#[test]
 fn a_crowded_screen_gives_the_rest_to_the_next_with_room() {
     let snapshot = Snapshot::from_raw(&state(vec![vec![], apps("a", 24), apps("b", 5)]));
     let mut layout = snapshot.layout().clone();

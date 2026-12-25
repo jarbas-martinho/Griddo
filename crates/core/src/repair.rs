@@ -136,8 +136,11 @@ impl Repair<'_> {
         let (widgets, apps): (Vec<_>, Vec<_>) =
             items.into_iter().partition(|id| self.is_widget(id));
         folder.pages = self.grid.folder_pages(&apps);
+        let most = usize::from(self.grid.folder_max_pages).min(folder.pages.len());
+        let too_many = folder.pages.split_off(most).concat();
+        let outside = widgets.into_iter().chain(too_many);
         self.waiting
-            .extend(widgets.into_iter().map(|id| (screen, Entry::item(id))));
+            .extend(outside.map(|id| (screen, Entry::item(id))));
     }
 
     fn fix_dock(&mut self) {

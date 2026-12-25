@@ -342,6 +342,32 @@ fn a_folder_that_lost_everything_to_the_wishes_takes_no_place() {
 }
 
 #[test]
+fn more_apps_of_a_subject_than_a_folder_holds_are_organized_too() {
+    let mut lists = vec![vec![]];
+    lists.extend(apps("zq", 170).chunks(24).map(<[Value]>::to_vec));
+    lists[2].truncate(16);
+    lists[2].push(widget("W", "a", "a", "medium"));
+    let read = Snapshot::from_raw(&state(lists));
+    let wishes = Wishes::default();
+
+    let layout = suggested(&read, &wishes);
+
+    let folder = layout.folders().next().unwrap();
+    assert_eq!(folder.pages.concat().len(), 135);
+    assert_eq!(screen_of_each_widget(&read, &layout), [1]);
+    let again = Snapshot::from_raw(&read.compose(&layout).unwrap());
+    let grid = GridSpec::default();
+    for keep_folders in [false, true] {
+        let options = OrganizeOptions {
+            keep_folders,
+            ..OrganizeOptions::default()
+        };
+        let layout = organize(&again, &[], &grid, &wishes, &options, Language::PtBr).unwrap();
+        assert_eq!(&as_listed(&layout, &again, &grid), again.layout());
+    }
+}
+
+#[test]
 fn what_this_version_does_not_know_gets_a_screen_of_its_own() {
     let strange = dict([
         ("displayName", text("Novidade")),

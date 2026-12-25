@@ -25,8 +25,8 @@ const OLD_MS = 250;
 
 let before: Before | null = null;
 /**
- * Key of what the keyboard was on, and of what was inside when it was a folder, which may be taken apart. What changes
- * its screen is drawn again, and would lose the focus.
+ * Key of what the keyboard was on, and of what gets it when that is gone. What changes its screen is drawn again, and
+ * would lose the focus.
  */
 let held: string[] = [];
 const running = new Map<string, Animation>();
@@ -37,9 +37,21 @@ const homesOf = (layout: Layout) => new Map(foldersOf(layout).flatMap(({ id, pag
 const center = (box: DOMRect) => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
 
 /** Remembers where everything is, just before the screens change. */
+/** For a folder, which may be taken apart, what is inside it. For something in one, what is after it on its page, and then what is before it. */
+function nextTo(key: string, layout: Layout): string[] {
+  for (const { id, pages } of foldersOf(layout)) {
+    const keys = pages.map((items) => items.map(itemKey));
+    if (folderKey(id) === key) return keys.flat();
+    const near = keys.slice(0, keys.findIndex((items) => items.includes(key)) + 1).flat();
+    const at = near.indexOf(key);
+    if (at >= 0) return [...near.slice(at + 1), ...near.slice(0, at).reverse()];
+  }
+  return [];
+}
+
 export function capture(layout: Layout, motion: Motion = {}): void {
   const key = document.activeElement?.closest<HTMLElement>('.board [data-item]')?.dataset.item;
-  if (key) held = [key, ...foldersOf(layout).filter(({ id }) => folderKey(id) === key).flatMap(({ pages }) => pages.flat().map(itemKey))];
+  if (key) held = [key, ...nextTo(key, layout)];
   if (still() || (before && performance.now() - before.at < OLD_MS)) return;
   before = { boxes: new Map(), homes: homesOf(layout), motion, at: performance.now() };
   for (const element of boxes()) {

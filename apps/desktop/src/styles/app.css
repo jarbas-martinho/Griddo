@@ -1013,6 +1013,7 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   color: #d5e2ff;
 }
 .folder-dots button:hover, .folder-dots .is-on { color: #fff; background: rgba(255, 255, 255, .16); }
+.folder-dots .is-hot { color: #fff; box-shadow: inset 0 0 0 2px #fff; }
 .folder-foot {
   display: flex;
   align-items: center;

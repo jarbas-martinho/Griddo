@@ -7,7 +7,7 @@ import { closeToast } from '../state/messages';
 import { get, patch, type State, type Target } from '../state/store';
 import { aimAtDock, aimAtFolder, aimAtScreen, clamp } from './aim';
 import { capture } from './flip';
-import { scrollToScreen } from './scroll';
+import { scrollToPage, scrollToScreen } from './scroll';
 
 /** How far the mouse goes before a press becomes a drag, in pixels. */
 const START = 5;
@@ -174,6 +174,10 @@ function underPointer({ keys, foldable }: Carry): Target | null {
 
   if (folder) {
     if (over(document.querySelector('.folder-view'), MARGIN.folder)) {
+      for (const [page, element] of document.querySelectorAll('.folder-dots button').entries()) {
+        // Its last cell, because what goes after a full page goes on to the next one.
+        if (over(element, 0)) return aimAtFolder(folder, page, { x: grid.folderColumns, y: grid.folderRows }, grid);
+      }
       const pages = [...document.querySelectorAll('.folder-page')];
       for (const [page, element] of pages.entries()) {
         const box = over(element, MARGIN.page);
@@ -221,8 +225,10 @@ function aim(): void {
   const wait = target?.type === 'folder' ? REST_MS.folder : target?.type === 'insert' ? REST_MS.insert : 0;
   rest = window.setTimeout(() => {
     void show(mine, target);
-    if (target?.type !== 'chip') return;
-    rest = window.setTimeout(() => { scrollToScreen(target.screen); }, REST_MS.chip);
+    rest = window.setTimeout(() => {
+      if (target?.type === 'chip') scrollToScreen(target.screen);
+      else if (target?.type === 'inside') scrollToPage(target.page);
+    }, REST_MS.chip);
   }, wait);
 }
 

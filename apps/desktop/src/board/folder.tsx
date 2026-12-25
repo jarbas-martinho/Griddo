@@ -7,10 +7,10 @@ import { canEdit, nudge, renameFolder, shown, ungroup } from '../state/draft';
 import { folderKey, foldersOf, itemKey } from '../state/layout';
 import { get, patch, useApp, useTexts } from '../state/store';
 import { pressOn } from './drag';
-import { still } from './flip';
 import { elementOf, focusToward } from './focus';
 import { ARROWS, openMenu, openMenuBeside, withCommand } from './item';
 
+import { scrollToPage } from './scroll';
 const NAME_LENGTH = 24;
 
 const closeFolder = () => { patch('board', { folder: null, renaming: false }); };
@@ -56,13 +56,12 @@ function FolderPages({ folder }: { folder: Folder }) {
   const row = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(0);
   const { pages } = folder;
+  /** The page where what is being carried would go. */
+  const aim = useApp(({ board: { drag } }) => (drag?.target?.type === 'inside' ? drag.target.page : seen));
   const look = () => {
     const { scrollLeft = 0, scrollWidth = 0, clientWidth = 0 } = row.current ?? {};
     const step = (scrollWidth - clientWidth) / Math.max(1, pages.length - 1);
     setSeen(step > 0 ? Math.round(scrollLeft / step) : 0);
-  };
-  const show = (page: number) => {
-    row.current?.children[page]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: still() ? 'auto' : 'smooth' });
   };
   return (
     <>
@@ -75,8 +74,8 @@ function FolderPages({ folder }: { folder: Folder }) {
         <div className="folder-dots">
           {pages.map((_, page) => (
             <button
-              key={page} type="button" className={cx(page === seen && 'is-on')} aria-current={page === seen ? 'true' : undefined}
-              aria-label={t('scr.folderPg', { n: page + 1, t: pages.length })} onClick={() => { show(page); }}
+              key={page} type="button" className={cx(page === seen ? 'is-on' : page === aim && 'is-hot')} aria-current={page === seen ? 'true' : undefined}
+              aria-label={t('scr.folderPg', { n: page + 1, t: pages.length })} onClick={() => { scrollToPage(page); }}
             >
               {page + 1}
             </button>

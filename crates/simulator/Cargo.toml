@@ -1,0 +1,25 @@
+[package]
+name = "griddo-simulator"
+description = "An iPhone made up in memory, to use and test Griddo without a device"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+griddo-core.workspace = true
+plist.workspace = true
+png.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["time"] }
+
+[dev-dependencies]
+griddo-core = { workspace = true, features = ["test-support"] }
+pretty_assertions.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

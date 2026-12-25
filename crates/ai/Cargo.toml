@@ -1,0 +1,37 @@
+[package]
+name = "griddo-ai"
+description = "Organizes home screens with the AI that each person chooses, using their own key"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Generates the TypeScript types used by the interface.
+ts = ["dep:ts-rs", "griddo-core/ts"]
+
+[dependencies]
+anthropic.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+griddo-core.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["time"] }
+ts-rs = { workspace = true, optional = true }
+url.workspace = true
+
+[dev-dependencies]
+anthropic = { workspace = true, features = ["test-util"] }
+griddo-simulator.workspace = true
+plist.workspace = true
+pretty_assertions.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+wiremock.workspace = true
+
+[lints]
+workspace = true

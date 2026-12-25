@@ -1,0 +1,36 @@
+[package]
+name = "griddo-core"
+description = "Home screen model and safety rules of Griddo, with no access to a real iPhone"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Generates the TypeScript types used by the interface.
+ts = ["dep:ts-rs"]
+# Lets the crates that implement the device contract test themselves without the full flow.
+test-support = []
+
+[dependencies]
+async-trait.workspace = true
+plist.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["time"] }
+ts-rs = { workspace = true, optional = true }
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+griddo-simulator.workspace = true
+pretty_assertions.workspace = true
+proptest.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

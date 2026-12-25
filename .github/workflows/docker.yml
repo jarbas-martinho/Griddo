@@ -1,0 +1,55 @@
+# What the documents tell a new person to run first: the interface with Docker Compose, and the checks
+# inside an image. The code is already checked by ci.yml, so this one only looks at the way there.
+name: Docker
+
+on:
+  pull_request:
+    paths:
+      - .dockerignore
+      - .github/workflows/docker.yml
+      - compose.yaml
+      - Dockerfile
+  schedule:
+    - cron: "47 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  compose:
+    name: The interface with Docker Compose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: The page opens
+        run: curl --fail --silent --show-error http://127.0.0.1:5173/ | grep '<div id="root">'
+      # Through the interface, as the page does.
+      - name: The service answers to the page
+        run: |
+          curl --fail --silent --show-error --json '{"type":"devices"}' http://127.0.0.1:5173/api/check/call |
+            grep 'iPhone de teste'
+      - run: docker compose logs
+        if: failure()
+
+  checks:
+    name: The checks inside an image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build --target checks .

@@ -1,0 +1,31 @@
+name: I tested it / Eu testei
+description: Tell us how it went with an iPhone, an AI provider or a screen reader. / Conte como foi com um iPhone, um provedor de IA ou um leitor de tela.
+body:
+  - type: dropdown
+    id: system
+    attributes:
+      label: Where / Onde
+      options: [Browser demo / Demonstração no navegador, Windows, Linux, macOS]
+    validations:
+      required: true
+  - type: input
+    id: with
+    attributes:
+      label: Tested with / Testado com
+      description: iPhone model and iOS version, AI provider and model, or screen reader. / Modelo do iPhone e versão do iOS, provedor e modelo de IA, ou leitor de tela.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What you did and how it went / O que você fez e como foi
+      description: It is just as useful when everything works. / Também ajuda quando tudo funciona.
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Personal data / Dados pessoais
+      options:
+        - label: There is no data from a real iPhone here (screenshots, app lists, names, identifiers). / Não há dados de um iPhone real aqui (prints, listas de apps, nomes, identificadores).
+          required: true

@@ -1,0 +1,260 @@
+import { useStore } from 'zustand';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+import { preferredLanguage, translator, type Translator } from '../i18n';
+import type { ServiceError } from '../service';
+import type {
+  About, AiPreview, AiView, BackupLook, BackupsView, CleanupApp, Condition, DetectedDevice, Home, ItemView, Layout, PlanView, ProposalView,
+  LastUse, ModelChoice, RemovalStep, Removed, ScreensView, Settings, UsageReading, UsedApp, Wishes, Written, WriteStep,
+} from '../service/types';
+
+export const STEPS = ['connect', 'copy', 'usage', 'clean', 'screens', 'write'] as const;
+export const EXTRA = ['copies', 'settings', 'help'] as const;
+export type StepId = (typeof STEPS)[number] | (typeof EXTRA)[number];
+
+/** How far the computer got with the iPhone on the cable. */
+export type Link =
+  | { type: 'searching'; problem: ServiceError | null }
+  | { type: 'choosing'; devices: DetectedDevice[] }
+  | { type: 'locked'; device: DetectedDevice }
+  /** The iPhone has to trust this computer. It only asks its owner after the person says so here. */
+  | { type: 'asking'; device: DetectedDevice; asked: boolean }
+  | { type: 'opening'; device: DetectedDevice }
+  | { type: 'failed'; device: DetectedDevice; problem: ServiceError }
+  | { type: 'open' };
+
+/** What the item under the pointer would become part of. */
+export type Target =
+  | { type: 'insert'; place: number | 'dock'; index: number }
+  | { type: 'folder'; key: string }
+  | { type: 'inside'; folder: string; page: number; index: number }
+  | { type: 'new' }
+  | { type: 'chip'; screen: number }
+  | { type: 'full'; place: number | 'dock' | 'new'; why: string };
+
+export interface Drag {
+  /** Keys of what is being carried. The first one is under the pointer. */
+  keys: string[];
+  target: Target | null;
+  /** How the screens would be. The carried things show as gaps. */
+  preview: ScreensView | null;
+  unit: number;
+  width: number;
+  height: number;
+}
+
+export interface Board {
+  view: 'draft' | 'now';
+  zoom: number;
+  find: string;
+  folder: string | null;
+  /** Whether the name of the open folder is being written. */
+  renaming: boolean;
+  picked: string[];
+  menu: { keys: string[]; screen: number | null; x: number; y: number } | null;
+  drag: Drag | null;
+  /** Key of the one that the keyboard goes to. */
+  focus: string | null;
+}
+
+export interface Picture {
+  id: string;
+  name: string;
+  base64: string;
+  /** Ready to be drawn. */
+  source: string;
+}
+
+/** What the AI read. The person may correct a date, or take it out. */
+export type Reading = Omit<UsageReading, 'apps'> & { apps: (Omit<UsedApp, 'lastUse'> & { lastUse: LastUse | null })[] };
+
+export interface Usage {
+  /** `check` waits for the person to look at what the AI read, and `answers` is for the questions. */
+  state: 'start' | 'pictures' | 'reading' | 'check' | 'answers';
+  pictures: Picture[];
+  /** Whether more of them are on the way to the table. */
+  adding: boolean;
+  /** Whether what the person takes on the iPhone arrives by itself. */
+  watching: boolean;
+  /** What already arrived that way, with the ones that the person took out. */
+  taken: string[];
+  read: Reading | null;
+  /** The dates that the person changed, which another reading does not undo. */
+  fixed: Record<string, LastUse | null>;
+  problem: ServiceError | null;
+  /** Answers given by hand to "Do you still use it?". */
+  marks: Record<string, 'yes' | 'no'>;
+}
+
+export type CleanSort = 'name' | 'subject' | 'size' | 'last';
+
+export interface Clean {
+  /** Put on the list by the person, whether checked or not. */
+  listed: string[];
+  /** Checked by the person, whatever the date says. */
+  on: string[];
+  /** Unchecked by the person, and never checked again by itself. */
+  off: string[];
+  sort: CleanSort;
+  down: boolean;
+  /** What each app took up when the person chose the order. */
+  sizes: Record<string, number>;
+  state: 'list' | 'running' | 'done';
+  plan: PlanView | null;
+  /** What was known about the apps of the plan, and the space before it. After the removal the iPhone no longer tells. */
+  queue: CleanupApp[];
+  space: Condition | null;
+  step: RemovalStep | null;
+  stopping: boolean;
+  problem: ServiceError | null;
+  result: Removed | null;
+  /** Whether something already left this iPhone since it was opened. */
+  cleaned: boolean;
+}
+
+export interface Suggestion {
+  by: 'rules' | 'ai';
+  /** What the person asks for, in their own words. */
+  words: string;
+  /** `ready` means that it is on the board, waiting to be kept or dropped. */
+  state: 'idle' | 'thinking' | 'ready' | 'failed';
+  problem: ServiceError | null;
+  /** What the AI says that it did. */
+  summary: string;
+  /** What the AI left out, which went to the end. */
+  forgotten: string[];
+  /** The draft from before, or `null` when nothing changed. */
+  before: Layout | null;
+  /** Everything that the AI would get, for the person to read. */
+  sent: AiPreview | null;
+}
+
+export interface Writing {
+  /** Whether the draft came from a copy. */
+  job: 'apply' | 'restore';
+  /** Whether the copy put one more step in the draft, to be undone if the person gives up. */
+  undoable: boolean;
+  /** Whether the copy takes the place of changes that were in the draft and never got to the iPhone. */
+  replaces: boolean;
+  state: 'checking' | 'review' | 'running' | 'done' | 'failed';
+  /** What would be written. Without one after the check, there is nothing to write or there is a problem. */
+  proposal: ProposalView | null;
+  step: WriteStep | null;
+  problem: ServiceError | null;
+  /** `null` in the end means that the iPhone already had the screens, or that they arrived without an answer. */
+  result: Written | null;
+  /** What reading the iPhone told about screens that were sent and got no answer. */
+  arrived: 'all' | 'part' | 'none' | null;
+  /** The copy with the screens from before the write. */
+  before: string | null;
+  /** Whether the screens show as a list. */
+  list: boolean;
+  /** Whether what came back from the App Library is in a folder of the draft, on the way to be written. */
+  grouped: boolean;
+  /** Whether something was written on this iPhone since it was opened. */
+  written: boolean;
+}
+
+export interface Copies {
+  view: BackupsView | null;
+  picked: string | null;
+  /** What each copy would give, or why it cannot be read. It is `null` while the answer is on its way. */
+  looks: Record<string, BackupLook | ServiceError | null>;
+  /** Why there is no list. */
+  problem: ServiceError | null;
+  /** Whether a copy is being made, which takes a while. Asking again would make another one. */
+  saving: boolean;
+}
+
+export interface Toast {
+  id: number;
+  text: string;
+  action: { label: string; run: () => void } | null;
+}
+
+export type DialogId = 'key' | 'clean' | 'sent' | 'licenses';
+
+/** Everything about one iPhone. It starts again when another one is opened. */
+export interface OneIphone {
+  home: Home | null;
+  items: Record<string, ItemView>;
+  condition: Condition | null;
+  /** The installed apps, as candidates to leave. */
+  apps: CleanupApp[] | null;
+  /** Whether the size of what is inside of the apps is still being asked for. */
+  measuring: boolean;
+  wishes: Wishes;
+  /** What the person works with, in their own words. */
+  work: string;
+  /** Whether the person said that there is a complete backup of the iPhone, which Griddo does not make. */
+  fullBackup: boolean;
+  board: Board;
+  usage: Usage;
+  clean: Clean;
+  suggestion: Suggestion;
+  writing: Writing;
+  copies: Copies;
+}
+
+export interface State extends OneIphone {
+  about: About;
+  settings: Settings;
+  ai: AiView;
+  /** The models of the provider in use, once it was asked. */
+  models: ModelChoice[] | null;
+  /** The keys that last until the program closes, because the person did not want them kept. */
+  passing: string[];
+  step: StepId;
+  link: Link;
+  dialog: DialogId | null;
+  toast: Toast | null;
+  /** Read aloud by screen readers. */
+  spoken: string;
+}
+
+/** What has to be known before anything is drawn. */
+export type Boot = Pick<State, 'about' | 'settings' | 'ai'>;
+
+const BOARD: Board = { view: 'draft', zoom: 1, find: '', folder: null, renaming: false, picked: [], menu: null, drag: null, focus: null };
+const USAGE: Usage = { state: 'start', pictures: [], adding: false, watching: false, taken: [], read: null, fixed: {}, problem: null, marks: {} };
+export const CLEAN: Clean = { listed: [], on: [], off: [], sort: 'last', down: true, sizes: {}, state: 'list', plan: null, queue: [], space: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
+export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', problem: null, summary: '', forgotten: [], before: null, sent: null };
+export const WRITING: Writing = { job: 'apply', undoable: false, replaces: false, state: 'review', proposal: null, step: null, problem: null, result: null, arrived: null, before: null, list: false, grouped: false, written: false };
+const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null, saving: false };
+
+export const noIphone = (ai: AiView): OneIphone => ({
+  home: null, items: {}, condition: null, apps: null, measuring: false, wishes: { dock: [], daily: [], work: [] }, work: '', fullBackup: false,
+  board: BOARD, usage: USAGE, clean: CLEAN, suggestion: { ...SUGGESTION, by: ai.ready ? 'ai' : 'rules' }, writing: WRITING, copies: COPIES,
+});
+
+let store: StoreApi<State> | undefined;
+
+/** Starts the state. It happens once, or once for each test. */
+export function open(boot: Boot): void {
+  store = createStore<State>(() => ({
+    ...boot, ...noIphone(boot.ai), models: null, passing: [], step: 'connect', link: { type: 'searching', problem: null }, dialog: null, toast: null, spoken: '',
+  }));
+}
+
+function opened(): StoreApi<State> {
+  if (!store) throw new Error('the state was not started');
+  return store;
+}
+
+export const get = (): State => opened().getState();
+export const set = (change: Partial<State> | ((state: State) => Partial<State>)): void => opened().setState(change);
+
+type Part = 'board' | 'usage' | 'clean' | 'suggestion' | 'writing' | 'copies' | 'wishes';
+
+/** Changes some fields of one part of the state. */
+export function patch<P extends Part>(part: P, change: Partial<State[P]> | ((value: State[P]) => Partial<State[P]>)): void {
+  set((state) => ({ [part]: { ...state[part], ...(typeof change === 'function' ? change(state[part]) : change) } }));
+}
+
+export const useApp = <T>(select: (state: State) => T): T => useStore(opened(), select);
+
+const words = ({ settings }: State): Translator => translator(settings.language ?? preferredLanguage(navigator.languages));
+
+/** The texts in the language of the person, for a component. */
+export const useTexts = (): Translator => useApp(words);
+/** The same, outside of a component. */
+export const texts = (): Translator => words(get());

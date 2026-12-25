@@ -1,0 +1,166 @@
+[
+  {
+    "id": "work",
+    "names": { "pt-BR": "Trabalho", "en-US": "Work" },
+    "genres": [6000],
+    "bundleIds": [
+      "com.linkedin.LinkedIn", "com.microsoft.Office.Outlook", "com.microsoft.skype.teams",
+      "com.tinyspeck.chatlyio", "us.zoom.videomeetings"
+    ]
+  },
+  {
+    "id": "ai",
+    "names": { "pt-BR": "IA", "en-US": "AI" },
+    "bundleIds": ["com.anthropic.claude", "com.google.gemini", "com.openai.chat"],
+    "words": ["chatgpt", "claude", "copilot", "deepseek", "gemini", "grok", "perplexity"]
+  },
+  {
+    "id": "documents",
+    "names": { "pt-BR": "Documentos", "en-US": "Documents" },
+    "words": [
+      "carteira de trabalho", "carteira digital", "cnh", "ctps", "documento", "documentos",
+      "e título", "gov", "governo", "inss", "passaporte", "passport", "receita federal"
+    ]
+  },
+  {
+    "id": "finance",
+    "names": { "pt-BR": "Finanças", "en-US": "Finance" },
+    "genres": [6015],
+    "bundleIds": ["com.apple.Passbook", "com.apple.stocks", "com.paypal.PPClient"],
+    "words": [
+      "banco", "bank", "bradesco", "caixa", "itaú", "mercado pago", "nubank", "pagbank",
+      "picpay", "santander", "sicoob", "sicredi"
+    ]
+  },
+  {
+    "id": "messages",
+    "names": { "pt-BR": "Conversas", "en-US": "Chats" },
+    "bundleIds": [
+      "com.apple.MobileSMS", "com.apple.facetime", "com.apple.mobilemail",
+      "com.apple.mobilephone", "com.facebook.Messenger", "com.google.Gmail",
+      "com.hammerandchisel.discord", "net.whatsapp.WhatsApp", "net.whatsapp.WhatsAppSMB",
+      "org.whispersystems.signal", "ph.telegra.Telegraph"
+    ],
+    "words": ["messenger", "signal", "telegram", "viber", "wechat", "whatsapp"]
+  },
+  {
+    "id": "social",
+    "names": { "pt-BR": "Social", "en-US": "Social" },
+    "genres": [6005],
+    "bundleIds": [
+      "com.atebits.Tweetie2", "com.burbn.barcelona", "com.burbn.instagram",
+      "com.facebook.Facebook", "com.reddit.Reddit", "com.toyopagroup.picaboo",
+      "com.zhiliaoapp.musically", "pinterest"
+    ]
+  },
+  {
+    "id": "photos",
+    "names": { "pt-BR": "Fotos", "en-US": "Photos" },
+    "genres": [6008],
+    "bundleIds": [
+      "com.apple.camera", "com.apple.clips", "com.apple.iMovie", "com.apple.mobileslideshow",
+      "com.google.photos"
+    ]
+  },
+  {
+    "id": "media",
+    "names": { "pt-BR": "Mídia", "en-US": "Media" },
+    "genres": [6011, 6016],
+    "bundleIds": [
+      "com.amazon.aiv.AIVApp", "com.apple.Music", "com.apple.podcasts", "com.apple.tv",
+      "com.google.ios.youtube", "com.google.ios.youtubemusic", "com.netflix.Netflix",
+      "com.spotify.client", "tv.twitch"
+    ]
+  },
+  {
+    "id": "games",
+    "names": { "pt-BR": "Jogos", "en-US": "Games" },
+    "genres": [6014]
+  },
+  {
+    "id": "shopping",
+    "names": { "pt-BR": "Compras", "en-US": "Shopping" },
+    "genres": [6024, 6022],
+    "bundleIds": ["com.amazon.Amazon", "com.apple.AppStore", "com.apple.MobileStore"]
+  },
+  {
+    "id": "food",
+    "names": { "pt-BR": "Comida", "en-US": "Food" },
+    "genres": [6023],
+    "words": ["delivery", "food", "ifood", "pizza", "restaurante"]
+  },
+  {
+    "id": "transport",
+    "names": { "pt-BR": "Trajetos", "en-US": "Getting around" },
+    "genres": [6010],
+    "bundleIds": [
+      "com.apple.Maps", "com.google.Maps", "com.ubercab.UberClient", "com.waze.iphone"
+    ],
+    "words": ["99", "metrô", "moovit", "ônibus", "táxi", "taxi", "uber", "waze"]
+  },
+  {
+    "id": "travel",
+    "names": { "pt-BR": "Viagens", "en-US": "Travel" },
+    "genres": [6003]
+  },
+  {
+    "id": "health",
+    "names": { "pt-BR": "Saúde", "en-US": "Health" },
+    "genres": [6013, 6020],
+    "bundleIds": ["com.apple.Fitness", "com.apple.Health"],
+    "words": ["hapvida", "saúde", "unimed"]
+  },
+  {
+    "id": "home",
+    "names": { "pt-BR": "Casa", "en-US": "Home" },
+    "bundleIds": ["com.apple.Home"],
+    "words": ["alexa", "google home", "smart home", "smart life", "tuya"]
+  },
+  {
+    "id": "reading",
+    "names": { "pt-BR": "Leitura", "en-US": "Reading" },
+    "genres": [6009, 6018, 6021],
+    "bundleIds": ["com.amazon.Lassen", "com.apple.iBooks", "com.apple.news"]
+  },
+  {
+    "id": "learning",
+    "names": { "pt-BR": "Estudos", "en-US": "Learning" },
+    "genres": [6006, 6017],
+    "bundleIds": ["com.apple.Translate", "com.duolingo.DuolingoMobile"]
+  },
+  {
+    "id": "sports",
+    "names": { "pt-BR": "Esportes", "en-US": "Sports" },
+    "genres": [6004]
+  },
+  {
+    "id": "productivity",
+    "names": { "pt-BR": "Organização", "en-US": "Productivity" },
+    "genres": [6007],
+    "bundleIds": [
+      "com.apple.DocumentsApp", "com.apple.MobileAddressBook", "com.apple.VoiceMemos",
+      "com.apple.freeform", "com.apple.journal", "com.apple.mobilecal", "com.apple.mobilenotes",
+      "com.apple.reminders", "com.apple.shortcuts"
+    ]
+  },
+  {
+    "id": "creation",
+    "names": { "pt-BR": "Criação", "en-US": "Creative" },
+    "genres": [6027]
+  },
+  {
+    "id": "lifestyle",
+    "names": { "pt-BR": "Dia a dia", "en-US": "Lifestyle" },
+    "genres": [6012]
+  },
+  {
+    "id": "utilities",
+    "names": { "pt-BR": "Utilidades", "en-US": "Utilities" },
+    "genres": [6001, 6002, 6026],
+    "prefixes": ["com.apple."]
+  },
+  {
+    "id": "other",
+    "names": { "pt-BR": "Outros", "en-US": "Other" }
+  }
+]

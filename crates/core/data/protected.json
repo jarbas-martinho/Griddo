@@ -1,0 +1,79 @@
+{
+  "bank": {
+    "genres": [6015],
+    "bundleIds": ["com.apple.Passbook", "com.paypal.PPClient"],
+    "words": [
+      "banco", "bank", "banking", "banrisul", "binance", "bitcoin", "bmg", "bradesco", "btg", "c6",
+      "caixa", "cartão", "cartões", "carteira", "coinbase", "conta digital", "corretora", "credit",
+      "crédito", "cripto", "crypto", "fgts", "finanças", "inter", "invest", "investe",
+      "investidor", "investimentos", "investing", "itaú", "mercado pago", "neon", "nu", "nubank",
+      "nuinvest", "pagbank", "pagseguro", "pay", "paypal", "picpay", "pix", "poupança", "revolut",
+      "safra", "santander", "sicoob", "sicredi", "wallet", "wise", "xp"
+    ]
+  },
+  "password": {
+    "bundleIds": [
+      "com.8bit.bitwarden", "com.agilebits.onepassword-ios", "com.apple.Passwords",
+      "com.google.Authenticator", "com.lastpass.ilastpass", "com.microsoft.azureauthenticator"
+    ],
+    "words": [
+      "1password", "2 etapas", "2 factor", "2 fatores", "2 step", "2fa", "2fas", "autenticação",
+      "autenticador", "authentication", "authenticator", "authy", "bitwarden", "certificado",
+      "dashlane", "dois fatores", "duas etapas", "duplo fator", "fortitoken", "freeotp", "hotp",
+      "itoken", "keepass", "keepassium", "keeper", "lastpass", "mfa", "okta", "otp", "password",
+      "passwords", "segundo fator", "senha", "senhas", "strongbox", "token", "tokens", "totp",
+      "two factor", "two step", "vault", "yubico"
+    ]
+  },
+  "message": {
+    "genres": [6005],
+    "bundleIds": [
+      "com.apple.MobileSMS", "com.facebook.Messenger", "com.hammerandchisel.discord",
+      "com.microsoft.skype.teams", "com.tinyspeck.chatlyio", "jp.naver.line",
+      "net.whatsapp.WhatsApp", "net.whatsapp.WhatsAppSMB", "org.whispersystems.signal",
+      "ph.telegra.Telegraph"
+    ],
+    "words": [
+      "chat", "conversas", "discord", "email", "imessage", "mail", "mensageiro", "mensagens",
+      "messages", "messenger", "signal", "skype", "slack", "sms", "teams", "telegram", "threema",
+      "viber", "wechat", "whatsapp"
+    ]
+  },
+  "document": {
+    "words": [
+      "bilhete", "carteira de trabalho", "carteira digital", "cnh", "ctps", "detran", "digital id",
+      "documento", "documentos", "documents", "e título", "gov", "governo", "identidade",
+      "identity", "imposto de renda", "inss", "irpf", "passaporte", "passport", "poupatempo",
+      "receita federal", "rg", "sne", "título"
+    ]
+  },
+  "health": {
+    "genres": [6013, 6020],
+    "bundleIds": ["com.apple.Health"],
+    "words": [
+      "amil", "clínica", "convênio", "hapvida", "health", "hospital", "laboratório", "médico",
+      "saúde", "sulamérica", "sus", "unimed", "vacina"
+    ]
+  },
+  "media": {
+    "genres": [6008],
+    "bundleIds": [
+      "com.adobe.lrmobilephone", "com.apple.VoiceMemos", "com.apple.camera",
+      "com.apple.mobilenotes", "com.apple.mobileslideshow", "com.evernote.iPhone.Evernote",
+      "com.lemon.lvoverseas", "com.microsoft.onenote", "notion.id"
+    ],
+    "words": [
+      "audio", "áudio", "bear", "cam", "camera", "câmera", "camscanner", "capcut", "caderno",
+      "diário", "diary", "evernote", "foto", "fotos", "goodnotes", "gravador", "inshot", "journal",
+      "lightroom", "memo", "nota", "notas", "note", "notebook", "notes", "noteshelf", "notability",
+      "notion", "onenote", "photo", "photos", "recorder", "scan", "scanner", "video", "vídeo",
+      "vídeos", "voice", "vsco"
+    ]
+  },
+  "gameGenres": [6014],
+  "keptOnServers": [
+    "com.atebits.Tweetie2", "com.burbn.barcelona", "com.burbn.instagram", "com.facebook.Facebook",
+    "com.google.ios.youtube", "com.linkedin.LinkedIn", "com.reddit.Reddit",
+    "com.toyopagroup.picaboo", "com.zhiliaoapp.musically", "pinterest", "tv.twitch"
+  ]
+}

@@ -1,0 +1,31 @@
+[package]
+name = "griddo-dev-server"
+description = "The service of Griddo over HTTP with made-up iPhones, to develop and test the interface in a browser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+griddo-core.workspace = true
+griddo-service.workspace = true
+griddo-simulator.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal"] }
+tokio-stream = { version = "0.1.18", features = ["sync"] }
+tower-http = { version = "0.7.1", features = ["fs", "set-header"] }
+
+[dev-dependencies]
+http-body-util = "0.1.3"
+pretty_assertions.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+tower = { version = "0.5.3", features = ["util"] }
+
+[lints]
+workspace = true

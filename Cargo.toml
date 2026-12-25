@@ -1,0 +1,55 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/desktop/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94.1"
+license = "MIT"
+repository = "https://github.com/jarbas-martinho/Griddo"
+
+[workspace.dependencies]
+griddo-ai = { path = "crates/ai" }
+griddo-core = { path = "crates/core" }
+griddo-device = { path = "crates/device" }
+griddo-service = { path = "crates/service" }
+griddo-simulator = { path = "crates/simulator" }
+
+anthropic = { version = "0.5", default-features = false, features = ["rustls"] }
+async-trait = "0.1.92"
+base64 = "0.23"
+plist = "1.11"
+png = "0.18.1"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "system-proxy"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+thiserror = "2.0.24"
+time = { version = "0.3.55", features = ["formatting", "macros", "parsing", "serde"] }
+tokio = { version = "1.55", default-features = false }
+tracing = "0.1.41"
+ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
+unicode-normalization = "0.1.26"
+url = "2.5"
+
+pretty_assertions = "1.4.1"
+proptest = "1.12"
+tempfile = "3.27"
+wiremock = "0.6.5"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+expect_used = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

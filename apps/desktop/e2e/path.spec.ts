@@ -28,7 +28,8 @@ test('from the cable to the screens restored', async ({ desk, griddo, page }) =>
 
   await test.step('one app is removed, after a clear yes', async () => {
     await expect(page.getByRole('checkbox', { name: 'Booking' })).toBeChecked();
-    await page.getByRole('checkbox', { name: griddo.t('clean.cloudAll') }).uncheck();
+    // iOS took these away, and nothing tells when they were used: they only leave if the person checks them.
+    await expect(page.getByRole('checkbox', { name: griddo.t('clean.cloudAll') })).not.toBeChecked();
     await griddo.button('clean.cta', { n: 1 }).click();
 
     await expect(griddo.dialog).toHaveAccessibleName(griddo.t('clean.dT', { n: 1 }));
@@ -76,6 +77,16 @@ test('from the cable to the screens restored', async ({ desk, griddo, page }) =>
     expect(screens.map((place) => place.filter((name) => ![...IN_LIBRARY, OF_IOS].includes(String(name))))).toEqual(was);
     expect(screens.at(-1)?.slice(was.at(-1)?.length).sort()).toEqual([...IN_LIBRARY, OF_IOS].sort());
   });
+});
+
+test('the second half of a double click does not skip a step', async ({ griddo, page }) => {
+  await griddo.open();
+  // The button of the next step comes to the same place.
+  await griddo.button('connect.cta').click();
+  await expect(griddo.button('copy.next')).toBeEnabled();
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await griddo.titled('copy.done');
 });
 
 test('the steps can be taken without cleaning anything', async ({ desk, griddo }) => {

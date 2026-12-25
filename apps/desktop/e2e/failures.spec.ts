@@ -112,8 +112,9 @@ test.describe('while writing', () => {
     await griddo.titled('w.doneT');
   });
 
-  test('the cable comes out before anything arrives, and the same change goes again', async ({ desk, griddo }) => {
+  test('the cable comes out before anything arrives, and only another yes sends it again', async ({ desk, griddo }) => {
     await change(griddo);
+    const before = await desk.screens();
     const wanted = await desk.proposed();
     await desk.iphone({ faults: ['dropsBeforeWrite'] });
     await griddo.write();
@@ -122,6 +123,13 @@ test.describe('while writing', () => {
 
     await desk.iphone({ connected: true, faults: [] });
     await griddo.button('w.sentCta').click();
+    // Looking at the iPhone never writes.
+    await griddo.titled('w.title');
+    expect(await desk.screens()).toEqual(before);
+    // That read took the waiting proposal away from the service. This is the same one again.
+    await desk.proposed();
+
+    await griddo.write();
     await griddo.titled('w.doneT');
     expect((await desk.screens()).slice(0, -1)).toEqual(wanted.slice(0, -1));
   });
@@ -136,7 +144,7 @@ test.describe('while writing', () => {
 
     await desk.iphone({ connected: true, faults: [] });
     await griddo.button('w.sentCta').click();
-    await griddo.titled('w.sameT');
+    await griddo.titled('w.doneT');
     expect((await desk.screens()).slice(0, -1)).toEqual(wanted.slice(0, -1));
   });
 
@@ -234,6 +242,7 @@ test.describe('while removing', () => {
   async function askToRemove(griddo: Griddo, desk: Desk): Promise<{ n: number; names: string[]; bundles: string[] }> {
     await griddo.open();
     await griddo.go('clean');
+    await griddo.page.getByRole('checkbox', { name: griddo.t('clean.cloudAll') }).check();
     const apps = griddo.page.getByRole('row').filter({ has: griddo.page.locator('.td-name') });
     await expect(apps.first()).toBeVisible();
     const names = await apps.locator('.td-name b').allTextContents();
@@ -258,12 +267,11 @@ test.describe('while removing', () => {
   });
 
   test('a refusal of the iPhone is not told as a stop of the person', async ({ desk, griddo }) => {
-    // `Removal` of src/steps/clean.tsx says "You asked to stop" whenever something is left.
-    test.fail();
     const { n, bundles } = await askToRemove(griddo, desk);
     await desk.iphone({ faults: [{ refusesRemoval: bundles[1] ?? '' }] });
     await griddo.button('clean.dGo', { n }).click();
     await griddo.titled('clean.doneT', { n: n - 1 });
+    await expect(griddo.note('clean.refusedS', { n: 1 })).toBeVisible();
     expect(await griddo.note('clean.stopS', { n: 1 }).count()).toBe(0);
   });
 

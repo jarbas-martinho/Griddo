@@ -204,7 +204,7 @@ test('the pictures of the usage are read, checked and used in the cleanup', asyn
   for (const { bundleId } of await desk.call({ type: 'cleanup' })) expect(chat.raw).not.toContain(bundleId);
 
   await griddo.button('usage.use').click();
-  await expect(griddo.title).toHaveText(/^2 /);
+  await griddo.titled('usage.got', { a: 2, b: (await desk.call({ type: 'cleanup' })).length });
   await griddo.button('usage.next').click();
   await expect(page.getByRole('checkbox', { name: old })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: never })).toBeChecked();

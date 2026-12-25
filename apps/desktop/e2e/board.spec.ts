@@ -1,4 +1,5 @@
 import type { ServiceRequest } from '../src/service/types';
+import { makeSmallest } from './support/looks';
 import { expect, test } from './support/test';
 
 const SCREEN_4 = [
@@ -218,8 +219,6 @@ test('several picked at once travel together and make a folder', async ({ griddo
 });
 
 test('the message of a move leaves the bar of what is picked free', async ({ griddo, page }) => {
-  // `.toast` and `.selbar` of src/styles/app.css stand in the same place, and the message stays for nine seconds.
-  test.fail();
   await griddo.lookAt(5);
   await griddo.rightClick(griddo.app('Corrida Livre'));
   await griddo.menu.getByRole('menuitem', { name: griddo.t('scr.m.to', { n: 4 }) }).click();
@@ -312,6 +311,15 @@ test('an app is found by its name, without accents, also inside a folder', async
   await griddo.search.press('Escape');
   await expect(griddo.search).toHaveValue('');
   await expect(griddo.app('Safari')).not.toHaveClass(/is-dim/);
+});
+
+test('what is found is seen whole, also in the smallest window', async ({ griddo, page }) => {
+  await makeSmallest(page);
+  for (const name of ['Duolingo', 'Safari', 'Word']) {
+    await griddo.search.fill(name);
+    await expect(griddo.app(name)).toHaveClass(/is-hit/);
+    await expect(griddo.app(name)).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test('the side of today shows the iPhone and changes nothing', async ({ griddo, page }) => {

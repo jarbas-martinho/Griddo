@@ -43,7 +43,9 @@ for (const { language, theme } of WINDOWS) {
     await look('the questions about the usage');
 
     await griddo.go('clean');
-    await griddo.titled('clean.title', { n: 5, w: 3 });
+    // Nothing tells when they were used, so the person is the one who checks them.
+    await griddo.titled('clean.titleM', { n: 5 });
+    await page.getByRole('checkbox', { name: griddo.t('clean.cloudAll') }).check();
     await look('the cleanup');
     await griddo.button('clean.cta', { n: 5 }).click();
     await expect(griddo.dialog).toHaveAccessibleName(griddo.t('clean.dT', { n: 5 }));
@@ -115,9 +117,6 @@ for (const { language, theme } of WINDOWS) {
 }
 
 test.describe('in the smallest window, a dialog fits with its buttons', () => {
-  // The row of `.scrim` in src/styles/app.css grows with what is in it, so the `100%` of `.dialog` is not the one of the window.
-  test.fail();
-
   test.beforeEach(async ({ ai, desk, griddo, page }) => {
     await desk.giveKey(GOOD_KEY, MODEL);
     await griddo.arrange();
@@ -144,9 +143,20 @@ test.describe('in the smallest window, a dialog fits with its buttons', () => {
   });
 });
 
+test('in the smallest window, the last question of a long cleanup shows its box and its buttons', async ({ desk, griddo, page }) => {
+  await desk.neverUsed();
+  const apps = await desk.call({ type: 'cleanup' });
+  const n = apps.filter(({ suggestion }) => suggestion !== null).length + 1;
+  await griddo.open();
+  await makeSmallest(page);
+  await griddo.go('clean');
+  // With a protected app it has every warning, which is as long as it gets.
+  await griddo.button('clean.addA', { a: apps.find(({ protection }) => protection !== null)?.name ?? '' }).click();
+  await griddo.button('clean.cta', { n }).click();
+  for (const part of [griddo.dialog.getByRole('checkbox'), griddo.button('g.cancel'), griddo.button('clean.dGo', { n })]) await expect(part).toBeInViewport({ ratio: 1 });
+});
+
 test('in the smallest window, the steps and the iPhone keep their names', async ({ griddo, page }) => {
-  // The rules of src/styles/app.css for up to 1080 px take the words away with `display: none`, also from screen readers.
-  test.fail();
   await griddo.open();
   await makeSmallest(page);
   await expect(griddo.steps.locator('.step-t').first()).toBeHidden();

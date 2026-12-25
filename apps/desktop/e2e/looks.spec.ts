@@ -182,11 +182,12 @@ test('what is chosen in the settings changes the window and stays', async ({ des
   griddo.language = 'pt-BR';
   await griddo.titled('st.title');
 
+  // A choice shows at once and is kept a little later. A page that starts again before that would miss it.
+  await expect.poll(() => desk.call({ type: 'settings' })).toMatchObject({ language: 'pt-BR', theme: 'dark' });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
   await griddo.titled('connect.done', { name: 'iPhone de teste' });
-  expect(await desk.call({ type: 'settings' })).toMatchObject({ language: 'pt-BR', theme: 'dark' });
 });
 
 test.describe('movement', () => {

@@ -1,6 +1,6 @@
 import type { Language } from '../../src/service/types';
 import { Griddo } from '../support/griddo';
-import { expect, test } from './program';
+import { complaintsSoFar, expect, test } from './program';
 
 /** What the window shows, small. It goes to the log too, which is what can be read from anywhere. */
 async function picture({ page }: Griddo, name: string): Promise<void> {
@@ -19,9 +19,8 @@ async function speak(griddo: Griddo, language: Language, name: string): Promise<
 }
 
 test('the demonstration goes from the start to the screens restored', async ({ griddo, page }) => {
-  // It had opened before anyone was looking for problems.
-  await page.reload();
   await speak(griddo, 'pt-BR', 'Português');
+  expect(await complaintsSoFar(page), 'nothing went wrong while the page opened').toEqual([]);
 
   await test.step('the made-up iPhone is read and copied', async () => {
     await griddo.go('connect');
@@ -82,4 +81,17 @@ test('what was chosen is there when the program opens again', async ({ griddo, p
   const again = new Griddo(await program.open(), '');
   again.language = 'pt-BR';
   await expect(again.step('settings')).toBeVisible();
+});
+
+test('the keys of a browser do not take the person back to the start', async ({ griddo, page, program }) => {
+  test.skip(process.platform !== 'win32', 'only the Windows of the tests has a keyboard to press');
+  await speak(griddo, 'pt-BR', 'Português');
+  const heard = page.evaluate(() => new Promise<string>((resolve) => { addEventListener('keydown', ({ key }) => { resolve(key); }); }));
+
+  program.press('{F5}');
+  expect(await heard).toBe('F5');
+
+  // A page that starts again takes a moment to show it.
+  await page.waitForTimeout(1500);
+  await griddo.titled('st.title');
 });

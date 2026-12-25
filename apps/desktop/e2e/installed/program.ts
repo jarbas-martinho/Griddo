@@ -25,6 +25,7 @@ const canEnter = () => fetch(`${DOOR}/json/version`).then(({ ok }) => ok, () => 
 export class Program {
   readonly #chromium: BrowserType;
   #close = () => Promise.resolve();
+  #id: number | undefined;
 
   constructor(chromium: BrowserType) {
     this.#chromium = chromium;
@@ -33,6 +34,7 @@ export class Program {
   async open(): Promise<Page> {
     const griddo = spawn(PROGRAM, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` }, stdio: 'inherit' });
     const end = once(griddo, 'exit');
+    this.#id = griddo.pid;
     this.#close = async () => {
       this.#close = () => Promise.resolve();
       // Without /F, it is the same as the X of the window.
@@ -52,6 +54,29 @@ export class Program {
 
   /** Closes the window, and waits until the program ends on its own. */
   close = (): Promise<void> => this.#close();
+
+  /** Presses a key for the window and not only for its page, as in the keyboard. The names are the ones of `SendKeys`. */
+  press(key: string): void {
+    const keyboard = `$keyboard = New-Object -ComObject WScript.Shell
+      if (-not $keyboard.AppActivate(${String(this.#id)})) { throw 'The window did not come to the front.' }
+      $keyboard.SendKeys('${key}')`;
+    execFileSync('powershell', ['-NoProfile', '-Command', keyboard], { stdio: 'inherit' });
+  }
+}
+
+/** What the page complained about before the test came in. Its browser says it again to whoever starts to listen. */
+export async function complaintsSoFar(page: Page): Promise<string[]> {
+  const complaints: string[] = [];
+  const browser = await page.context().newCDPSession(page);
+  browser.on('Runtime.exceptionThrown', ({ exceptionDetails: { text, exception } }) => complaints.push(`${text} ${exception?.description ?? ''}`));
+  browser.on('Runtime.consoleAPICalled', ({ type, args }) => {
+    if (type === 'error' || type === 'warning') complaints.push(args.map(({ value, description }) => description ?? String(value)).join(' '));
+  });
+  browser.on('Log.entryAdded', ({ entry: { level, text } }) => { if (level === 'error' || level === 'warning') complaints.push(text); });
+  await browser.send('Runtime.enable');
+  await browser.send('Log.enable');
+  await browser.detach();
+  return complaints;
 }
 
 export const test = inBrowser.extend<{ program: Program }>({

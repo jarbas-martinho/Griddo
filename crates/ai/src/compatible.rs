@@ -44,18 +44,22 @@ impl Extra {
     fn is_in(self, refusal: &str) -> bool {
         let clues: &[&str] = match self {
             Self::Format => &["response_format", "response format"],
-            Self::Effort => &["reasoning", "thinking"],
+            Self::Effort => &["reasoning", "thinking", "think value"],
             Self::Limit => &[
                 "max_completion_tokens",
                 "max_tokens",
                 "completion tokens",
                 "in the completion",
+                "in the output",
                 "tokens per minute",
             ],
         };
         clues.iter().any(|clue| refusal.contains(clue))
     }
 }
+
+/// How a provider says that the answer reached the limit, which it did take.
+const REACHED: [&str; 2] = ["output limit was reached", "tokens was reached"];
 
 /// A reply that is not an answer.
 struct Refusal {
@@ -169,6 +173,9 @@ impl Compatible {
             };
             let sent = extras.len();
             if matches!(refusal.error, AiError::Failed(_) | AiError::TooLong) {
+                if REACHED.iter().any(|words| refusal.words.contains(words)) {
+                    return Err(AiError::TooLong);
+                }
                 extras.retain(|extra| !extra.is_in(&refusal.words));
             }
             if extras.len() == sent {

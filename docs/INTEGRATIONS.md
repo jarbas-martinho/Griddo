@@ -57,7 +57,7 @@ Os dois usos da IA são sugerir as telas (`crates/ai/src/organize.rs`) e ler os 
 | `reasoning_effort` | O ajuste "Quanto a IA pensa" | Vale o padrão do modelo |
 | `max_completion_tokens` | O ajuste "Tamanho máximo" | Vale o limite do modelo |
 
-Quando a recusa fala de um desses campos, o Griddo pergunta de novo sem ele. São no máximo quatro pedidos, e a espera escolhida nos ajustes vale para todos juntos.
+Quando a recusa fala de um desses campos, o Griddo pergunta de novo sem ele. Se o provedor diz que a resposta chegou ao tamanho máximo, não há outra pergunta: esse limite é quanto a pessoa aceita gastar. São no máximo quatro pedidos, e a espera escolhida nos ajustes vale para todos juntos.
 
 O botão "Testar e salvar" pede a lista de modelos, o que confere a chave sem gerar texto.
 

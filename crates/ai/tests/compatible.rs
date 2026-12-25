@@ -74,6 +74,8 @@ async fn sends_the_question_in_the_common_format() {
 
 const NO_ROOM: &str = "This model's maximum context length is 8192 tokens. However, you requested \
     17000 tokens (1000 in the messages, 16000 in the completion).";
+const NO_ROOM_IN_PARTS: &str = "This endpoint's maximum context length is 8192 tokens. However, you \
+    requested about 17000 tokens (1000 of text input, 16000 in the output).";
 const TOO_FAST: &str = "Request too large on tokens per minute (TPM): Limit 8000, Requested 17000.";
 
 /// What goes with the question, and not every provider takes.
@@ -129,10 +131,12 @@ async fn asks_again_without_what_the_provider_refuses() {
         (format, 400, "No response format `json_schema` here"),
         (effort, 400, "Unsupported value: 'reasoning_effort'"),
         (effort, 400, "Thinking is not supported by this model"),
+        (effort, 400, r#"think value "medium" is not supported"#),
         (limit, 400, "Unrecognized: max_completion_tokens"),
         (limit, 400, "max_tokens is too large: 16000"),
         // The question fits. Only the room asked for the answer does not.
         (limit, 400, NO_ROOM),
+        (limit, 400, NO_ROOM_IN_PARTS),
         (limit, 413, TOO_FAST),
     ] {
         let refusal = json!({ "error": { "message": words } });
@@ -142,6 +146,22 @@ async fn asks_again_without_what_the_provider_refuses() {
 
         assert_eq!(answer.unwrap().text, "{}", "{words}");
         left_only(&server, field).await;
+    }
+}
+
+/// The limit is how much the person accepts to pay for one answer.
+#[tokio::test]
+async fn keeps_the_limit_when_the_answer_reached_it() {
+    for words in [
+        "Could not finish the message because max_tokens or model output limit was reached.",
+        "max_completion_tokens was reached before the end of the answer",
+    ] {
+        let server = answering(400, json!({ "error": { "message": words } })).await;
+
+        let answer = assistant("other", &server.uri()).ask(&question()).await;
+
+        assert_eq!(answer.unwrap_err(), AiError::TooLong, "{words}");
+        assert_eq!(extras_of(&server).await.len(), 1, "{words}");
     }
 }
 

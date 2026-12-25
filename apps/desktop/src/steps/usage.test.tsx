@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AiView, ServiceRequest } from '../service/types';
 import { AI, fails, FakeService, homeOf, installed, settle, SETTINGS } from '../test/fake';
+import { chosen } from '../state/clean';
 import { arrive } from '../state/phone';
 import { get, patch, set } from '../state/store';
 import { UsageStep } from './usage';
@@ -267,6 +268,18 @@ describe('the answers', () => {
     await answer();
     await userEvent.click(group('O que você abre todo dia?').getByRole('button', { name: 'Tirar Mail' }));
     expect(get().wishes.daily).toEqual([]);
+  });
+
+  test('about every day leave out what the next step would remove, until the person puts it back', async () => {
+    const never = { type: 'neverUsed' } as const;
+    service.answers.cleanup = APPS.map((app) => (app.name === 'Mail' ? { ...app, lastUse: { type: 'never' }, idle: never, suggestion: never } : app));
+    await answer();
+    const daily = group('O que você abre todo dia?');
+    expect(daily.queryByRole('button', { name: 'Tirar Mail' })).toBeNull();
+    await userEvent.click(daily.getByRole('button', { name: 'Incluir app' }));
+    await userEvent.click(daily.getByRole('button', { name: 'Mail' }));
+    expect(daily.getByRole('button', { name: 'Tirar Mail' })).toBeVisible();
+    expect(chosen(get())).toEqual([]);
   });
 
   test('about the dock stop when it is full', async () => {

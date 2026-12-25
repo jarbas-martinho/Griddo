@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { AiSuggestion, ProposalView } from '../service/types';
-import { aftermathOf, AI, COPY, draftOf, fails, failure, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
+import { aftermathOf, AI, COPY, draftOf, fails, failure, FakeService, homeOf, installed, layoutOf, settle, viewOf } from '../test/fake';
 import { canEdit } from './draft';
 import { toast } from './messages';
 import { go } from './navigation';
@@ -20,6 +20,21 @@ beforeEach(async () => {
   arrive(homeOf());
   await settle();
   set({ step: 'screens' });
+});
+
+test('an app that is about to leave has no place of its own in a suggestion', async () => {
+  const wishes = { dock: ['phone'], daily: ['maps'], work: [] };
+  patch('wishes', { ...wishes, daily: ['mail', 'maps'] });
+  set({ apps: [installed('mail', { suggestion: { type: 'neverUsed' } }), installed('maps')], ai: { ...AI, hasKey: true, ready: true } });
+  service.answers.aiPreview = { provider: 'One', address: 'https://one.example', model: 'model-1', instructions: 'Do', text: 'Apps' };
+  await showWhatIsSent();
+  await suggest();
+  await dropSuggestion();
+  chooseWho('ai');
+  await suggest();
+  expect(service.asked.filter((request) => 'wishes' in request)).toMatchObject([
+    { type: 'aiPreview', wishes }, { type: 'organize', wishes }, { type: 'aiOrganize', wishes },
+  ]);
 });
 
 describe('the rules', () => {

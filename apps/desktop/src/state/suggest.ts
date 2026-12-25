@@ -2,6 +2,7 @@ import { ask, type ServiceError } from '../service';
 import { canEdit, showDraft, travel, undo } from './draft';
 import { closeToast, complain, say, toast } from './messages';
 import { get, patch, set, type Suggestion, texts } from './store';
+import { answered } from './usage';
 import { reviewAgain } from './write';
 
 const BIG = { big: true };
@@ -24,7 +25,7 @@ function words(): string {
 
 /** Builds a suggestion and puts it on the board, where it waits to be kept or dropped. */
 export async function suggest(): Promise<void> {
-  const { home, ai, wishes, settings, suggestion: { by } } = get();
+  const { home, ai, settings, suggestion: { by } } = get();
   if (!home) return;
   if (by === 'ai' && !ai.ready) { set({ dialog: 'key' }); return; }
   // It is seen on the draft, with nothing over it or faded.
@@ -34,6 +35,7 @@ export async function suggest(): Promise<void> {
   asked += 1;
   const mine = asked;
   const isAwaited = () => mine === asked && get().suggestion.state === 'thinking';
+  const wishes = answered(get());
   patch('suggestion', { state: 'thinking', problem: null, summary: '', forgotten: [], before: null });
   try {
     const { draft, summary, forgotten } = by === 'ai'
@@ -88,7 +90,7 @@ export async function dropSuggestion(): Promise<void> {
 /** Shows everything that the AI would get. Nothing is sent. */
 export async function showWhatIsSent(): Promise<void> {
   try {
-    patch('suggestion', { sent: await ask({ type: 'aiPreview', wishes: get().wishes, words: words() }) });
+    patch('suggestion', { sent: await ask({ type: 'aiPreview', wishes: answered(get()), words: words() }) });
     set({ dialog: 'sent' });
   } catch (problem) {
     complain(problem as ServiceError);

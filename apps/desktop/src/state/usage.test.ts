@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { UsageReading } from '../service/types';
 import { AI, fails, FakeService, homeOf, installed, settle } from '../test/fake';
-import { chosen, suggested } from './clean';
+import { chosen, suggested, toggle } from './clean';
 import { arrive } from './phone';
 import { get, patch, set } from './store';
 import { redraw } from './redraw';
-import { addPictures, answerByHand, correct, mark, morePictures, protect, readPictures, removePicture, undated, acceptReading, wholeDate, wish } from './usage';
+import { addPictures, answerByHand, answered, correct, mark, morePictures, protect, readPictures, removePicture, undated, acceptReading, wholeDate, wish } from './usage';
 
 vi.mock('./redraw');
 
@@ -267,6 +267,23 @@ test('an app that answers a question is in use, whatever its date says', async (
   expect(suggested(get())).toHaveLength(2);
   wish('daily', 'mail');
   expect(leaving()).toEqual(['Maps']);
+});
+
+test('what the screens of now answer does not hold for an app that is about to leave', async () => {
+  const idle = { type: 'notUsedFor', days: 40 } as const;
+  service.answers.guessWishes = { dock: ['phone'], daily: ['mail', 'bank'], work: ['maps'] };
+  service.answers.cleanup = [
+    installed('mail', { idle, suggestion: idle }), installed('maps', { idle, suggestion: idle }), installed('bank', { idle, protection: 'bank' }),
+  ];
+  arrive(homeOf({ device: { ...homeOf().device, id: 'B' } }));
+  await settle();
+  // The bank never leaves by itself.
+  expect(answered(get())).toEqual({ dock: ['phone'], daily: ['bank'], work: [] });
+  toggle(['com.example.maps'], false);
+  expect(answered(get())).toEqual({ dock: ['phone'], daily: ['bank'], work: ['maps'] });
+  wish('dock', 'mail');
+  expect(answered(get())).toEqual({ dock: ['phone', 'mail'], daily: ['bank'], work: ['maps'] });
+  expect(chosen(get())).toEqual([]);
 });
 
 test('an app that can never leave is protected from now on, and may be let go', async () => {

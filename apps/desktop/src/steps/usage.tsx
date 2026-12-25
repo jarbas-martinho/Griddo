@@ -10,8 +10,8 @@ import { aiPlace } from '../state/ai';
 import { go } from '../state/navigation';
 import { set, useApp, useTexts } from '../state/store';
 import {
-  acceptReading, addPictures, answerByHand, correct, FIRST_DAY, mark, morePictures, PICTURE_KINDS, readPictures, removePicture, stopReading, today,
-  undated, wholeDate, wish,
+  acceptReading, addPictures, answerByHand, answered, correct, FIRST_DAY, mark, morePictures, PICTURE_KINDS, readPictures, removePicture, stopReading,
+  today, undated, wholeDate, wish,
 } from '../state/usage';
 import { AppPick, type Pickable } from './app-pick';
 import { NeedIphone } from './need-iphone';
@@ -259,33 +259,34 @@ function Dated({ apps }: { apps: CleanupApp[] }) {
 
 const asPickable = ({ id, name, icon }: ItemView): Pickable => ({ id, name, icon });
 
-/** The three questions, which start with what the screens of now already tell. */
+/** The apps of one answer, which starts with what the screens of now already tell. */
+function Named({ kind, label, most }: { kind: keyof Wishes; label: string; most?: number }) {
+  const items = useApp((state) => state.items);
+  const ids = useApp(useShallow((state) => answered(state)[kind]));
+  const all = Object.values(items).filter((item) => item.kind === 'app' || item.kind === 'webClip').map(asPickable);
+  const picked = ids.flatMap((id) => (items[id] ? [asPickable(items[id])] : []));
+  const others = all.filter(({ id }) => !ids.includes(id));
+  return <AppPick label={label} picked={picked} others={others} most={most} onToggle={(id) => { wish(kind, id); }} />;
+}
+
+/** The three questions. */
 function Questions() {
   const { t } = useTexts();
-  const items = useApp((state) => state.items);
-  const wishes = useApp((state) => state.wishes);
   const work = useApp((state) => state.work);
   const dockRoom = useApp(({ home }) => home?.grid.dockCapacity ?? 0);
-
-  const all = Object.values(items).filter(({ kind }) => kind === 'app' || kind === 'webClip').map(asPickable);
-  const picks = (kind: keyof Wishes, label: string, most?: number) => {
-    const picked = wishes[kind].flatMap((id) => (items[id] ? [asPickable(items[id])] : []));
-    const others = all.filter(({ id }) => !wishes[kind].includes(id));
-    return <AppPick label={label} picked={picked} others={others} most={most} onToggle={(id) => { wish(kind, id); }} />;
-  };
 
   return (
     <div className="qs">
       <section>
         <h2>{t('usage.q1')}</h2><p className="small">{t('usage.q1s')}</p>
-        {picks('work', t('usage.q1'))}
+        <Named kind="work" label={t('usage.q1')} />
         <input className="field" type="text" aria-label={t('usage.q1')} placeholder={t('usage.q1ph')} value={work} onChange={(event) => { set({ work: event.target.value }); }} />
       </section>
       <section>
         <h2>{t('usage.q2')}</h2><p className="small">{t('usage.q2s')}</p>
-        {picks('daily', t('usage.q2'))}
+        <Named kind="daily" label={t('usage.q2')} />
         <h3>{t('usage.dock', { n: dockRoom })}</h3>
-        {picks('dock', t('usage.dock', { n: dockRoom }), dockRoom)}
+        <Named kind="dock" label={t('usage.dock', { n: dockRoom })} most={dockRoom} />
       </section>
       <section>
         <h2>{t('usage.q3')}</h2><p className="small">{t('usage.q3s')}</p>

@@ -1,7 +1,7 @@
 import { ask, type ServiceError } from '../service';
 import type { CleanupApp, LastUse, Wishes } from '../service/types';
 import { unlist } from './apps';
-import { toggle } from './clean';
+import { chosen, toggle } from './clean';
 import { contentOf } from './files';
 import { complain, toast } from './messages';
 import { redraw } from './redraw';
@@ -147,17 +147,25 @@ export async function mark(bundleId: string, answer: 'yes' | 'no'): Promise<void
 export const undated = ({ apps, usage: { marks } }: State): CleanupApp[] =>
   (apps ?? []).filter(({ bundleId, lastUse }) => lastUse === null || bundleId in marks);
 
+/** The answers of now. The ones that came with the screens do not hold for an app that is about to leave. */
+export function answered(state: State): Wishes {
+  const leaving = chosen(state).map(({ bundleId }) => bundleId);
+  const staying = (ids: string[]) => ids.filter((id) => !leaving.includes(state.items[id]?.icon ?? ''));
+  const { dock, daily, work } = state.wishes;
+  return { dock: staying(dock), daily: staying(daily), work: staying(work) };
+}
+
 /**
  * Puts an item in one of the wishes, which takes it out of the others, or takes it out. An app that the person names is in
  * use, whatever its date says, and it only leaves the iPhone when the person checks it.
  */
 export function wish(kind: keyof Wishes, id: string): void {
-  const { wishes, items } = get();
+  const wishes = answered(get());
   const without = (list: string[]) => list.filter((other) => other !== id);
   const others = { dock: without(wishes.dock), daily: without(wishes.daily), work: without(wishes.work) };
   const named = !wishes[kind].includes(id);
   patch('wishes', named ? { ...others, [kind]: [...others[kind], id] } : others);
-  const item = items[id];
+  const item = get().items[id];
   if (named && item?.kind === 'app' && item.icon) toggle([item.icon], false);
 }
 

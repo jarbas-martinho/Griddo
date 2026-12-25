@@ -31,23 +31,27 @@ export const protectedIdle = ({ apps, clean: { listed } }: State): CleanupApp[] 
 /** A number that grows with time. An app without any use comes before the others. */
 const usedAt = ({ lastUse }: CleanupApp) => (lastUse?.type === 'on' ? Date.parse(lastUse.date) : 0);
 
-const byColumn: Record<CleanSort, (one: CleanupApp, other: CleanupApp) => number> = {
+/** While more sizes come, the order goes by the ones of the click. Otherwise a row would leave from under the pointer. */
+const sizeOf = ({ measuring, clean: { sizes } }: State, app: CleanupApp) => (measuring ? sizes[app.bundleId] : undefined) ?? totalBytes([app]);
+
+const byColumn: Record<CleanSort, (one: CleanupApp, other: CleanupApp, state: State) => number> = {
   name: (one, other) => texts().compare(one.name, other.name),
   subject: (one, other) => texts().compare(one.subject, other.subject),
-  size: (one, other) => totalBytes([one]) - totalBytes([other]),
+  size: (one, other, state) => sizeOf(state, one) - sizeOf(state, other),
   last: (one, other) => usedAt(other) - usedAt(one),
 };
 
 /** The list in the order of the chosen column. What iOS already took away has a group of its own at the end. */
 export function sorted(state: State): CleanupApp[] {
   const { sort, down } = state.clean;
-  const compare = byColumn[sort];
+  const compare = (one: CleanupApp, other: CleanupApp) => byColumn[sort](one, other, state);
   return suggested(state).sort((one, other) => Number(one.offloaded) - Number(other.offloaded) || (down ? compare(other, one) : compare(one, other)));
 }
 
 /** Orders by a column. The same one again turns the order around. */
 export const sortBy = (sort: CleanSort): void => patch('clean', (clean) => ({
   sort, down: clean.sort === sort ? !clean.down : sort === 'size' || sort === 'last',
+  sizes: Object.fromEntries((get().apps ?? []).map((app) => [app.bundleId, totalBytes([app])])),
 }));
 
 /** Checks or unchecks some apps. They all stay on the list, for the person to think again. */
@@ -125,8 +129,8 @@ export const isUnsettled = ({ clean: { result }, link }: State): boolean =>
 
 /** Leaves the result behind and goes back to the list, with what the person chose for the apps that are still there. */
 export const finishCleaning = (): void => patch('clean', (clean) => {
-  const { listed, on, off, sort, down, result } = clean;
+  const { listed, on, off, sort, down, sizes, result } = clean;
   const gone = (result?.apps ?? []).filter(({ fate }) => fate.type === 'removed').map(({ bundleId }) => bundleId);
   const left = (list: string[]) => list.filter((id) => !gone.includes(id));
-  return { ...CLEAN, listed: left(listed), on: left(on), off: left(off), sort, down, cleaned: hasCleaned(clean) };
+  return { ...CLEAN, listed: left(listed), on: left(on), off: left(off), sort, down, sizes, cleaned: hasCleaned(clean) };
 });

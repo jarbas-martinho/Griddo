@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import type { Home, InstalledApp, Removed } from '../service/types';
 import { COPY, fails, FakeService, homeOf, installed, settle } from '../test/fake';
 import {
-  chosen, finishCleaning, include, prepareRemoval, protectedIdle, remove, setIdleWeeks, sorted, stopRemoval, suggested, toggle, totalBytes,
+  chosen, finishCleaning, include, prepareRemoval, protectedIdle, remove, setIdleWeeks, sortBy, sorted, stopRemoval, suggested, toggle, totalBytes,
 } from './clean';
 import { measureApps, reviewApps } from './apps';
 import { go, stepDone } from './navigation';
@@ -45,6 +45,21 @@ describe('the list', () => {
     patch('clean', { sort: 'size', down: true });
     expect(names(sorted(get()))).toEqual(['Game', 'Atlas', 'Radio']);
     patch('clean', { sort: 'name', down: false });
+    expect(names(sorted(get()))).toEqual(['Atlas', 'Game', 'Radio']);
+  });
+
+  test('in the order of size stands still while the sizes are coming, or a click would check another app', () => {
+    const measured = (name: string, dataBytes: number) => {
+      set(({ apps }) => ({ measuring: true, apps: apps && apps.map((app) => (app.name === name ? { ...app, dataBytes } : app)) }));
+    };
+    sortBy('size');
+    measured('Atlas', 5e9);
+    expect(names(sorted(get()))).toEqual(['Game', 'Atlas', 'Radio']);
+    sortBy('size');
+    expect(names(sorted(get()))).toEqual(['Game', 'Atlas', 'Radio']);
+    measured('Game', 9e9);
+    expect(names(sorted(get()))).toEqual(['Game', 'Atlas', 'Radio']);
+    set({ measuring: false });
     expect(names(sorted(get()))).toEqual(['Atlas', 'Game', 'Radio']);
   });
 

@@ -34,8 +34,12 @@ export function see(home: Home): void {
 
 /** The same for an iPhone that has just been opened, which is worth telling. */
 export function arrive(home: Home): void {
+  const { home: before, step } = get();
   see(home);
-  say(texts().t('connect.done', { name: home.device.name }));
+  const text = texts().t('connect.done', { name: home.device.name });
+  // One that takes the place of another has to be seen too. The title of the first step already says it.
+  if (before && before.device.id !== home.device.id && step !== 'connect') toast(text);
+  else say(text);
 }
 
 /** What the app lives without: the failure of one of these is not told. */
@@ -84,9 +88,11 @@ async function reach(device: DetectedDevice, before: Link | null): Promise<void>
 /** Opens the iPhone that the person chose. It may make the iPhone ask its owner to trust this computer. */
 export const connect = (device: DetectedDevice): Promise<void> => reach(device, null);
 
-/** Whether another iPhone would take the place of something that the person did: the draft, the dates or their pictures. */
-export const hasWork = ({ home, apps, usage }: State): boolean =>
-  (home?.draft.changed ?? false) || usage.pictures.length > 0 || (apps?.some(({ lastUse }) => lastUse !== null) ?? false);
+/** Whether another iPhone would take the place of something that the person did: the draft, the dates, their pictures or the list to remove. */
+export function hasWork({ home, apps, usage, clean }: State): boolean {
+  const hasList = clean.state !== 'done' && [clean.listed, clean.on, clean.off].some(({ length }) => length > 0);
+  return (home?.draft.changed ?? false) || usage.pictures.length > 0 || (apps?.some(({ lastUse }) => lastUse !== null) ?? false) || hasList;
+}
 
 /** What the iPhones on the cable ask for, or the one to open now. */
 function meet(devices: DetectedDevice[]): Link | DetectedDevice {

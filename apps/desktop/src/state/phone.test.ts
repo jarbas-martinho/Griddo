@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { draftOf, failure, fails, FakeService, homeOf, installed, iphone, layoutOf, settle } from '../test/fake';
 import { arrive, connect, look, startDemo } from './phone';
-import { get, patch, set, texts } from './store';
+import { type Clean, get, patch, set, type StepId, texts } from './store';
 
 describe('looking for an iPhone', () => {
   test('opens the one that is ready', async () => {
@@ -209,12 +209,36 @@ describe('an open iPhone', () => {
     expect(service.requests('connect')).toHaveLength(1);
   });
 
-  test('without changes gives place to the only one on the cable', async () => {
+  test.each<Partial<Clean>>([{ listed: ['mail'] }, { on: ['mail'] }, { off: ['mail'] }])('nor with a list to remove, until it is done: %o', async (choice) => {
     const service = new FakeService({ devices: [iphone()], connect: homeOf() });
     await look();
+    await settle();
+    patch('clean', choice);
     service.answers.devices = [iphone({ id: 'B' })];
     await look();
+    expect(get().link.type).toBe('choosing');
+    patch('clean', { state: 'done' });
+    await look();
     expect(service.requests('connect').map(({ id }) => id)).toEqual(['A', 'B']);
+  });
+
+  const inPlaceOf = async (step: StepId) => {
+    const service = new FakeService({ devices: [iphone()], connect: homeOf() });
+    await look();
+    set({ step });
+    service.answers.devices = [iphone({ id: 'B' })];
+    service.answers.connect = homeOf({ device: { ...homeOf().device, id: 'B', name: 'iPhone B' } });
+    await look();
+    expect(service.requests('connect').map(({ id }) => id)).toEqual(['A', 'B']);
+    return get();
+  };
+
+  test('without changes gives place to the only one on the cable, and everybody is told', async () => {
+    expect(await inPlaceOf('clean')).toMatchObject({ home: { device: { id: 'B' } }, toast: { text: 'iPhone B conectado' }, spoken: 'iPhone B conectado' });
+  });
+
+  test('gives place without a message on the first step, which has the name of the new one as its title', async () => {
+    expect(await inPlaceOf('connect')).toMatchObject({ home: { device: { id: 'B' } }, toast: null, spoken: 'iPhone B conectado' });
   });
 
   const CONDITION = { batteryPercent: 82, totalBytes: 128e9, freeBytes: null };

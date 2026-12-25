@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { draftOf, failure, fails, FakeService, homeOf, iphone, settle } from '../test/fake';
 import { arrive } from '../state/phone';
-import { get, set } from '../state/store';
+import { get, type Link, set } from '../state/store';
 import { ConnectStep } from './connect';
 
 let service: FakeService;
@@ -49,7 +49,15 @@ test('says what is lost with another iPhone, when it is the only one on the cabl
   render(<ConnectStep />);
   expect(screen.getByRole('button', { name: /iPhone B/ })).toBeVisible();
   expect(screen.queryByText(/Há mais de um no cabo/)).toBeNull();
-  expect(screen.getByText('Se abrir outro iPhone, você perde as mudanças ainda não gravadas de iPhone A.')).toBeVisible();
+  expect(screen.getByText('Se abrir outro iPhone, você perde o que fez para iPhone A e ainda não gravou.')).toBeVisible();
+});
+
+test('says how far each part of the way got, also to who cannot see the marks', () => {
+  set({ link: { type: 'locked', device: iphone() } });
+  render(<ConnectStep />);
+  expect(screen.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([
+    'Cabo ligado: feito', 'Tela desbloqueada: faltaDesbloqueie o iPhone e deixe a tela acesa', 'Computador confiável: falta',
+  ]);
 });
 
 describe('an iPhone that has to do its part', () => {
@@ -75,6 +83,9 @@ describe('an iPhone that has to do its part', () => {
     set({ link: { type: 'failed', device: iphone(), problem: failure('device.trustDenied') } });
     render(<ConnectStep />);
     expect(screen.getByText(/Alguém tocou em Não Confiar/)).toBeVisible();
+    // It may be none of the parts of the way, so none is pointed at.
+    expect(screen.queryByText(/Deslize para desbloquear/)).toBeNull();
+    expect(screen.queryByRole('listitem', { current: 'step' })).toBeNull();
     await userEvent.click(button('Tentar de novo'));
     expect(service.requests('devices')).toHaveLength(1);
   });
@@ -123,5 +134,29 @@ describe('an open iPhone', () => {
     render(<ConnectStep />);
     expect(screen.getByText('O iPhone saiu do cabo')).toBeVisible();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ligue o iPhone no cabo');
+  });
+
+  test('does not offer the made-up one, which would take its place', async () => {
+    arrive(homeOf());
+    await settle();
+    set({ link: { type: 'searching', problem: null } });
+    render(<ConnectStep />);
+    expect(button('Procurar de novo')).toBeVisible();
+    act(() => { set({ link: { type: 'choosing', devices: [iphone({ id: 'B' })] } }); });
+    expect(button('Procurar de novo')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Experimentar sem iPhone' })).toBeNull();
+  });
+
+  test.each<[string, Link]>([
+    ['is locked', { type: 'locked', device: iphone() }],
+    ['has to trust this computer', { type: 'asking', device: iphone(), asked: false }],
+    ['could not be read', { type: 'failed', device: iphone(), problem: failure('device.timedOut') }],
+  ])('that is back on the cable and %s is not told as gone', async (_, link) => {
+    arrive(homeOf());
+    await settle();
+    set({ link });
+    render(<ConnectStep />);
+    expect(screen.queryByText('O iPhone saiu do cabo')).toBeNull();
+    expect(screen.getByText('O que você já fez continua aqui.')).toBeVisible();
   });
 });

@@ -15,7 +15,9 @@ test.each<[string, Link, string]>([
   ['an open iPhone', { type: 'open' }, '3 on'],
   ['a refused question', { type: 'failed', device, problem: failure('device.trustDenied') }, '2 on'],
   ['an iPhone that refuses because of the lock', { type: 'failed', device, problem: failure('device.refused') }, '1 locked'],
-  ['any other failure', { type: 'failed', device, problem: failure('device.timedOut') }, '1 on'],
+  ['an iPhone that left while it was being read', { type: 'failed', device, problem: failure('device.disconnected') }, '1 on'],
+  ['any other failure of one that was ready', { type: 'failed', device, problem: failure('device.timedOut') }, '3 on'],
+  ['any other failure of one that had to trust', { type: 'failed', device: iphone({ readiness: 'needsTrust' }), problem: failure('device.timedOut') }, '2 on'],
 ])('the scene shows %s', (_, link, expected) => {
   const { done, phone } = sceneOf(link);
   expect(`${done} ${phone}`).toBe(expected);

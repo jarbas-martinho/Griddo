@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { draftOf, failure, fails, FakeService, homeOf, iphone, layoutOf, settle } from '../test/fake';
+import { draftOf, failure, fails, FakeService, homeOf, installed, iphone, layoutOf, settle } from '../test/fake';
 import { connect, look, startDemo } from './phone';
 import { get, patch, set } from './store';
 
@@ -137,6 +137,16 @@ describe('an open iPhone', () => {
     expect(service.requests('connect').map(({ id }) => id)).toEqual(['A', 'A']);
   });
 
+  test('with dates of use does not give place to another one either', async () => {
+    const service = new FakeService({ devices: [iphone()], connect: homeOf(), cleanup: [installed('mail', { lastUse: { type: 'never' } })] });
+    await look();
+    await settle();
+    service.answers.devices = [iphone({ id: 'B' })];
+    await look();
+    expect(get().link.type).toBe('choosing');
+    expect(service.requests('connect')).toHaveLength(1);
+  });
+
   test('without changes gives place to the only one on the cable', async () => {
     const service = new FakeService({ devices: [iphone()], connect: homeOf() });
     await look();
@@ -158,16 +168,64 @@ describe('an open iPhone', () => {
     expect(get()).toMatchObject({ ...shown, toast: null });
     expect(service.requests('cleanup')).toHaveLength(1);
   });
+
+  test('says how many copies there are, without being asked', async () => {
+    new FakeService({ devices: [iphone()], connect: homeOf() });
+    await look();
+    await settle();
+    expect(get().copies.view?.backups).toHaveLength(1);
+  });
 });
 
-test('the demonstration needs no cable and is not looked for on it', async () => {
-  const home = homeOf({ device: { id: 'DEMO', connection: 'simulated', name: 'Demo', productType: 'iPhone17,1', iosVersion: '27.3' } });
-  const service = new FakeService({ devices: [], startDemo: home });
-  await look();
-  await startDemo();
-  await look();
-  expect(get()).toMatchObject({ link: { type: 'open' }, home: { device: { id: 'DEMO' } } });
-  expect(service.requests('devices')).toHaveLength(1);
+describe('the demonstration', () => {
+  const DEMO = homeOf({ device: { id: 'DEMO', connection: 'simulated', name: 'Demo', productType: 'iPhone17,1', iosVersion: '27.3' } });
+  const told = () => get().toast?.text ?? null;
+  const REAL = 'Há um iPhone no cabo. O que está na tela ainda é a demonstração.';
+
+  test('needs no cable', async () => {
+    new FakeService({ devices: [], startDemo: DEMO });
+    await look();
+    await startDemo();
+    await look();
+    expect(get()).toMatchObject({ link: { type: 'open' }, home: { device: { id: 'DEMO' } }, toast: null });
+  });
+
+  test('is not taken for an iPhone that is plugged in meanwhile, which is told once and opens after it', async () => {
+    const service = new FakeService({ devices: [], startDemo: DEMO, connect: homeOf(), disconnect: null });
+    await startDemo();
+    service.answers.devices = [iphone()];
+    await look();
+    expect(get()).toMatchObject({ home: { device: { id: 'DEMO' } }, toast: { text: REAL, action: { label: 'Sair da demonstração' } } });
+    const { toast } = get();
+    set({ toast: null });
+    await look();
+    expect(told()).toBeNull();
+
+    toast?.action?.run();
+    await settle();
+    expect(get()).toMatchObject({ link: { type: 'open' }, home: { device: { id: 'A' } } });
+  });
+
+  test('tells again when the iPhone comes back, but not about one that was there before', async () => {
+    const service = new FakeService({ devices: [iphone({ readiness: 'locked' })], startDemo: DEMO });
+    await look();
+    await startDemo();
+    await look();
+    expect(told()).toBeNull();
+    service.answers.devices = [];
+    await look();
+    service.answers.devices = [iphone()];
+    await look();
+    expect(told()).toBe(REAL);
+  });
+
+  test('is left alone while it is being written', async () => {
+    const service = new FakeService({ devices: [iphone()], startDemo: DEMO });
+    await startDemo();
+    patch('writing', { state: 'running' });
+    await look();
+    expect(service.requests('devices')).toEqual([]);
+  });
 });
 
 test('an answer that arrives late does not undo what the person did meanwhile', async () => {

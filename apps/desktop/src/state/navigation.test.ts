@@ -64,13 +64,15 @@ describe('going to another step', () => {
   });
 
   test('to the copies reads them', async () => {
+    // The first time was for the number at the side, when the iPhone opened.
+    expect(service.requests('backups')).toHaveLength(1);
     go('copies');
     await settle();
-    expect(service.requests('backups')).toHaveLength(1);
+    expect(service.requests('backups')).toHaveLength(2);
   });
 
   test('without an iPhone does not ask for what needs one', async () => {
-    set({ home: null });
+    service = new FakeService();
     go('write');
     go('copies');
     await settle();

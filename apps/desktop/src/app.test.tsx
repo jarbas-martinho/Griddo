@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { App } from './app';
-import { draftOf, FakeService, homeOf, installed, iphone, layoutOf, SETTINGS, settle } from './test/fake';
+import { draftOf, failure, FakeService, homeOf, installed, iphone, layoutOf, SETTINGS, settle } from './test/fake';
 import { say, toast } from './state/messages';
 import { go } from './state/navigation';
 import { arrive, look as lookAtCable } from './state/phone';
@@ -10,7 +10,7 @@ import { get, type Link, patch, set, type StepId } from './state/store';
 
 let service: FakeService;
 const side = () => within(screen.getByRole('navigation', { name: 'Etapas' }));
-const step = (name: RegExp) => side().getByRole('button', { name });
+const step = (name: string | RegExp) => side().getByRole('button', { name });
 
 async function show(change: Parameters<typeof homeOf>[0] = {}) {
   arrive(homeOf(change));
@@ -24,7 +24,7 @@ describe('the side column', () => {
   test('has the six steps in order and the other places', async () => {
     await show({ copy: null });
     const names = side().getAllByRole('button').map((button) => button.getAttribute('title')).filter(Boolean);
-    expect(names).toEqual(['Conectar', 'Cópia', 'Uso', 'Limpeza', 'Telas', 'Gravar', 'Restaurar', 'Ajustes', 'Ajuda']);
+    expect(names).toEqual(['Conectar', 'Cópia', 'Uso', 'Limpeza', 'Telas', 'Gravar', 'iPhone A, No cabo', 'Restaurar', 'Ajustes', 'Ajuda']);
     expect(step(/Conectar/)).toHaveAttribute('aria-current', 'step');
   });
 
@@ -47,14 +47,16 @@ describe('the side column', () => {
 
   const device = iphone();
   test.each<[string, Link, string]>([
-    ['nothing on the cable', { type: 'searching', problem: null }, 'Sem iPhone'],
-    ['one that is locked', { type: 'locked', device }, 'Quase lá'],
-    ['one that has to trust', { type: 'asking', device, asked: false }, 'Quase lá'],
-    ['one that is being read', { type: 'opening', device }, 'Lendo'],
+    ['nothing on the cable', { type: 'searching', problem: null }, 'Sem iPhone, Conectar'],
+    ['more than one', { type: 'choosing', devices: [device, iphone({ id: 'B' })] }, 'Qual iPhone?, Quase lá'],
+    ['one that is locked', { type: 'locked', device }, 'iPhone A, Quase lá'],
+    ['one that has to trust', { type: 'asking', device: iphone({ name: null }), asked: false }, 'iPhone, Quase lá'],
+    ['one that is being read', { type: 'opening', device }, 'iPhone A, Lendo'],
+    ['one that could not be read', { type: 'failed', device, problem: failure('device.timedOut') }, 'iPhone A, Não deu para ler'],
   ])('tells about %s', (_, link, text) => {
     set({ link });
     render(<App />);
-    expect(side().getByText(text)).toBeVisible();
+    expect(step(text)).toBeVisible();
   });
 
   test('tells the name of the iPhone, and its battery when it is known', async () => {
@@ -71,10 +73,18 @@ describe('the side column', () => {
     expect(side().getByText(/^Demonstração/)).toBeVisible();
   });
 
-  test('says that the iPhone left the cable', async () => {
+  test('says that the iPhone left the cable, until it is back', async () => {
     await show();
     act(() => { set({ link: { type: 'searching', problem: null } }); });
     expect(side().getByText('O iPhone saiu do cabo')).toBeVisible();
+    act(() => { set({ link: { type: 'locked', device } }); });
+    expect(side().queryByText('O iPhone saiu do cabo')).toBeNull();
+    expect(side().getByText('iPhone A')).toBeVisible();
+  });
+
+  test('has names that do not depend on what a narrow window hides', async () => {
+    await show();
+    for (const name of ['Conectar, etapa feita', 'Restaurar, 1', 'iPhone A, No cabo']) expect(step(name)).toHaveAttribute('aria-label', name);
   });
 });
 
@@ -126,7 +136,6 @@ describe('an iPhone that is opened', () => {
     expect(service.requests('backups')).toHaveLength(0);
     await look();
     expect(shown()).toBeVisible();
-    expect(service.requests('backups')).toHaveLength(1);
   });
 
   test('again has a new proposal in the review, because the one from before no longer counts', async () => {

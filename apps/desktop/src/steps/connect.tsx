@@ -4,26 +4,19 @@ import { Icon } from '../parts/icon';
 import { Details, Note, Sheet } from '../parts/panel';
 import { platform } from '../parts/platform';
 import { CableScene } from '../scene/cable';
-import type { PhoneState } from '../scene/phone';
+import { sceneOf } from '../scene/link';
 import type { DetectedDevice, Home } from '../service/types';
 import { countApps } from '../state/draft';
 import { go } from '../state/navigation';
-import { connect, leave, lookAgain, startDemo } from '../state/phone';
+import { connect, hasWork, leave, lookAgain, startDemo } from '../state/phone';
 import { type Link, useApp, useTexts } from '../state/store';
-
-/** How much of the way is ready: nothing, the cable, the lock and the trust. */
-const DONE: Record<Link['type'], 0 | 1 | 2 | 3> = { searching: 0, choosing: 1, locked: 1, failed: 1, asking: 2, opening: 3, open: 3 };
-
-function phoneOf(link: Link): PhoneState {
-  if (link.type === 'open') return 'on';
-  if (link.type === 'searching') return 'off';
-  return link.type === 'asking' && link.asked ? 'trust' : 'locked';
-}
 
 /** The three things that have to happen, and what to do about the one of now. */
 function Checks({ link }: { link: Link }) {
   const { t } = useTexts();
-  const done = DONE[link.type];
+  const { done } = sceneOf(link);
+  // What went wrong may be none of these, and it is told above them.
+  const now = link.type === 'failed' ? null : done;
   const rows = [
     { name: t('connect.c1'), how: t('connect.w1') },
     { name: t('connect.c2'), how: t('connect.w2') },
@@ -32,9 +25,9 @@ function Checks({ link }: { link: Link }) {
   return (
     <ol className="checks">
       {rows.map(({ name, how }, index) => (
-        <li key={name} className={cx(index < done && 'is-ok', index === done && 'is-now')} aria-current={index === done ? 'step' : undefined}>
+        <li key={name} className={cx(index < done && 'is-ok', index === now && 'is-now')} aria-current={index === now ? 'step' : undefined}>
           <span className="ck"><Icon name={index < done ? 'check' : 'circle'} size={14} /></span>
-          <div><b>{name}</b>{index === done && link.type !== 'failed' && <span>{how}</span>}</div>
+          <div><b>{name}<span className="sr">: {t(index < done ? 'g.did' : 'g.todo')}</span></b>{index === now && <span>{how}</span>}</div>
         </li>
       ))}
     </ol>
@@ -91,7 +84,10 @@ function Facts({ home }: { home: Home }) {
 /** What to do next, by how far the computer got with the iPhone. */
 function Next({ link }: { link: Link }) {
   const { t } = useTexts();
-  const demo = <Button kind="ghost" onClick={() => void startDemo()}>{t('connect.demo')}</Button>;
+  // The made-up iPhone would take the place of the one that is being arranged.
+  const fresh = useApp(({ home }) => home === null);
+  const demo = fresh && <Button kind="ghost" onClick={() => void startDemo()}>{t('connect.demo')}</Button>;
+  const retry = <Button size="lg" icon="arrow-counter-clockwise" onClick={() => void lookAgain()}>{t('connect.retry')}</Button>;
   switch (link.type) {
     case 'open': return <Button kind="ink" size="lg" icon="archive" onClick={() => { go('copy'); }}>{t('connect.cta')}</Button>;
     case 'opening': return <Button size="lg" disabled><span className="spin" />{t('connect.reading')}</Button>;
@@ -101,8 +97,8 @@ function Next({ link }: { link: Link }) {
       </Button>
     );
     case 'failed': return <Button size="lg" icon="arrow-counter-clockwise" onClick={() => void lookAgain()}>{t('connect.again')}</Button>;
-    case 'choosing': return demo;
-    default: return <><Button size="lg" icon="arrow-counter-clockwise" onClick={() => void lookAgain()}>{t('connect.retry')}</Button>{demo}</>;
+    case 'choosing': return demo || retry;
+    default: return <>{retry}{demo}</>;
   }
 }
 
@@ -111,18 +107,20 @@ export function ConnectStep() {
   const { t } = texts;
   const link = useApp((state) => state.link);
   const home = useApp((state) => state.home);
+  const loses = useApp(hasWork) && link.type === 'choosing';
   const open = link.type === 'open' ? home : null;
+  const back = 'device' in link && link.device.id === home?.device.id;
   const problem = link.type === 'searching' || link.type === 'failed' ? link.problem : null;
   const title = open ? t('connect.done', { name: open.device.name }) : link.type === 'choosing' ? t('connect.choose') : t('connect.title');
-  const loses = home?.draft.changed && link.type === 'choosing' && !link.devices.some(({ id }) => id === home.device.id);
-  const lead = loses ? t('connect.loses', { name: home.device.name })
+  const lead = home && loses ? t('connect.loses', { name: home.device.name })
     : t(open ? 'connect.doneSub' : link.type === 'choosing' ? 'connect.chooseSub' : 'connect.sub');
 
   return (
     <>
-      <main className="stage"><CableScene done={DONE[link.type]} phone={phoneOf(link)} screens={open?.now ?? null} /></main>
+      <main className="stage"><CableScene {...sceneOf(link)} screens={open?.now ?? null} /></main>
       <Sheet label={t('nav.connect')} title={title} lead={lead} foot={<Next link={link} />}>
-        {home && !open && <Note icon="plugs" tone="warn" title={t('side.lost')}>{t('connect.lostS')}</Note>}
+        {home && link.type === 'searching' && <Note icon="plugs" tone="warn" title={t('side.lost')}>{t('connect.lostS')}</Note>}
+        {back && <Note icon="squares-four">{t('connect.keptS')}</Note>}
         {problem && <Note icon="warning" tone={link.type === 'failed' ? 'danger' : 'warn'}>{texts.failure(problem)}</Note>}
         {open?.device.connection === 'simulated' && (
           <Note icon="flask" title={t('connect.demoT')}>

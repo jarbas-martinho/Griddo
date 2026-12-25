@@ -71,6 +71,7 @@ export function Phone({ state, screens, arriving = false }: PhoneProps) {
       <div className="ph-screen">
         <span className="ph-island" />
         {state === 'on' && screens && <Screens screens={screens} arriving={arriving} />}
+        {state === 'on' && !screens && <div className="ph-lock" />}
         {state === 'locked' && <Locked />}
         {state === 'trust' && <AskingToTrust />}
         {state === 'off' && <div className="ph-lock"><Icon name="plugs" weight="regular" size={34} /><span>{t('phone.off')}</span></div>}

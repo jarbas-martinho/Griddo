@@ -2,8 +2,8 @@ import { ask, ServiceError } from '../service';
 import type { DetectedDevice, Home, ItemView } from '../service/types';
 import { measureApps, reviewApps } from './apps';
 import { forgetIcons, retryIcons } from './icons';
-import { say } from './messages';
-import { get, type Link, noIphone, set, texts } from './store';
+import { say, toast } from './messages';
+import { get, type Link, noIphone, patch, set, type State, texts } from './store';
 
 const SEARCH_MS = 1500;
 const WATCH_MS = 5000;
@@ -35,6 +35,7 @@ async function learnMore(home: Home, same: boolean): Promise<void> {
   await Promise.allSettled([
     ask({ type: 'condition' }).then((condition) => { if (still()) set({ condition }); }),
     same ? null : ask({ type: 'guessWishes' }).then((wishes) => { if (still()) set({ wishes }); }),
+    ask({ type: 'backups' }).then((view) => { if (still()) patch('copies', { view }); }),
     reviewApps().then(measureApps),
   ]);
 }
@@ -55,13 +56,17 @@ async function reach(device: DetectedDevice): Promise<void> {
 /** Opens the iPhone that the person chose. It may make the iPhone ask its owner to trust this computer. */
 export const connect = (device: DetectedDevice): Promise<void> => reach(device);
 
+/** Whether another iPhone would take the place of something that the person did: the draft, the dates or their pictures. */
+export const hasWork = ({ home, apps, usage }: State): boolean =>
+  (home?.draft.changed ?? false) || usage.pictures.length > 0 || (apps?.some(({ lastUse }) => lastUse !== null) ?? false);
+
 /** What the iPhones on the cable ask for, or the one to open now. */
 function meet(devices: DetectedDevice[]): Link | DetectedDevice {
   const { link, home } = get();
   const device = devices.find(({ id }) => id === home?.device.id)
     ?? devices.find(({ id }) => 'device' in link && id === link.device.id)
-    // Another iPhone takes the place of the draft, and losing changes is up to the person.
-    ?? (devices.length === 1 && !home?.draft.changed ? devices[0] : undefined);
+    // Losing what was done is up to the person.
+    ?? (devices.length === 1 && !hasWork(get()) ? devices[0] : undefined);
   if (!device) return devices.length ? { type: 'choosing', devices } : { type: 'searching', problem: null };
 
   const known = 'device' in link && link.device.id === device.id;
@@ -74,14 +79,27 @@ function meet(devices: DetectedDevice[]): Link | DetectedDevice {
 
 /** Whether the cable has to be left alone for now. */
 const busy = () => {
-  const { link, home, writing, clean } = get();
-  return link.type === 'opening' || writing.state === 'running' || clean.state === 'running'
-    || (link.type === 'open' && home?.device.connection === 'simulated');
+  const { link, writing, clean } = get();
+  return link.type === 'opening' || writing.state === 'running' || clean.state === 'running';
 };
+
+const inDemo = () => get().link.type === 'open' && get().home?.device.connection === 'simulated';
+/** Whether the person knows of the iPhone that is on the cable during the demonstration. */
+let told = false;
+
+/** The demonstration needs no cable, but the iPhone that somebody plugs in is not the one on the screen. */
+async function lookFromDemo(): Promise<void> {
+  const devices = await ask({ type: 'devices' }).catch(() => []);
+  if (!inDemo()) return;
+  const { t } = texts();
+  if (devices.length > 0 && !told) toast(t('connect.real'), { label: t('connect.leave'), run: () => void leave() });
+  told = devices.length > 0;
+}
 
 /** Looks once at what is on the cable. */
 export async function look(): Promise<void> {
   if (busy()) return;
+  if (inDemo()) { await lookFromDemo(); return; }
   const { link } = get();
   let devices: DetectedDevice[] = [];
   let problem: ServiceError | null = null;
@@ -124,6 +142,7 @@ export async function lookAgain(): Promise<void> {
 
 /** Opens a made-up iPhone, for who has none on the cable. */
 export async function startDemo(): Promise<void> {
+  told = get().link.type !== 'searching';
   try {
     arrive(await ask({ type: 'startDemo' }));
   } catch (problem) {
@@ -135,4 +154,5 @@ export async function startDemo(): Promise<void> {
 export async function leave(): Promise<void> {
   await ask({ type: 'disconnect' });
   set((state) => ({ ...noIphone(state.ai), link: { type: 'searching', problem: null }, step: 'connect' }));
+  await look();
 }

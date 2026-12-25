@@ -426,3 +426,51 @@ async fn can_pass_for_an_iphone_on_a_real_cable() {
     assert_eq!(info.name, "Cabo");
     assert_eq!(info.id, DeviceId::new("SIMULATED-CABLE"));
 }
+
+#[tokio::test]
+async fn a_screenshot_goes_to_the_photos() {
+    let iphone = demo();
+    assert_eq!(iphone.screenshots().await, Ok(Vec::new()));
+
+    iphone.take_screenshot();
+    iphone.take_screenshot();
+
+    let names = iphone.screenshots().await.unwrap();
+    assert_eq!(names, ["100APPLE/IMG_0001.PNG", "100APPLE/IMG_0002.PNG"]);
+    let png = iphone.screenshot_png(&names[0]).await.unwrap().unwrap();
+    assert!(png.starts_with(b"\x89PNG"));
+    let other = iphone.screenshot_png("100APPLE/IMG_0003.PNG").await;
+    assert_eq!(other.unwrap_err().code(), "device.refused");
+}
+
+#[tokio::test]
+async fn a_saved_picture_only_looks_like_a_screenshot_by_its_name() {
+    let iphone = demo();
+    iphone.save_picture();
+    let name = &iphone.screenshots().await.unwrap()[0];
+
+    let error = iphone.screenshot_png(name).await.unwrap_err();
+
+    assert_eq!(error.code(), "device.refused");
+}
+
+#[tokio::test]
+async fn a_screenshot_may_take_a_while_to_be_saved() {
+    let iphone = demo();
+    iphone.add_fault(Fault::SavesScreenshotsLate);
+    iphone.take_screenshot();
+    let name = &iphone.screenshots().await.unwrap()[0];
+
+    assert_eq!(iphone.screenshot_png(name).await, Ok(None));
+    assert!(iphone.screenshot_png(name).await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn the_photos_may_be_out_of_reach() {
+    let iphone = demo();
+    iphone.add_fault(Fault::HidesPhotos);
+
+    let error = iphone.screenshots().await.unwrap_err();
+
+    assert_eq!(error.code(), "device.refused");
+}

@@ -150,4 +150,14 @@ impl DeviceSession for Steady {
         self.read(|iphone| async move { iphone.first_screen_png().await })
             .await
     }
+
+    async fn screenshots(&self) -> Result<Vec<String>, DeviceError> {
+        self.read(|iphone| async move { iphone.screenshots().await })
+            .await
+    }
+
+    async fn screenshot_png(&self, name: &str) -> Result<Option<Vec<u8>>, DeviceError> {
+        self.read(|iphone| async move { iphone.screenshot_png(name).await })
+            .await
+    }
 }

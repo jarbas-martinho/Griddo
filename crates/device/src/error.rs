@@ -4,8 +4,8 @@ use std::io::ErrorKind;
 
 use griddo_core::device::DeviceError;
 use idevice::{
-    IdeviceError as Error, installation_proxy::InstallationProxyError,
-    usbmuxd::errors::UsbmuxdError as Usb,
+    IdeviceError as Error, afc::errors::AfcError as Afc,
+    installation_proxy::InstallationProxyError, usbmuxd::errors::UsbmuxdError as Usb,
 };
 
 pub(crate) fn translate(error: Error) -> DeviceError {
@@ -29,6 +29,11 @@ pub(crate) fn translate(error: Error) -> DeviceError {
             DeviceError::Refused(reason)
         }
         Error::GetProhibited | Error::ServiceNotFound => DeviceError::Refused(error.to_string()),
+        // The library uses the same type for what it could not understand.
+        Error::Afc(Afc::InvalidMagic | Afc::UnknownOpcode | Afc::MissingAttribute) => {
+            DeviceError::UnexpectedReply(error.to_string())
+        }
+        Error::Afc(reason) => DeviceError::Refused(reason.to_string()),
         other => DeviceError::UnexpectedReply(other.to_string()),
     }
 }
@@ -93,6 +98,7 @@ mod tests {
                 Error::InstallationProxy(InstallationProxyError::OperationFailed("Why".into())),
                 "Why",
             ),
+            (Error::Afc(Afc::PermDenied), "Permission denied"),
             (Error::GetProhibited, "this request was prohibited"),
             (Error::ServiceNotFound, "service not found"),
         ] {

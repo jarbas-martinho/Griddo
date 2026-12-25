@@ -4,14 +4,14 @@
 //! asked for:
 //!
 //! ```text
-//! cargo test -p griddo-device --test real_iphone -- --ignored --nocapture
+//! cargo test -p griddo-device --test real_iphone -- --ignored --nocapture reads_everything
 //! ```
 //!
 //! It prints times and counts, never names: what someone keeps on an iPhone is personal.
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use griddo_core::device::{DeviceGateway, Readiness};
 use griddo_device::{UsbConfig, UsbGateway};
@@ -119,4 +119,46 @@ async fn reads_everything_that_griddo_uses() {
     let picture = picture.await.unwrap();
     println!("a picture of the first screen: {}", picture.is_some());
     assert!(picture.is_none_or(|png| png.starts_with(PNG_SIGNATURE)));
+
+    let names = timed("list of screenshots", session.screenshots());
+    println!("{} of them", names.await.unwrap().len());
+}
+
+/// How long the person has to take a screenshot, and how often to look for it.
+const PATIENCE: Duration = Duration::from_secs(90);
+const PAUSE: Duration = Duration::from_millis(250);
+
+#[tokio::test]
+#[ignore = "needs an iPhone on the cable, and somebody to take a screenshot"]
+async fn a_new_screenshot_arrives_by_itself() {
+    let gateway = UsbGateway::new(UsbConfig::default());
+    let devices = gateway.devices().await.unwrap();
+    let device = devices
+        .iter()
+        .find(|device| device.readiness == Readiness::Ready)
+        .expect("an unlocked iPhone that trusts this computer");
+    let session = gateway.connect(&device.id).await.unwrap();
+    let old = session.screenshots().await.unwrap();
+    println!("take a screenshot now");
+
+    let start = Instant::now();
+    let name = loop {
+        let names = session.screenshots().await.unwrap();
+        if let Some(name) = names.into_iter().find(|name| !old.contains(name)) {
+            break name;
+        }
+        assert!(start.elapsed() < PATIENCE, "no screenshot arrived");
+        tokio::time::sleep(PAUSE).await;
+    };
+    let png = loop {
+        if let Some(png) = timed("read", session.screenshot_png(&name)).await.unwrap() {
+            break png;
+        }
+        println!("still being saved");
+        assert!(start.elapsed() < PATIENCE, "it never became whole");
+        tokio::time::sleep(PAUSE).await;
+    };
+
+    println!("{} KB", png.len() / 1024);
+    assert!(png.starts_with(PNG_SIGNATURE));
 }

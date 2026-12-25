@@ -34,6 +34,7 @@ Sem o serviço, `devices()` devolve `DeviceError::ServiceUnavailable`. No Window
 - **Uma conexão por serviço.** Ela fica aberta entre pedidos, que esperam a vez. Se o iPhone a fechou, a leitura é refeita uma vez em outra.
 - **Gravação e remoção nunca se repetem sozinhas.** Se a conexão cair no meio, o erro sobe, menos quando a gravação já saiu: aí a falta de resposta não é erro, e `write_icon_state` devolve `Ok`. Nos dois casos quem decide é o núcleo, depois de ler de novo. As duas também nunca acontecem ao mesmo tempo, nem em sessões diferentes do mesmo `UsbGateway`.
 - **Tela bloqueada não recebe gravação.** O crate confere antes e devolve `Locked` sem enviar nada.
+- **Das Fotos, só os prints, e só para ler.** `screenshots()` lista nomes, sem abrir nada. `screenshot_png()` abre um dos PNG de `/DCIM` e recusa qualquer outro caminho e a imagem que não for um print. A leitura não usa o `FileDescriptor` da `idevice`: interrompido por um limite de tempo, ele para o programa ou escreve o nome do arquivo no terminal.
 - **`condition()` não adivinha.** Bateria e armazenamento vêm do lockdown. O que o iPhone não informar volta como `None`, sem erro. Se a conexão cair, o erro sobe. O espaço livre é o que está vazio na hora da leitura.
 - **`apps()` traz só o que a pessoa instalou**, inclusive os apps que o iOS descarregou. O que está nas telas e não vem na lista é do próprio iOS.
 
@@ -50,6 +51,7 @@ Observado no iOS 27.3.
 - **O papel de parede não vem limpo.** `getWallpaperPreviewImage` traz um retrato da primeira tela, com ícones, nomes, números de avisos e o que os widgets mostram. É ele que `first_screen_png()` devolve, para a pessoa comparar com o que pediu. Se a resposta vier sem imagem, o resultado é `None`. Leva cerca de 0,7 s e, pedido logo depois de uma gravação, já mostra a arrumação nova. O retrato é pessoal: não vai para arquivo, para log nem para uma IA. `getHomeScreenWallpaperPNGData` trouxe uma foto que não era a da tela inicial, então o crate não oferece o papel de parede.
 - **O espaço livre não é o mesmo dos Ajustes.** Os Ajustes mostram mais, e o número deles não vem pelo cabo. O lockdown informa o que está vazio agora (`AmountDataAvailable`) e um valor bem maior (`TotalDataAvailable`), que parece contar tudo o que o iOS poderia apagar sozinho. O crate usa o primeiro.
 - **Sucesso ao gravar só diz que o pedido saiu e que nenhuma recusa voltou.** A resposta pode ser vazia ou nem vir. Há relatos de que ele ignora em silêncio o pedido quando a tela está bloqueada ou quando uma data traz frações de segundo. É preciso ler de novo para saber.
+- **Um print novo aparece inteiro nas Fotos.** Ele entra sozinho em `/DCIM`, na pasta mais nova, cerca de 1,5 s depois de tirado, mesmo que a pessoa não toque no ✓ da prévia. Chega como `IMG_####.PNG`, do tamanho exato da tela, com 16 bits por canal, e traz a palavra `Screenshot` nos metadados, antes da imagem. Nos dois prints medidos, o arquivo já estava completo quando apareceu na lista. Mesmo assim `screenshot_png()` só aceita um PNG com começo e fim, e devolve `None` enquanto ele não estiver inteiro. As Fotos podem ser listadas com a tela bloqueada havia pouco tempo. O relógio do iPhone não bate com o do computador, então o que é novo se descobre comparando listas.
 - **Só o formato 2 serve.** Nos outros valores de `formatVersion` a leitura vem sem as pastas.
 - **Medir os dados dos apps é lento.** Uma centena de apps leva cerca de 30 segundos, e alguns gastam 5 segundos para não responder. Por isso `data_sizes()` recebe um grupo pequeno por vez.
 - **`iTunesMetadata` traz dados da conta Apple.** O núcleo lê só os números de gênero. O dicionário inteiro nunca vai para log nem para mensagem de erro.
@@ -66,6 +68,8 @@ Ordem de grandeza dos tempos, em um iPhone com muitos apps, pelo cabo, no Window
 | Medir os dados de dez apps | de 0,3 a 5 s |
 | Ler cem ícones | 1 s |
 | Fotografar a primeira tela | 0,7 s |
+| Listar as Fotos | 50 ms na primeira vez, depois menos de 10 ms |
+| Ler um print | de 20 a 45 ms |
 
 ## Registro em log
 
@@ -82,7 +86,13 @@ cargo test -p griddo-device
 Há também um teste que só lê um iPhone de verdade. Ele precisa do aparelho no cabo, desbloqueado e confiando no computador, e mostra tempos, quantidades, a versão do iOS, o modelo, a bateria e o armazenamento, mas nenhum nome:
 
 ```text
-cargo test -p griddo-device --test real_iphone -- --ignored --nocapture
+cargo test -p griddo-device --test real_iphone -- --ignored --nocapture reads_everything
+```
+
+Outro espera a pessoa tirar um print e o lê, sem guardá-lo:
+
+```text
+cargo test -p griddo-device --test real_iphone -- --ignored --nocapture new_screenshot
 ```
 
 Nunca inclua no repositório dados de um aparelho real, como backup, lista de apps ou identificador.

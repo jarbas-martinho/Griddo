@@ -4,7 +4,7 @@
 
 mod common;
 
-use std::{sync::Arc, time::Duration};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use common::{
     ANOTHER_UDID, BATTERY, FakeUsb, PRODUCTIVITY, TOTAL_SPACE, WriteReply, app_icon, chosen,
@@ -168,6 +168,153 @@ async fn goes_without_a_picture_that_the_iphone_does_not_give() {
     let usb = FakeUsb::with(|phone| phone.first_screen = None).await;
 
     assert_eq!(session(&usb).await.first_screen_png().await, Ok(None));
+}
+
+// ---------------------------------------------------------------- the pictures of its screen
+
+/// What Griddo takes for a whole picture: how a PNG starts, what it says about itself, what it shows
+/// and how it ends.
+fn picture(about: &[u8], content: &[u8]) -> Vec<u8> {
+    let (start, end) = (b"\x89PNG\r\n\x1a\n", b"\0\0\0\0IEND\xaeB`\x82");
+    [start, about, b"IDAT", content, end].concat()
+}
+
+/// A picture as the iPhone saves it when it is of its screen.
+fn png(content: &[u8]) -> Vec<u8> {
+    picture(b"eXIfASCII\0\0\0Screenshot", content)
+}
+
+/// An iPhone with these files in a folder of its photos.
+async fn with_photos(photos: BTreeMap<&'static str, Vec<u8>>) -> FakeUsb {
+    FakeUsb::with(|phone| {
+        phone.photos.insert("100APPLE", photos);
+    })
+    .await
+}
+
+#[tokio::test]
+async fn names_the_screenshots_and_no_other_photo() {
+    let usb = FakeUsb::with(|phone| {
+        let old = [("IMG_9998.PNG", png(b"1")), ("IMG_9999.HEIC", vec![1])];
+        let new = [
+            ("._IMG_0001.PNG", vec![1]),
+            ("IMG_0001.PNG", png(b"2")),
+            ("IMG_0002.JPG", vec![1]),
+            ("IMG_0003.MOV", vec![1]),
+            ("IMG_0004.png", png(b"3")),
+        ];
+        phone.photos.insert("100APPLE", old.into());
+        phone.photos.insert("101APPLE", new.into());
+        phone.photos.insert(".MISC", [("Info.PNG", vec![1])].into());
+    })
+    .await;
+
+    let names = session(&usb).await.screenshots().await.unwrap();
+
+    let expected = [
+        "100APPLE/IMG_9998.PNG",
+        "101APPLE/IMG_0001.PNG",
+        "101APPLE/IMG_0004.png",
+    ];
+    assert_eq!(names, expected);
+    assert_eq!(usb.phone().opened, [""; 0]);
+}
+
+#[tokio::test]
+async fn reads_a_screenshot_of_any_size() {
+    let large = png(&vec![7; 2_500_000]);
+    let small = png(b"small");
+    let photos = [("IMG_0001.PNG", large.clone()), ("IMG_0002.PNG", small)];
+    let usb = with_photos(photos.into()).await;
+    let session = session(&usb).await;
+
+    let one = session.screenshot_png("100APPLE/IMG_0001.PNG").await;
+    let other = session.screenshot_png("100APPLE/IMG_0002.PNG").await;
+
+    assert_eq!(one.unwrap().map(|png| png == large), Some(true));
+    assert_eq!(other, Ok(Some(png(b"small"))));
+    assert_eq!(usb.count("FileOpen"), 2);
+    assert_eq!(usb.count("FileClose"), 2);
+}
+
+#[tokio::test]
+async fn waits_for_a_screenshot_that_is_still_being_saved() {
+    let whole = png(b"a picture");
+    let half = whole[..whole.len() - 4].to_vec();
+    let photos = [("IMG_0001.PNG", half), ("IMG_0002.PNG", vec![])];
+    let usb = with_photos(photos.into()).await;
+    let session = session(&usb).await;
+
+    let partial = session.screenshot_png("100APPLE/IMG_0001.PNG").await;
+    let empty = session.screenshot_png("100APPLE/IMG_0002.PNG").await;
+    let photos = [("IMG_0001.PNG", whole.clone())];
+    usb.phone().photos.insert("100APPLE", photos.into());
+    let ready = session.screenshot_png("100APPLE/IMG_0001.PNG").await;
+
+    assert_eq!(partial, Ok(None));
+    assert_eq!(empty, Ok(None));
+    assert_eq!(ready, Ok(Some(whole)));
+}
+
+#[tokio::test]
+async fn opens_nothing_but_a_screenshot() {
+    let usb = with_photos([("IMG_0001.HEIC", vec![1])].into()).await;
+    let session = session(&usb).await;
+
+    for name in [
+        "100APPLE/IMG_0001.HEIC",
+        "../Downloads/IMG_0001.PNG",
+        "100APPLE/../IMG_0001.PNG",
+        "/100APPLE/IMG_0001.PNG",
+        ".MISC/IMG_0001.PNG",
+        "IMG_0001.PNG",
+        "",
+    ] {
+        let error = session.screenshot_png(name).await.unwrap_err();
+        assert_eq!(error.code(), "device.refused", "{name}");
+    }
+    assert_eq!(usb.phone().opened, [""; 0]);
+}
+
+/// Other apps save pictures too, and what one of them shows may well be a word.
+#[tokio::test]
+async fn does_not_take_a_saved_picture_for_a_screenshot() {
+    let saved = picture(b"eXIf", b"Screenshot");
+    let usb = with_photos([("IMG_0001.PNG", saved)].into()).await;
+
+    let session = session(&usb).await;
+
+    let read = session.screenshot_png("100APPLE/IMG_0001.PNG").await;
+
+    assert_eq!(read.unwrap_err().code(), "device.refused");
+}
+
+#[tokio::test]
+async fn says_when_the_photos_are_out_of_reach_or_a_screenshot_is_gone() {
+    let usb = FakeUsb::start().await;
+    let session = session(&usb).await;
+
+    let gone = session.screenshot_png("100APPLE/IMG_0001.PNG").await;
+    usb.phone().refuses_photos = Some(10);
+    let closed = session.screenshots().await;
+
+    let refusal = |reason: &str| DeviceError::Refused(reason.into());
+    assert_eq!(gone, Err(refusal("Object not found")));
+    assert_eq!(closed, Err(refusal("Permission denied")));
+}
+
+#[tokio::test]
+async fn a_screenshot_that_takes_too_long_leaves_the_next_one_alone() {
+    let usb = with_photos([("IMG_0001.PNG", png(b"1"))].into()).await;
+    usb.phone().slow_to = Some(("FileRead", Duration::from_secs(5)));
+    let session = session(&usb).await;
+
+    let late = session.screenshot_png("100APPLE/IMG_0001.PNG").await;
+    usb.phone().slow_to = None;
+    let next = session.screenshot_png("100APPLE/IMG_0001.PNG").await;
+
+    assert_eq!(late.unwrap_err().code(), "device.timedOut");
+    assert_eq!(next, Ok(Some(png(b"1"))));
 }
 
 // ---------------------------------------------------------------- the connection

@@ -89,6 +89,8 @@ pub(crate) struct Happening {
     delay_ms: Option<u64>,
     /// These take the place of the faults from before.
     faults: Option<Vec<Fault>>,
+    /// How many screenshots the person takes now.
+    screenshots: u32,
 }
 
 impl Happening {
@@ -107,6 +109,9 @@ impl Happening {
             for fault in faults {
                 iphone.add_fault(fault);
             }
+        }
+        for _ in 0..self.screenshots {
+            iphone.take_screenshot();
         }
     }
 }

@@ -8,7 +8,7 @@ use griddo_core::{
     raw::RawIconState,
 };
 use idevice::{
-    IdeviceError, installation_proxy::InstallationProxyClient,
+    IdeviceError, afc::AfcClient, installation_proxy::InstallationProxyClient,
     springboardservices::SpringBoardServicesClient,
 };
 use plist::{Dictionary, Value};
@@ -16,6 +16,7 @@ use tokio::{sync::Mutex, time::timeout};
 
 use crate::{
     link::{Link, ask_number, ask_text, within},
+    photos,
     service::{Service, ask},
 };
 
@@ -36,6 +37,7 @@ pub(crate) struct UsbSession {
     link: Link,
     screens: Service<SpringBoardServicesClient>,
     apps: Service<InstallationProxyClient>,
+    files: Service<AfcClient>,
     /// Held while something changes on the iPhone, so that it is one thing at a time. Every
     /// session of a gateway shares it.
     changing: Arc<Mutex<()>>,
@@ -56,6 +58,7 @@ impl UsbSession {
             link,
             screens: Service::new(),
             apps: Service::new(),
+            files: Service::new(),
             changing,
         }
     }
@@ -225,6 +228,27 @@ impl DeviceSession for UsbSession {
                 })
             })
             .await
+    }
+
+    async fn screenshots(&self) -> Result<Vec<String>, DeviceError> {
+        let limit = self.link.config.request_timeout;
+        self.files
+            .read(&self.link, limit, |files| Box::pin(photos::names(files)))
+            .await
+    }
+
+    async fn screenshot_png(&self, name: &str) -> Result<Option<Vec<u8>>, DeviceError> {
+        let path = photos::path_of(name)?;
+        let limit = self.link.config.request_timeout;
+        let read = self.files.read(&self.link, limit, |files| {
+            Box::pin(photos::read(files, path.clone()))
+        });
+        match read.await? {
+            Some(png) if !photos::is_of_the_screen(&png) => {
+                Err(DeviceError::Refused("this is another picture".into()))
+            }
+            png => Ok(png),
+        }
     }
 }
 

@@ -11,6 +11,7 @@ mod config;
 mod error;
 mod gateway;
 mod link;
+mod photos;
 mod service;
 mod session;
 

@@ -15,7 +15,9 @@ use std::{
 use griddo_core::{
     backup::{Backup, BackupId, BackupReason, BackupStore},
     cleanup::{self, CleanupApp, Inventory, LastUse},
-    device::{Condition, DataSizes, DetectedDevice, DeviceGateway, DeviceId, DeviceSession},
+    device::{
+        Condition, DataSizes, DetectedDevice, DeviceError, DeviceGateway, DeviceId, DeviceSession,
+    },
     edit::Edit,
     grid::GridSpec,
     item::{Item, ItemId},
@@ -40,8 +42,8 @@ use crate::{
     steady::{Steady, Way},
     vault::{MemoryVault, SystemVault, Vault},
     view::{
-        About, BackupLook, BackupsView, DraftView, Home, PlanView, ProposalView, Removed, Restored,
-        ScreensView, WriteOutcome, Written,
+        About, BackupLook, BackupsView, DraftView, Home, PhonePicture, PlanView, ProposalView,
+        Removed, Restored, ScreensView, WriteOutcome, Written,
     },
     work::Work,
 };
@@ -253,6 +255,43 @@ impl Service {
     pub async fn first_screen(&self) -> Result<Option<String>, Failure> {
         let picture = self.iphone()?.first_screen_png().await?;
         Ok(picture.map(|png| png_url(&png)))
+    }
+
+    /// A screenshot that the person took since the interface started to look, or `None` when there is
+    /// no other. The interface says which ones it `have`, or nothing when it starts.
+    ///
+    /// Nothing that was among the photos before is ever opened.
+    pub async fn new_picture(
+        &self,
+        have: Option<Vec<String>>,
+    ) -> Result<Option<PhonePicture>, Failure> {
+        let work = self.work().await?;
+        let (iphone, device) = (work.iphone.clone(), work.device.id.clone());
+        drop(work);
+        let names = iphone.screenshots().await?;
+        let new = {
+            let mut work = self.work().await?;
+            if work.device.id != device {
+                return Ok(None);
+            }
+            work.new_screenshots(names, have)
+        };
+        for name in new {
+            match iphone.screenshot_png(&name).await {
+                Ok(Some(png)) => {
+                    let source = png_url(&png);
+                    return Ok(Some(PhonePicture { name, source }));
+                }
+                // The iPhone is still saving it.
+                Ok(None) => {}
+                // It is not a screenshot, or it is gone. The others may be fine.
+                Err(DeviceError::Refused(_) | DeviceError::UnexpectedReply(_)) => {
+                    self.work().await?.leave_out(name);
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(None)
     }
 
     /// Battery and storage, as they are now.

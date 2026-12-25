@@ -1,6 +1,6 @@
 //! The open iPhone and what the person is doing with it.
 
-use std::{mem, sync::Arc};
+use std::{collections::BTreeSet, mem, sync::Arc};
 
 use griddo_core::{
     CoreError,
@@ -40,6 +40,8 @@ pub(crate) struct Work {
     /// show up later, or be there already.
     pub(crate) sent: Option<Draft>,
     pub(crate) plan: Option<RemovalPlan>,
+    /// The screenshots that are not to be read, which are the ones from before somebody started to look.
+    old_screenshots: Option<BTreeSet<String>>,
 }
 
 impl Work {
@@ -65,6 +67,7 @@ impl Work {
             proposal: None,
             sent: None,
             plan: None,
+            old_screenshots: None,
         };
         work.make_copy(&screens, copies, reason, now);
         Ok(work)
@@ -109,6 +112,7 @@ impl Work {
         self.data_sizes.clone_from(&old.data_sizes);
         self.last_uses.clone_from(&old.last_uses);
         self.sent.clone_from(&old.sent);
+        self.old_screenshots.clone_from(&old.old_screenshots);
         let arrived = self.arrived();
         self.keep_draft(&old.draft, arrived.as_ref(), folder_name)
     }
@@ -161,6 +165,26 @@ impl Work {
     ) -> Result<Carried, CoreError> {
         let (now, grid) = (self.draft.snapshot(), self.draft.grid());
         carry_over(layout, from, expected, now, grid, folder_name)
+    }
+
+    /// The screenshots that came since the start and that the interface does not `have`. When it only
+    /// starts to look, all of them are old.
+    pub(crate) fn new_screenshots(
+        &mut self,
+        mut names: Vec<String>,
+        have: Option<Vec<String>>,
+    ) -> Vec<String> {
+        let (Some(have), Some(old)) = (have, &self.old_screenshots) else {
+            self.old_screenshots = Some(names.into_iter().collect());
+            return Vec::new();
+        };
+        names.retain(|name| !old.contains(name) && !have.contains(name));
+        names
+    }
+
+    /// Never offers a photo again.
+    pub(crate) fn leave_out(&mut self, name: String) {
+        self.old_screenshots.get_or_insert_default().insert(name);
     }
 
     /// Whether an app is not on the iPhone any more, and not only off its screens.

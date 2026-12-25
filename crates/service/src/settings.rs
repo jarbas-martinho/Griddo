@@ -75,6 +75,7 @@ impl Settings {
         }
         limit(&mut self.pictures.longest_side, 640, 4_096);
         limit(&mut self.pictures.most, 1, 20);
+        limit(&mut self.pictures.look_seconds, 1, 60);
         limit(&mut self.ai.max_output_tokens, 1_000, 128_000);
         limit(&mut self.ai.timeout_seconds, 10, 3_600);
         self
@@ -151,7 +152,8 @@ impl From<&CableSettings> for UsbConfig {
     }
 }
 
-/// How the pictures of the storage screen are prepared before they go to the AI.
+/// How the pictures of the storage screen get here, and how they are prepared before they go to the
+/// AI.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -160,6 +162,10 @@ pub struct PictureSettings {
     pub longest_side: u32,
     /// How many can be sent at a time.
     pub most: u32,
+    /// Whether to take the new screenshots from the iPhone while the person is on their step.
+    pub from_iphone: bool,
+    /// How long to wait between two looks at the iPhone.
+    pub look_seconds: u32,
 }
 
 impl Default for PictureSettings {
@@ -167,6 +173,8 @@ impl Default for PictureSettings {
         Self {
             longest_side: 1_800,
             most: 10,
+            from_iphone: true,
+            look_seconds: 2,
         }
     }
 }

@@ -1,6 +1,7 @@
 //! The iPhone itself: its screens, its apps and its bad days.
 
 use std::{
+    collections::BTreeSet,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
@@ -55,6 +56,10 @@ pub enum Fault {
     DropsOnRemoval(String),
     /// Takes too long to remove this app, which only leaves after the apps are listed once more.
     RemovesLate(String),
+    /// Lists a new screenshot before it is all there.
+    SavesScreenshotsLate,
+    /// Does not let anybody see the photos.
+    HidesPhotos,
 }
 
 #[derive(Debug)]
@@ -77,6 +82,16 @@ struct State {
     condition: Condition,
     faults: Vec<Fault>,
     writes: u32,
+    /// The pictures among the photos. The others come from apps and not from the screen.
+    photos: Vec<Photo>,
+    /// The ones that somebody tried to read before they were all there.
+    saved: BTreeSet<String>,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Photo {
+    Screenshot,
+    Picture,
 }
 
 /// An iPhone that lives in memory.
@@ -153,6 +168,8 @@ impl SimulatedIphone {
                 condition: Condition::default(),
                 faults: Vec::new(),
                 writes: 0,
+                photos: Vec::new(),
+                saved: BTreeSet::new(),
             })),
         }
     }
@@ -208,6 +225,16 @@ impl SimulatedIphone {
         if !is_part_of_ios(bundle_id) {
             state.apps.push(demo::installed(bundle_id, name));
         }
+    }
+
+    /// Takes a picture of the screen, as the person does with the buttons.
+    pub fn take_screenshot(&self) {
+        self.state().photos.push(Photo::Screenshot);
+    }
+
+    /// Saves a picture that an app shows, which has a name just like the one of a screenshot.
+    pub fn save_picture(&self) {
+        self.state().photos.push(Photo::Picture);
     }
 
     /// The screens as they are, whether or not the cable is there.
@@ -268,6 +295,11 @@ fn is_part_of_ios(bundle_id: &str) -> bool {
 impl State {
     fn has(&self, fault: &Fault) -> bool {
         self.faults.contains(fault)
+    }
+
+    fn photos(&self) -> impl Iterator<Item = (String, Photo)> {
+        let numbered = (1..).zip(self.photos.iter().copied());
+        numbered.map(|(number, photo): (u32, _)| (format!("100APPLE/IMG_{number:04}.PNG"), photo))
     }
 
     fn pull_the_cable(&mut self) {
@@ -427,6 +459,29 @@ impl DeviceSession for SimulatedIphone {
 
     async fn first_screen_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {
         let screens = self.reach().await?.screens.clone();
+        picture::first_screen(&screens, &self.grid).map(Some)
+    }
+
+    async fn screenshots(&self) -> Result<Vec<String>, DeviceError> {
+        let state = self.reach().await?;
+        if state.has(&Fault::HidesPhotos) {
+            return Err(DeviceError::Refused("the photos are not for you".into()));
+        }
+        Ok(state.photos().map(|(name, _)| name).collect())
+    }
+
+    async fn screenshot_png(&self, name: &str) -> Result<Option<Vec<u8>>, DeviceError> {
+        let mut state = self.reach().await?;
+        let photo = state.photos().find(|(other, _)| other == name);
+        if !matches!(photo, Some((_, Photo::Screenshot))) {
+            return Err(DeviceError::Refused("this is not a screenshot".into()));
+        }
+        if state.has(&Fault::SavesScreenshotsLate) && state.saved.insert(name.to_owned()) {
+            return Ok(None);
+        }
+        // All of them show the first screen, which is as good as any other.
+        let screens = state.screens.clone();
+        drop(state);
         picture::first_screen(&screens, &self.grid).map(Some)
     }
 }

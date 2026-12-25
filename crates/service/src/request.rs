@@ -19,8 +19,8 @@ use crate::{
     service::Service,
     settings::Settings,
     view::{
-        About, AiPreview, AiSuggestion, AiView, BackupLook, BackupsView, DraftView, Home, PlanView,
-        ProposalView, Removed, Restored, ScreensView, Written,
+        About, AiPreview, AiSuggestion, AiView, BackupLook, BackupsView, DraftView, Home,
+        PhonePicture, PlanView, ProposalView, Removed, Restored, ScreensView, Written,
     },
 };
 
@@ -78,6 +78,7 @@ requests! {
     Icon { identifier: String } => icon -> String;
     FirstScreen => first_screen -> Option<String>;
     Condition => condition -> Condition;
+    NewPicture { have: Option<Vec<String>> } => new_picture -> Option<PhonePicture>;
 
     Preview { edit: Edit } => preview -> ScreensView;
     Edit { edit: Edit, make_room: bool } => edit -> DraftView;

@@ -336,4 +336,19 @@ pub trait DeviceSession: fmt::Debug + Send + Sync {
     async fn first_screen_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {
         Ok(None)
     }
+
+    /// Names of what may be a screenshot among the photos, from the oldest to the newest.
+    ///
+    /// It only looks at names. No photo is opened.
+    async fn screenshots(&self) -> Result<Vec<String>, DeviceError> {
+        Ok(Vec::new())
+    }
+
+    /// One of the [`DeviceSession::screenshots`], as PNG, or `None` while the iPhone is still
+    /// saving it.
+    ///
+    /// It may show anything: never save it or log it, nor its name.
+    async fn screenshot_png(&self, _name: &str) -> Result<Option<Vec<u8>>, DeviceError> {
+        Ok(None)
+    }
 }

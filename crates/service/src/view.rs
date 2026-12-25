@@ -11,6 +11,7 @@ use griddo_core::{
     removal::RemovedApp,
 };
 use serde::Serialize;
+use std::fmt;
 
 /// The open iPhone.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -291,4 +292,22 @@ pub struct AiSuggestion {
     /// What the AI left out. Widgets stayed on their screen, and the rest went to the end.
     pub forgotten: Vec<ItemId>,
     pub tokens: Tokens,
+}
+
+/// A screenshot that the person has just taken.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct PhonePicture {
+    /// What tells it from the others on the same iPhone.
+    pub name: String,
+    /// Ready to be shown.
+    pub source: String,
+}
+
+/// Shows nothing of what the person has on the iPhone.
+impl fmt::Debug for PhonePicture {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("PhonePicture")
+    }
 }

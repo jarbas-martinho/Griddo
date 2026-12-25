@@ -40,6 +40,7 @@ pub const PRODUCTIVITY: u32 = 6007;
 const LOCKDOWN_PORT: u16 = 62078;
 const SPRINGBOARD_PORT: u16 = 50_001;
 const INSTALLATION_PORT: u16 = 50_002;
+const FILES_PORT: u16 = 50_003;
 /// Installed apps come in pieces of this size, as on the real iPhone.
 const BROWSE_PIECE: usize = 10;
 
@@ -105,6 +106,12 @@ pub struct Phone {
     /// What it draws when asked for the wallpaper: the first screen, with the icons and their
     /// names.
     pub first_screen: Option<Vec<u8>>,
+    /// Its photos, by folder and by name.
+    pub photos: BTreeMap<&'static str, BTreeMap<&'static str, Vec<u8>>>,
+    /// What it answers instead of listing the photos.
+    pub refuses_photos: Option<u64>,
+    /// The files that were opened, in order.
+    pub opened: Vec<String>,
     pub write_reply: WriteReply,
     /// Requests that never get an answer.
     pub ignores: Vec<&'static str>,
@@ -144,6 +151,9 @@ impl Default for Phone {
             apps: sample_apps(),
             icons: BTreeMap::from([("com.example.notes".into(), b"png of notes".to_vec())]),
             first_screen: Some(b"png of the first screen".to_vec()),
+            photos: BTreeMap::new(),
+            refuses_photos: None,
+            opened: Vec::new(),
             write_reply: WriteReply::Silence,
             ignores: Vec::new(),
             slow_to: None,
@@ -563,14 +573,14 @@ async fn serve_port(mut stream: TcpStream, port: u16, world: Arc<World>) {
                 lockdown(&mut secure, &world, true).await;
             }
         }
-        SPRINGBOARD_PORT | INSTALLATION_PORT => {
+        SPRINGBOARD_PORT | INSTALLATION_PORT | FILES_PORT => {
             let Ok(mut secure) = world.acceptor.accept(stream).await else {
                 return;
             };
-            if port == SPRINGBOARD_PORT {
-                springboard(&mut secure, &world).await;
-            } else {
-                installation(&mut secure, &world).await;
+            match port {
+                SPRINGBOARD_PORT => springboard(&mut secure, &world).await,
+                INSTALLATION_PORT => installation(&mut secure, &world).await,
+                _ => files(&mut secure, &world).await,
             }
         }
         other => panic!("the iPhone does not listen on {other}"),
@@ -634,6 +644,7 @@ async fn lockdown(stream: &mut impl Wire, world: &World, secure: bool) -> bool {
                 let port = match string(&request, "Service").as_str() {
                     "com.apple.springboardservices" => SPRINGBOARD_PORT,
                     "com.apple.mobile.installation_proxy" => INSTALLATION_PORT,
+                    "com.apple.afc" => FILES_PORT,
                     other => panic!("the iPhone does not know the service {other}"),
                 };
                 dict([
@@ -863,6 +874,105 @@ fn browse(apps: &[Dictionary], options: &Dictionary) -> Vec<Value> {
             Value::Dictionary(fields.map(|(k, v)| (k.clone(), v.clone())).collect())
         })
         .collect()
+}
+
+// ---------------------------------------------------------------- files
+
+const AFC_MAGIC: &[u8] = b"CFA6LPAA";
+const AFC_NOT_FOUND: u64 = 8;
+const AFC_ONLY_READ: u64 = 1;
+
+/// Answers about the photos. It knows no request that would change something.
+async fn files(stream: &mut impl Wire, world: &World) {
+    // The only file that is open, and how much of it was read.
+    let mut open: Option<(Vec<u8>, usize)> = None;
+    while let Some((number, operation, asked)) = read_afc(stream).await {
+        let path = |from: usize| String::from_utf8(asked[from..].to_vec()).unwrap();
+        let word = |at: usize| u64::from_le_bytes(asked[at..at + 8].try_into().unwrap());
+        let name = match operation {
+            3 => "ReadDir",
+            10 => "GetFileInfo",
+            13 => "FileOpen",
+            15 => "FileRead",
+            20 => "FileClose",
+            other => panic!("the operation {other} is not one that only reads"),
+        };
+        if !takes(world, name).await {
+            return;
+        }
+        let refusal = |code: u64| (1, code.to_le_bytes().to_vec(), Vec::new());
+        let names = |names: Vec<&str>| (2, Vec::new(), (names.join("\0") + "\0").into_bytes());
+        let (operation, head, body) = match name {
+            "ReadDir" => {
+                let phone = world.phone();
+                let path = path(0);
+                let folder = path.strip_prefix("/DCIM").unwrap().trim_matches('/');
+                let mut inside = vec![".", ".."];
+                if let Some(code) = phone.refuses_photos {
+                    refusal(code)
+                } else if folder.is_empty() {
+                    inside.extend(phone.photos.keys());
+                    names(inside)
+                } else if let Some(files) = phone.photos.get(folder) {
+                    inside.extend(files.keys());
+                    names(inside)
+                } else {
+                    refusal(AFC_NOT_FOUND)
+                }
+            }
+            "GetFileInfo" => match photo(world, &path(0)) {
+                Some(photo) => names(vec!["st_size", &photo.len().to_string()]),
+                None => refusal(AFC_NOT_FOUND),
+            },
+            "FileOpen" => {
+                assert_eq!(word(0), AFC_ONLY_READ);
+                world.phone().opened.push(path(8));
+                match photo(world, &path(8)) {
+                    Some(photo) => {
+                        open = Some((photo, 0));
+                        (14, 7_u64.to_le_bytes().to_vec(), Vec::new())
+                    }
+                    None => refusal(AFC_NOT_FOUND),
+                }
+            }
+            "FileRead" => {
+                let (photo, at) = open.as_mut().unwrap();
+                let end = photo.len().min(*at + word(8) as usize);
+                let piece = photo[*at..end].to_vec();
+                *at = end;
+                (2, Vec::new(), piece)
+            }
+            _ => {
+                open = None;
+                refusal(0)
+            }
+        };
+        let whole = 40 + head.len() as u64;
+        let mut message = AFC_MAGIC.to_vec();
+        for word in [whole + body.len() as u64, whole, number, operation] {
+            message.extend(word.to_le_bytes());
+        }
+        message.extend(head);
+        message.extend(body);
+        let _ = stream.write_all(&message).await;
+        let _ = stream.flush().await;
+    }
+}
+
+fn photo(world: &World, path: &str) -> Option<Vec<u8>> {
+    let (folder, name) = path.strip_prefix("/DCIM/")?.split_once('/')?;
+    world.phone().photos.get(folder)?.get(name).cloned()
+}
+
+/// The number of a request, what it asks for and about what.
+async fn read_afc(stream: &mut impl Wire) -> Option<(u64, u64, Vec<u8>)> {
+    let mut header = [0; 40];
+    stream.read_exact(&mut header).await.ok()?;
+    assert_eq!(&header[..8], AFC_MAGIC);
+    let word = |at: usize| u64::from_le_bytes(header[at..at + 8].try_into().unwrap());
+    let mut asked = vec![0; word(8) as usize - header.len()];
+    stream.read_exact(&mut asked).await.ok()?;
+    Some((word(24), word(32), asked))
 }
 
 // ---------------------------------------------------------------- property lists on the wire

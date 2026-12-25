@@ -13,7 +13,9 @@ use std::{
 use common::{Desk, demo_id, move_to_last_screen};
 use griddo_core::{cleanup::CleanupPolicy, topics::Language, write::Patience};
 use griddo_device::UsbConfig;
-use griddo_service::{CableSettings, Computer, MemoryVault, Service, Settings, Theme};
+use griddo_service::{
+    CableSettings, Computer, MemoryVault, PictureSettings, Service, Settings, Theme,
+};
 use griddo_simulator::{SimulatedGateway, SimulatedIphone};
 use pretty_assertions::assert_eq;
 
@@ -181,6 +183,10 @@ async fn values_that_would_hang_the_app_are_brought_back() {
             reads: 0,
             wait_ms: u64::MAX,
         },
+        pictures: PictureSettings {
+            look_seconds: 0,
+            ..PictureSettings::default()
+        },
         ..Settings::default()
     };
 
@@ -188,6 +194,7 @@ async fn values_that_would_hang_the_app_are_brought_back() {
 
     assert_eq!(saved.patience.reads, 2);
     assert_eq!(saved.patience.wait_ms, 10_000);
+    assert_eq!(saved.pictures.look_seconds, 1);
 }
 
 #[tokio::test]

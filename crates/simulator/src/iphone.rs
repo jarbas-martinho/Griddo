@@ -322,7 +322,8 @@ impl State {
         if self.has(&Fault::IgnoresWrites) {
             return;
         }
-        let mut screens = screens::without_empty_places(&screens);
+        let screens = screens::without_empty_places(&screens);
+        let mut screens = screens::without_stacks_of_one(&screens);
         if self.has(&Fault::RenewsWidgets) {
             screens = screens::with_new_widget_ids(&screens, self.writes);
         }

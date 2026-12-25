@@ -136,6 +136,8 @@ pub struct Outcome {
     /// Differences from what was asked for to what is there.
     pub differences: Vec<Change>,
     /// Items that were on the screens before and are not there now, by their old ids.
+    ///
+    /// A stack with only one widget left counts too, although that widget is in its place.
     pub missing: Vec<ItemId>,
     /// Items that appeared, by their new ids.
     pub unexpected: Vec<ItemId>,
@@ -195,7 +197,9 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
     differences.retain(|change| moved_only_widgets(change).is_none());
     let was_reset = |id: &&ItemId| {
         let had = matches.get(id).and_then(|old| before.item(old));
-        had.is_some_and(Item::has_choice) && !after.item(id).is_some_and(Item::has_choice)
+        // A stack does not tell what was chosen in the widgets that it has.
+        let widget = after.item(id).filter(|now| now.kind() == ItemKind::Widget);
+        had.is_some_and(Item::has_choice) && widget.is_some_and(|now| !now.has_choice())
     };
     let reset = after.layout().item_ids().filter(was_reset);
     Outcome {
@@ -203,7 +207,7 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
         missing: before
             .layout()
             .item_ids()
-            .filter(|id| !known.contains(id))
+            .filter(|id| !known.contains(id) || came_apart(id, before, after))
             .cloned()
             .collect(),
         unexpected: after
@@ -216,6 +220,12 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
         adjusted,
         reset: reset.cloned().collect(),
     }
+}
+
+/// Whether only one widget is left of a stack. It has the place and the id of the stack.
+pub(crate) fn came_apart(id: &ItemId, before: &Snapshot, after: &Snapshot) -> bool {
+    let is = |read: &Snapshot, kind| read.item(id).is_some_and(|item| item.kind() == kind);
+    is(before, ItemKind::WidgetStack) && is(after, ItemKind::Widget)
 }
 
 /// What the iPhone did with the screens that it has just been sent, or `None` when it still has the

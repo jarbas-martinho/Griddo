@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{app, chosen_as, folder, sample, state, text, widget};
+use common::{app, chosen_as, folder, sample, stack, state, text, widget};
 use griddo_core::{
     carry::carry_over,
     compare::{Change, Spot, changes, outcome},
@@ -148,6 +148,29 @@ fn a_widget_put_on_the_iphone_meanwhile_stays_on_its_screen() {
 
     assert!(carried.layout.pages[0].contains(&entry("widget:W")));
     assert_eq!(carried.added, [id("widget:W")]);
+}
+
+#[test]
+fn a_stack_that_came_down_to_one_widget_is_still_where_the_draft_has_it() {
+    let read = |widget| {
+        let first = vec![widget, app("a", "A")];
+        Snapshot::from_raw(&state(vec![vec![], first, vec![app("b", "B")]]))
+    };
+    let before = read(stack("W", "medium", &[("c", "clock"), ("d", "date")]));
+    // Measured on an iPhone: the widget that is left takes the identifier of the stack.
+    let now = read(widget("W", "d", "date", "medium"));
+    let mut draft = before.layout().clone();
+    let moved = draft.pages[0].remove(0);
+    draft.pages[1].insert(0, moved);
+
+    let grid = GridSpec::default();
+    let carried = carry_over(&draft, &before, before.layout(), &now, &grid, "Pasta").unwrap();
+
+    let last = vec![entry("widget:W"), entry("app:b")];
+    assert_eq!(carried.layout.pages, [vec![entry("app:a")], last]);
+    assert_eq!(carried.added, []);
+    // The widget that left does not come back.
+    assert_eq!(carried.gone, [id("widget:W")]);
 }
 
 #[test]

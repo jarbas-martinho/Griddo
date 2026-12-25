@@ -178,6 +178,26 @@ fn a_widget_that_lost_what_the_person_chose_in_it_is_told() {
     assert_eq!(outcome.reset, [ItemId::new("widget:weather")]);
 }
 
+#[test]
+fn a_stack_that_came_down_to_one_widget_is_told() {
+    let both = stack("W", "medium", &[("a", "weather"), ("b", "clock")]);
+    let left = widget("W", "b", "clock", "medium");
+
+    let outcome = seen(vec![both], vec![left]);
+
+    assert_eq!(outcome.missing, [ItemId::new("widget:W")]);
+    assert_eq!(outcome.unexpected, []);
+    assert_eq!(outcome.differences, []);
+}
+
+#[test]
+fn a_widget_that_is_in_a_stack_now_did_not_forget_what_was_chosen() {
+    let alone = chosen(widget("W", "a", "weather", "small"));
+    let several = stack("W", "small", &[("a", "weather"), ("b", "clock")]);
+
+    assert_eq!(seen(vec![alone], vec![several]), Outcome::default());
+}
+
 /// A widget equal to the others that this makes, except for the identifier and maybe for the city.
 fn twin(id: &str, city: Option<&str>) -> Value {
     let widget = widget(id, "a", "kind", "small");

@@ -154,6 +154,34 @@ async fn going_back_to_the_copy_gives_the_same_screens() {
 }
 
 #[tokio::test]
+async fn a_stack_that_came_down_to_one_widget_since_the_approval_goes_where_it_was_asked_to() {
+    let screens = |widget| {
+        let first = vec![widget, app("c", "C")];
+        state(vec![vec![], first, vec![app("d", "D")]])
+    };
+    let both = stack("W", "medium", &[("a", "one"), ("b", "two")]);
+    let left = widget("W", "b", "two", "medium");
+    let mut day = Day::new();
+    day.iphone = SimulatedIphone::with_screens(screens(both));
+    let snapshot = Snapshot::from_raw(&day.iphone.screens());
+    let id = snapshot.layout().item_ids().next().unwrap().clone();
+    let mut draft = Draft::new(snapshot, GridSpec::default());
+    let picked = vec![Picked::Item { id }];
+    let (screen, index) = (1, 0);
+    let to = Place::Screen { screen, index };
+    draft.apply(&Edit::Move { picked, to }).unwrap();
+    let proposal = Proposal::new(&draft).unwrap();
+    day.iphone.set_screens(screens(left.clone()));
+
+    let report = day.write(&proposal).await.unwrap();
+
+    assert_eq!(is_as_asked(&report), Some(true));
+    let last = vec![left, app("d", "D")];
+    let expected = state(vec![vec![], vec![app("c", "C")], last]);
+    assert_eq!(report.after, expected);
+}
+
+#[tokio::test]
 async fn a_screen_with_widgets_is_done_when_it_looks_as_it_was_drawn() {
     // Measured on an iPhone: the answer comes by row and column, whatever the order in which things
     // were sent.
@@ -164,7 +192,7 @@ async fn a_screen_with_widgets_is_done_when_it_looks_as_it_was_drawn() {
     day.iphone = SimulatedIphone::with_screens(state(vec![vec![], page]));
     let snapshot = Snapshot::from_raw(&day.iphone.screens());
     let mut draft = Draft::new(snapshot, GridSpec::default());
-    let page = ["widget:medium", "widget:small", "stack:wide", "app:a"];
+    let page = ["widget:medium", "widget:small", "widget:wide", "app:a"];
     let page = page.map(|id| Entry::item(ItemId::new(id)));
     let mut layout = draft.layout().clone();
     layout.pages = vec![page.to_vec()];

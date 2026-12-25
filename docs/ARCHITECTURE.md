@@ -95,7 +95,7 @@ O sim da pessoa volta com o mesmo `fingerprint`. Com outro, `approve()` recusa. 
 
 `write::write()` segue sempre esta ordem:
 
-1. Lê as telas de novo e confere se os itens são os mesmos. Se algum entrou ou saiu desde o sim da pessoa, nada é gravado (`IphoneChanged`). Um ícone que só mudou de lugar no iPhone não atrapalha.
+1. Lê as telas de novo e confere se os itens são os mesmos. Se algum entrou ou saiu desde o sim da pessoa, nada é gravado (`IphoneChanged`). Um ícone que só mudou de lugar no iPhone não atrapalha, nem um widget a menos em uma pilha, que conta como um item só.
 2. Guarda uma cópia dessas telas e a relê do disco. Se a cópia mais nova já é igual, ela serve. Sem cópia, nada é gravado.
 3. Monta as telas novas com `compose()`.
 4. Compara os valores de antes e de depois por um caminho independente, que não confia no resto do núcleo. Se algo se perdeu, mudou ou se repetiu, nada é gravado (`LostItems`).
@@ -138,6 +138,7 @@ O iPhone não aplica as telas ao pé da letra. O núcleo conhece esses casos par
 - **Widgets mudam de lugar.** Se os ícones ficaram na ordem pedida, a tela entra em `adjusted`, que não é uma diferença.
 - **Um widget pode voltar ao padrão** e esquecer o que a pessoa escolheu, como a cidade da previsão do tempo. `crates/device` devolve a escolha no campo onde o iPhone a procura, e desde então nenhuma gravação em um iPhone real a perdeu. Se ainda assim algum voltar ao padrão, ele entra em `reset`, para a pessoa escolher de novo.
 - **Identificadores podem ser renovados.** No iPhone medido os dos widgets voltaram iguais, mas o núcleo não conta com isso. Um item é reconhecido primeiro pelo identificador e depois pelo que ele é (`signature()`). O que pode ser trocado entre si, como dois widgets iguais, é ligado pelo que a pessoa escolheu nele e pelo lugar em que cada um deve estar: o de antes ou, depois de uma gravação, o que foi pedido.
+- **Uma pilha pode virar um widget.** É o que o iPhone faz quando sobra só um widget nela, e o identificador continua o mesmo. O desenho mantém o lugar, e a pilha entra em `missing` (ou em `gone`, em uma cópia), porque o resto dela saiu. Uma pilha que ainda tem dois ou mais é a mesma pilha, e o núcleo não acusa o que ela perdeu.
 - **Pastas não têm identificador que dure.** De uma leitura para outra, a pasta é reconhecida pelo conteúdo e, na falta dele, pelo nome.
 - **Espaços vazios se fecham.** A leitura não mostra os buracos entre os ícones, então nem o desenho nem a cópia os guardam. O núcleo só percebe um buraco quando ele empurra um widget para baixo.
 

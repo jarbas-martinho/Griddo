@@ -22,6 +22,26 @@ pub(crate) fn without_empty_places(screens: &RawIconState) -> RawIconState {
     })
 }
 
+/// Turns a stack that is left with one widget into that widget, with the identifier of the stack.
+pub(crate) fn without_stacks_of_one(screens: &RawIconState) -> RawIconState {
+    rebuilt(screens, |mut lists| {
+        let values = lists.iter_mut().flatten();
+        for fields in values.filter_map(Value::as_dictionary_mut) {
+            let elements = fields.get("elements").and_then(Value::as_array);
+            let Some([Value::Dictionary(widget)]) = elements.map(Vec::as_slice) else {
+                continue;
+            };
+            let mut widget = widget.clone();
+            widget.remove("uniqueIdentifier");
+            fields.remove("elements");
+            // In a stack, it only said which widget was on top.
+            fields.remove("userSelectedElementIdentifier");
+            fields.extend(widget);
+        }
+        lists
+    })
+}
+
 /// Gives an icon to apps that had none, after everything else.
 pub(crate) fn with_icons_at_the_end(
     screens: &RawIconState,
@@ -140,7 +160,7 @@ pub(crate) fn without_app(screens: &RawIconState, bundle_id: &str) -> RawIconSta
         }
         lists
     });
-    without_empty_places(&screens)
+    without_stacks_of_one(&without_empty_places(&screens))
 }
 
 fn survives(value: &mut Value, bundle_id: &str) -> bool {

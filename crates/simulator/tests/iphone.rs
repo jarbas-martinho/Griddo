@@ -257,6 +257,54 @@ fn the_widgets_have_the_fields_that_ios_27_sends() {
 }
 
 #[tokio::test]
+async fn a_stack_that_is_written_with_one_widget_becomes_that_widget() {
+    let before = Snapshot::from_raw(&demo().screens());
+    let without_a_choice = |kind| {
+        let mut items = before.items();
+        items.find(|item| item.kind() == kind && !item.has_choice())
+    };
+    let stack = without_a_choice(ItemKind::WidgetStack).unwrap();
+    let mut one = stack.raw().clone();
+    let elements = one.as_dictionary_mut().unwrap().get_mut("elements");
+    elements.unwrap().as_array_mut().unwrap().remove(0);
+    let lists = [vec![], vec![one]].map(Value::Array);
+    let screens = RawIconState::from_value(Value::Array(lists.to_vec())).unwrap();
+    let iphone = SimulatedIphone::with_screens(screens.clone());
+
+    write(&iphone, screens).await.unwrap();
+
+    let after = Snapshot::from_raw(&iphone.screens());
+    let left = after.item(stack.id()).unwrap();
+    assert_eq!(left.owners(), &stack.owners()[1..]);
+    assert_eq!(left.size(), stack.size());
+    // Measured on an iPhone: it is like any other widget.
+    let other = without_a_choice(ItemKind::Widget).unwrap();
+    assert_eq!(fields(left.raw()), fields(other.raw()));
+}
+
+#[tokio::test]
+async fn removing_an_app_takes_its_widget_out_of_a_stack() {
+    // The calendar is part of iOS, so here it passes for an app that can be removed.
+    let app = "com.example.calendar";
+    let screens = String::from_utf8(demo().screens().to_plist_bytes().unwrap());
+    let screens = screens.unwrap().replace("com.apple.mobilecal", app);
+    let screens = RawIconState::from_plist_bytes(screens.as_bytes()).unwrap();
+    let before = Snapshot::from_raw(&screens);
+    let mut items = before.items();
+    let stack = items.find(|item| item.kind() == ItemKind::WidgetStack);
+    let stack = stack.unwrap();
+    let iphone = SimulatedIphone::with_screens(screens);
+
+    let removal = ApprovedRemoval::for_tests(app);
+    iphone.remove_app(removal).await.unwrap();
+
+    let after = Snapshot::from_raw(&iphone.screens());
+    let left = after.item(stack.id()).unwrap();
+    assert_eq!(left.owners(), &stack.owners()[1..]);
+    assert!(!fields(left.raw()).contains(&"elements"));
+}
+
+#[tokio::test]
 async fn removing_an_app_takes_its_icon_its_widgets_and_its_data() {
     let iphone = demo();
     let has = |snapshot: &Snapshot, id: &str| snapshot.item(&ItemId::new(id)).is_some();

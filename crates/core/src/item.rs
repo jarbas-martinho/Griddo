@@ -152,13 +152,14 @@ impl Item {
                 let widgets = widgets_of(fields);
                 let mut parts: Vec<String> = widgets.iter().map(widget_signature).collect();
                 parts.sort();
-                let prefix = if kind == ItemKind::Widget {
+                let what = if kind == ItemKind::Widget {
                     "widget"
                 } else {
                     "stack"
                 };
-                let signature = format!("{prefix}:{}:[{}]", size.as_str(), parts.join(","));
-                (prefix, own_id, owners_of(&widgets), signature)
+                let signature = format!("{what}:{}:[{}]", size.as_str(), parts.join(","));
+                // A stack that is left with one widget becomes that widget, under the same name.
+                ("widget", own_id, owners_of(&widgets), signature)
             }
             ItemKind::Unknown => return Self::unknown(raw),
         };

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    compare::match_items,
+    compare::{came_apart, match_items},
     error::CoreError,
     grid::GridSpec,
     item::ItemId,
@@ -17,6 +17,8 @@ use crate::{
 pub struct Carried {
     pub layout: Layout,
     /// Items of the old read that the iPhone no longer has, by their old ids.
+    ///
+    /// A stack with only one widget left counts too, although that widget is in its place.
     pub gone: Vec<ItemId>,
     /// Items that the old read did not have. Widgets stay on their screen, and the rest went to the
     /// end.
@@ -42,7 +44,7 @@ pub fn carry_over(
     let gone = from
         .layout()
         .item_ids()
-        .filter(|id| !matches.contains_key(id))
+        .filter(|id| !matches.contains_key(id) || came_apart(id, from, to))
         .cloned()
         .collect();
     let known: Vec<&ItemId> = matches.values().collect();

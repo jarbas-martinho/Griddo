@@ -219,7 +219,7 @@ O que o iPhone faz com a lista ao gravar está em [crates/device/README.md](../c
 
 ### Identificadores dentro do Griddo
 
-Cada item ganha um `id` com o tipo e o identificador que veio do iPhone: `app:`, `clip:`, `widget:`, `stack:` ou `folder:`. Um item desconhecido usa `other:` e uma soma do conteúdo. Se dois ficarem iguais, o segundo recebe `#2`. Uma pasta criada no Griddo começa com `new:`, `topic:` ou `ai:` (a que a IA sugeriu), e o iPhone não vê esse nome.
+Cada item ganha um `id` com o tipo e o identificador que veio do iPhone: `app:`, `clip:`, `widget:` ou `folder:`. Uma pilha também usa `widget:`, porque quando fica com um widget só ela vira esse widget, com o mesmo identificador. Um item desconhecido usa `other:` e uma soma do conteúdo. Se dois ficarem iguais, o segundo recebe `#2`. Uma pasta criada no Griddo começa com `new:`, `topic:` ou `ai:` (a que a IA sugeriu), e o iPhone não vê esse nome.
 
 O iPhone pode trocar o identificador de um widget ao gravar. Por isso, ao comparar duas leituras, o que sobra é casado pelo que é: o app dono, o tipo e o tamanho.
 

@@ -47,7 +47,7 @@ fn a_widget_has_the_names_of_its_apps() {
     // The calendar is on no screen, and the iPhone does not list the apps that it came with.
     assert_eq!(name("widget:W-1", Language::PtBr), "Calendário");
     assert_eq!(name("widget:W-1", Language::EnUs), "Calendar");
-    let several = name("stack:W-2", Language::EnUs);
+    let several = name("widget:W-2", Language::EnUs);
     assert_eq!(several, "Meus lembretes, Bloco, Clock");
 }
 
@@ -73,7 +73,7 @@ fn tells_apps_web_clips_widgets_and_stacks_apart() {
     assert_eq!(kind("app:com.apple.mobilemail"), ItemKind::App);
     assert_eq!(kind("clip:C-1"), ItemKind::WebClip);
     assert_eq!(kind("widget:W-1"), ItemKind::Widget);
-    assert_eq!(kind("stack:W-2"), ItemKind::WidgetStack);
+    assert_eq!(kind("widget:W-2"), ItemKind::WidgetStack);
 }
 
 #[test]
@@ -112,7 +112,7 @@ fn a_widget_with_an_empty_icon_list_is_not_a_folder() {
     let snapshot = Snapshot::from_raw(&raw);
 
     assert_eq!(snapshot.layout().folders().count(), 0);
-    let item = snapshot.item(&ItemId::new("stack:W")).unwrap();
+    let item = snapshot.item(&ItemId::new("widget:W")).unwrap();
     assert_eq!(item.size(), &GridSize::Medium);
     assert_eq!(item.owners(), ["com.a", "com.b"]);
 }

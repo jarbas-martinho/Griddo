@@ -6,6 +6,7 @@ import { Note } from '../parts/panel';
 import { platform } from '../parts/platform';
 import { openKeyPage, type ServiceError } from '../service';
 import type { Provider } from '../service/types';
+import { aiPlace } from '../state/ai';
 import { complain, say, toast } from '../state/messages';
 import { changeAi, forgetKey, isPassing, listModels, saveKey } from '../state/settings';
 import { get, set, useApp, useTexts } from '../state/store';
@@ -61,7 +62,7 @@ export function KeyDialog() {
   const [address, setAddress] = useState<string>();
   const [keep, setKeep] = useState(!passing);
   const [state, setState] = useState<'idle' | 'testing' | 'works'>('idle');
-  const [problem, setProblem] = useState<ServiceError | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   /** The last choices that passed the test, which giving up goes back to, and whether the AI is ready with them. */
   const good = useRef({ choices: get().settings.ai, ready: get().ai.ready });
   /** An answer may come after the person gave up. */
@@ -82,8 +83,12 @@ export function KeyDialog() {
   const missing = (chosen?.needsKey === true && !hasKey && !typed) || (open && !place.trim());
   const testing = state === 'testing';
 
-  const why = (found: ServiceError) =>
-    (found.code === 'ai.unreachable' && !wantsKey ? t('key.hereOff', { a: chosen?.name ?? provider }) : texts.failure(found));
+  /** The internet has nothing to do with an AI that runs on this computer. */
+  const why = (found: ServiceError) => {
+    const { ai, settings } = get();
+    const { name, here: isHere } = aiPlace(ai, settings.ai);
+    return found.code === 'ai.unreachable' && isHere ? t('key.hereOff', { a: name }) : texts.failure(found);
+  };
 
   const close = () => { set({ dialog: null }); };
   const giveUp = async () => {
@@ -123,8 +128,9 @@ export function KeyDialog() {
     const found = typed ? await saveKey(key, keep && canKeepKey, () => here.current) : await listModels();
     if (!here.current) return;
     setState(found ? 'idle' : 'works');
-    setProblem(found);
-    if (found) { say(why(found)); return; }
+    const text = found && why(found);
+    setProblem(text);
+    if (text) { say(text); return; }
     setKey('');
     const { ai } = get();
     say(t(ai.ready ? (wantsKey && ai.hasKey ? 'key.ok' : 'key.works') : 'key.pick'));
@@ -193,7 +199,7 @@ export function KeyDialog() {
         </div>
       )}
       <Models onPick={(model) => void pickModel(model)} />
-      {problem && <Note icon="warning" tone="danger" isAnswer>{why(problem)}</Note>}
+      {problem && <Note icon="warning" tone="danger" isAnswer>{problem}</Note>}
       {state === 'works' && <Note icon="check" tone="ok" isAnswer>{t(!ready ? 'key.pick' : wantsKey && hasKey ? 'key.ok' : 'key.works')}</Note>}
     </Dialog>
   );

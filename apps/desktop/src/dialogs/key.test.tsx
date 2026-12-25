@@ -172,6 +172,15 @@ describe('the provider', () => {
     expect(get().spoken).toBe(screen.getByText('Here não respondeu neste computador. Abra o programa e teste de novo.').textContent);
   });
 
+  test('of an address on this computer, with a key or not, is not blamed on the internet either', async () => {
+    service.answers.aiModels = fails('ai.unreachable');
+    render(<KeyDialog />);
+    await pick(/Outro endereço/);
+    await userEvent.type(screen.getByLabelText('Endereço'), 'http://localhost:8080/v1');
+    await press('Testar e salvar');
+    expect(get().spoken).toBe(screen.getByText('localhost:8080 não respondeu neste computador. Abra o programa e teste de novo.').textContent);
+  });
+
   test('of another address takes the address', async () => {
     render(<KeyDialog />);
     await pick(/Outro endereço/);

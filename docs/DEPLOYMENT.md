@@ -24,7 +24,7 @@ O `.exe` instala só para a conta atual. O programa para Linux é montado no Ubu
 
 - Com um iPhone real, no iOS 27.3 e no Windows 11, sem a janela do programa: encontrar, ler, gravar e restaurar as telas.
 - Só no iPhone simulado: a remoção de apps e o primeiro "Confiar neste computador?".
-- A janela, com o iPhone simulado: usada só no Linux.
+- A janela, com o iPhone simulado: o caminho inteiro, do conectar ao restaurar, no Linux e no Windows, sem uma pessoa ao teclado.
 - O programa instalado, sem iPhone: abre no Windows Server 2025, no Ubuntu 22.04 e no macOS 26, em computadores do GitHub. O instalador para Intel foi aberto em um Mac com Apple Silicon, pela Rosetta.
 
 ### Instaladores sem assinatura
@@ -148,10 +148,12 @@ Os testes de `apps/desktop/e2e` percorrem a interface com o serviço de verdade 
 | `npm run e2e -- --project=webkit e2e/board.spec.ts` | Roda um arquivo, em um motor |
 | `npm run e2e -- -g "parte do nome"` | Roda os testes com essas palavras no nome |
 | `npx playwright show-report` | Abre o relatório da última execução |
+| `npm run e2e:installed` | Só no Windows: percorre a janela do programa que foi instalado pelo `.exe`, com a demonstração |
 
 - **Antes, rode `npm run build`.** Os testes usam a interface montada em `dist`, não os arquivos de `src`.
 - **Eles precisam do Rust**, porque ligam o servidor de desenvolvimento sozinhos.
 - **Feche antes o `cargo run -p griddo-dev-server` e o Docker Compose**, que usam o mesmo endereço, ou escolha outro com `GRIDDO_DEV_ADDRESS`. Um servidor já ligado só serve se tiver sido aberto com `GRIDDO_DEV_SITE`.
+- **`npm run e2e:installed` não precisa de nada disso**, só do programa instalado e fechado. Ele muda o idioma nos ajustes desse programa e guarda cópias do iPhone de demonstração. Em um terminal de administrador, o WebView2 só deixa o teste entrar com o valor de registro que está em `installers.yml`.
 
 ### Licenças das bibliotecas
 
@@ -164,6 +166,12 @@ node scripts/notices.mjs target/notices.txt
 ```
 
 Se uma biblioteca vem sem o texto da licença e o script não o acha em outro lugar, a montagem para e o erro diz o nome dela.
+
+**O `.AppImage` leva também bibliotecas do sistema**, como o WebKitGTK e o GTK, tiradas do computador que o monta. Antes de montar os instaladores no Linux, `scripts/system-licenses.mjs` junta as licenças delas, que ficam dentro do arquivo em `/usr/share/doc` e `/usr/share/common-licenses`. Só um Debian ou um Ubuntu sabe dizer de quem é cada biblioteca: em outro sistema, o `.AppImage` sai sem essas licenças e não deve ser distribuído. Este comando, na raiz, confere se falta alguma:
+
+```text
+node scripts/check-appimage.mjs target/release/bundle/appimage
+```
 
 ### Variáveis de ambiente
 
@@ -192,7 +200,7 @@ As rotinas estão em `.github/workflows`.
 | `ci.yml`, `rust` | Pull request e `main` | O Rust compila e passa nos testes no Windows, no Linux e no macOS, e os tipos da interface estão em dia |
 | `ci.yml`, `interface` | Pull request e `main` | As versões combinam, e a interface passa nos testes e é montada |
 | `ci.yml`, `browser` | Pull request e `main` | A interface funciona no Chromium e no WebKit, com o serviço de verdade e iPhones simulados |
-| `ci.yml`, `installers` | Pull request e `main` | Os instaladores são montados nos três sistemas, e o programa instalado abre em cada um, sem iPhone |
+| `ci.yml`, `installers` | Pull request e `main` | Os instaladores são montados nos três sistemas, e o programa instalado abre em cada um, sem iPhone. No Windows, o caminho inteiro funciona na janela, com a demonstração. O `.AppImage` leva as licenças do que carrega |
 | `docker.yml` | Toda segunda-feira, à mão, ou em um pull request que mude os arquivos do Docker | `docker compose up` abre a interface, que fala com o serviço, e as conferências passam dentro da imagem |
 | `release.yml` | Tag `v*` | A tag combina com a versão. Cria o rascunho com os instaladores |
 | `audit.yml` | Toda segunda-feira, ou à mão | Nenhuma dependência tem falha conhecida fora das [exceções](SECURITY.md#o-que-protege-o-programa) |

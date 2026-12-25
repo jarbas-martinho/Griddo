@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBundleCommand": "node ../../scripts/system-licenses.mjs ../../target/system-licenses"
+  },
+  "bundle": {
+    "linux": {
+      "appimage": {
+        "files": {
+          "/usr/share/doc": "../../../target/system-licenses/doc",
+          "/usr/share/common-licenses": "../../../target/system-licenses/common-licenses"
+        }
+      }
+    }
+  }
+}

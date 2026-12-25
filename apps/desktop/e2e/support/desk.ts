@@ -8,9 +8,10 @@ type Asked<K extends Kind> = Extract<ServiceRequest, { type: K }>;
 export type Fault =
   | 'locked' | 'ignoresWrites' | 'dropsBeforeWrite' | 'dropsAfterWrite' | 'comesBackAfterWrite' | 'losesTheAnswer'
   | 'renewsWidgets' | 'movesTheLastItem' | 'putsWidgetsFirst' | 'resetsWidgets' | 'losesAWidget'
+  | 'savesScreenshotsLate' | 'hidesPhotos'
   | { takesReads: number } | { refusesRemoval: string } | { dropsOnRemoval: string };
 
-interface Happening { connected?: boolean; readiness?: Readiness; delayMs?: number; faults?: Fault[] }
+interface Happening { connected?: boolean; readiness?: Readiness; delayMs?: number; faults?: Fault[]; screenshots?: number }
 
 /** The screens by name, the dock first. A folder is its name and what is inside. */
 export type Screens = (string | [string, string[]])[][];

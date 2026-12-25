@@ -41,7 +41,7 @@ describe('the pictures', () => {
   });
 
   test('have to be of a kind that can be read, and not too many', async () => {
-    set((state) => ({ settings: { ...state.settings, pictures: { longestSide: 1600, most: 2 } } }));
+    set((state) => ({ settings: { ...state.settings, pictures: { ...state.settings.pictures, longestSide: 1600, most: 2 } } }));
     await addPictures([picture('one.heic', 'image/heic')]);
     expect(get().usage.pictures).toEqual([]);
     expect(get().toast?.text).toBe('Só dá para ler imagens PNG, JPEG ou WebP.');
@@ -52,7 +52,7 @@ describe('the pictures', () => {
   });
 
   test('are drawn again, no larger than the person wants', async () => {
-    set((state) => ({ settings: { ...state.settings, pictures: { longestSide: 800, most: 10 } } }));
+    set((state) => ({ settings: { ...state.settings, pictures: { ...state.settings.pictures, longestSide: 800, most: 10 } } }));
     const one = picture('one.png');
     await addPictures([one]);
     expect(redraw).toHaveBeenCalledExactlyOnceWith(one, 800);
@@ -68,7 +68,7 @@ describe('the pictures', () => {
   });
 
   test('that are still being drawn are waited for, and count for how many there may be', async () => {
-    set((state) => ({ settings: { ...state.settings, pictures: { longestSide: 1600, most: 2 } } }));
+    set((state) => ({ settings: { ...state.settings, pictures: { ...state.settings.pictures, longestSide: 1600, most: 2 } } }));
     const drawn: (() => void)[] = [];
     vi.mocked(redraw).mockImplementation(() => new Promise((resolve) => { drawn.push(() => { resolve('data:image/png;base64,AQID'); }); }));
     const adding = [addPictures([picture('one.png')]), addPictures([picture('two.png'), picture('three.png')])];
@@ -180,7 +180,7 @@ test('another reading does not undo what the person corrected, also after the da
 });
 
 test('other pictures may take the place of the ones that were read', async () => {
-  set((state) => ({ settings: { ...state.settings, pictures: { longestSide: 1600, most: 1 } } }));
+  set((state) => ({ settings: { ...state.settings, pictures: { ...state.settings.pictures, longestSide: 1600, most: 1 } } }));
   await addPictures([picture('one.png')]);
   await readPictures();
   morePictures();

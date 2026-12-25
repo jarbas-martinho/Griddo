@@ -12,6 +12,7 @@ import type { DetectedDevice } from "./DetectedDevice";
 import type { DraftView } from "./DraftView";
 import type { Home } from "./Home";
 import type { ModelChoice } from "./ModelChoice";
+import type { PhonePicture } from "./PhonePicture";
 import type { PlanView } from "./PlanView";
 import type { ProposalView } from "./ProposalView";
 import type { Removed } from "./Removed";
@@ -25,4 +26,4 @@ import type { Written } from "./Written";
 /**
  * The reply to each request.
  */
-export type Replies = { devices: Array<DetectedDevice>, connect: Home, startDemo: Home, disconnect: null, refresh: Home, icon: string, firstScreen: string | null, condition: Condition, preview: ScreensView, edit: DraftView, undo: DraftView, redo: DraftView, reset: DraftView, guessWishes: Wishes, organize: DraftView, propose: ProposalView, write: Written, backups: BackupsView, saveBackup: Backup, importBackup: Backup, lookAtBackup: BackupLook, restore: Restored, cleanup: Array<CleanupApp>, setLastUses: Array<CleanupApp>, measureData: { [key in string]: number }, planRemoval: PlanView, remove: Removed, stopRemoval: null, about: About, settings: Settings, saveSettings: Settings, ai: AiView, setAiKey: AiView, forgetAiKey: AiView, testAiKey: Array<ModelChoice>, aiModels: Array<ModelChoice>, aiPreview: AiPreview, aiOrganize: AiSuggestion, aiReadUsage: UsageReading, aiCancel: null, };
+export type Replies = { devices: Array<DetectedDevice>, connect: Home, startDemo: Home, disconnect: null, refresh: Home, icon: string, firstScreen: string | null, condition: Condition, newPicture: PhonePicture | null, preview: ScreensView, edit: DraftView, undo: DraftView, redo: DraftView, reset: DraftView, guessWishes: Wishes, organize: DraftView, propose: ProposalView, write: Written, backups: BackupsView, saveBackup: Backup, importBackup: Backup, lookAtBackup: BackupLook, restore: Restored, cleanup: Array<CleanupApp>, setLastUses: Array<CleanupApp>, measureData: { [key in string]: number }, planRemoval: PlanView, remove: Removed, stopRemoval: null, about: About, settings: Settings, saveSettings: Settings, ai: AiView, setAiKey: AiView, forgetAiKey: AiView, testAiKey: Array<ModelChoice>, aiModels: Array<ModelChoice>, aiPreview: AiPreview, aiOrganize: AiSuggestion, aiReadUsage: UsageReading, aiCancel: null, };

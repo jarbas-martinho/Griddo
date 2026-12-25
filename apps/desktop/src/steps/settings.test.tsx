@@ -202,7 +202,7 @@ describe('what is advanced', () => {
     await userEvent.click(button('Avançado'));
     const numbers = [
       'Espera para achar o iPhone', 'Espera por cada resposta', 'Espera por “Confiar”', 'Espera pela lista de apps', 'Espera para remover um app', 'Espera ao gravar',
-      'Leituras até desistir', 'Tempo entre as leituras', 'Maior lado de cada imagem', 'Prints por vez', 'Tamanho máximo', 'Espera pela resposta',
+      'Leituras até desistir', 'Tempo entre as leituras', 'Maior lado de cada imagem', 'Prints por vez', 'Tamanho máximo', 'Espera pela resposta', 'Tempo entre as buscas',
     ];
     for (const [index, name] of numbers.entries()) {
       await userEvent.clear(field(name));
@@ -211,13 +211,21 @@ describe('what is advanced', () => {
     await act(settle);
     expect(saved()).toMatchObject({
       cable: { address: '', detectionSeconds: 101, requestSeconds: 102, pairingSeconds: 103, appsSeconds: 104, removalSeconds: 105, writeReplySeconds: 106 },
-      patience: { reads: 107, waitMs: 108 }, pictures: { longestSide: 109, most: 110 }, ai: { maxOutputTokens: 111, timeoutSeconds: 112 },
+      patience: { reads: 107, waitMs: 108 }, pictures: { longestSide: 109, most: 110, lookSeconds: 113 }, ai: { maxOutputTokens: 111, timeoutSeconds: 112 },
     });
+  });
+
+  test('may leave the photos of the iPhone alone', async () => {
+    show();
+    await userEvent.click(button('Avançado'));
+    await userEvent.click(screen.getByRole('switch', { name: 'Pegar os prints pelo cabo' }));
+    await act(settle);
+    expect(saved()).toMatchObject({ pictures: { ...SETTINGS.pictures, fromIphone: false } });
   });
 
   test('counts one of anything as one', async () => {
     show({
-      organize: { ...SETTINGS.organize, smallestFolder: 1 }, patience: { reads: 1, waitMs: 1 }, pictures: { longestSide: 1, most: 1 },
+      organize: { ...SETTINGS.organize, smallestFolder: 1 }, patience: { reads: 1, waitMs: 1 }, pictures: { ...SETTINGS.pictures, longestSide: 1, most: 1 },
       cable: { ...SETTINGS.cable, detectionSeconds: 1, requestSeconds: 2 }, ai: { ...SETTINGS.ai, maxOutputTokens: 1, timeoutSeconds: 1 },
     });
     await userEvent.click(button('Avançado'));

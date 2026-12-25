@@ -37,6 +37,7 @@ export type { OrganizeOptions } from '../bindings/OrganizeOptions';
 export type { OwnProtections } from '../bindings/OwnProtections';
 export type { Picked } from '../bindings/Picked';
 export type { Place } from '../bindings/Place';
+export type { PhonePicture } from '../bindings/PhonePicture';
 export type { PlanView } from '../bindings/PlanView';
 export type { ProposalView } from '../bindings/ProposalView';
 export type { Protection } from '../bindings/Protection';

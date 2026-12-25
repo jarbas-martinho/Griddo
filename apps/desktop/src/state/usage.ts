@@ -22,22 +22,22 @@ async function read(file: File): Promise<Picture> {
 
 const inTurn = oneByOne();
 
-/** Puts pictures of the storage screen on the table. Nothing is sent yet. */
-export function addPictures(files: Iterable<File>): Promise<void> {
+/** Puts pictures of the storage screen on the table. Nothing is sent yet. It says whether they had their chance. */
+export function addPictures(files: Iterable<File>): Promise<boolean> {
   // The field that they come from is cleared right after this.
   const all = [...files];
   return inTurn(() => add(all));
 }
 
-async function add(all: File[]): Promise<void> {
+async function add(all: File[]): Promise<boolean> {
   const { t } = texts();
-  if (get().usage.state === 'reading') { toast(t('usage.busy')); return; }
+  if (get().usage.state === 'reading') { toast(t('usage.busy')); return false; }
   const good = all.filter(({ type }) => PICTURE_KINDS.includes(type));
   const { most } = get().settings.pictures;
   const taken = good.slice(0, Math.max(0, most - get().usage.pictures.length));
   if (good.length < all.length) toast(t('fail.ai.pictureFormat'));
   else if (taken.length < good.length) toast(t('usage.most', { n: most }));
-  if (!taken.length) return;
+  if (!taken.length) return false;
   patch('usage', { adding: true });
   try {
     const pictures: Picture[] = [];
@@ -52,6 +52,7 @@ async function add(all: File[]): Promise<void> {
   } finally {
     patch('usage', { adding: false });
   }
+  return true;
 }
 
 export const removePicture = (id: string): void => patch('usage', (usage): Partial<Usage> => {

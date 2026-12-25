@@ -211,6 +211,27 @@ test('the pictures of the usage are read, checked and used in the cleanup', asyn
   await expect(page.getByRole('row').filter({ hasText: never })).toContainText(griddo.t('d.never'));
 });
 
+test('the screenshots arrive by the cable, and the ones from before stay on the iPhone', async ({ ai, desk, griddo, page }) => {
+  await desk.giveKey(GOOD_KEY, MODEL);
+  ai.reply = () => ({ apps: [] });
+  await desk.iphone({ screenshots: 1 });
+  await griddo.open();
+  await griddo.go('usage');
+  await expect(page.getByRole('heading', { name: griddo.t('usage.cableT') })).toBeVisible();
+
+  await desk.iphone({ screenshots: 1, faults: ['savesScreenshotsLate'] });
+  await griddo.titled('usage.ready', { n: 1 });
+  await expect(page.getByRole('img', { name: 'IMG_0002.PNG' })).toBeVisible();
+  await desk.iphone({ screenshots: 1 });
+  await griddo.titled('usage.ready', { n: 2 });
+  await expect(page.getByRole('img', { name: /IMG_/ })).toHaveCount(2);
+  expect(ai.asked).toEqual([]);
+
+  await griddo.button('usage.read', { n: 2 }).click();
+  await griddo.titled('usage.check');
+  expect(ai.chats.flatMap(({ body }) => (body ? picturesOf(body) : []))).toHaveLength(2);
+});
+
 test('a large picture is made smaller before it leaves', async ({ ai, desk, griddo, page }) => {
   const { pictures } = await desk.call({ type: 'settings' });
   await desk.settle({ pictures: { ...pictures, longestSide: 640 } });

@@ -1406,6 +1406,7 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
 .drop {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: center;
   gap: 6px;
@@ -1415,7 +1416,7 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   overflow: hidden;
 }
 .drop h2 { font-size: var(--fs-xl); font-weight: 640; letter-spacing: -.01em; }
-.drop p { color: var(--table-ink); font-size: var(--fs-m); margin-bottom: 14px; }
+.drop p { max-width: 48ch; padding: 0 16px; color: var(--table-ink); font-size: var(--fs-m); margin-bottom: 14px; text-wrap: balance; }
 .drop-art { display: flex; justify-content: center; gap: 0; margin-bottom: 26px; }
 .drop-art .print { width: 186px; }
 .drop-art .print:nth-child(1) { transform: rotate(-7deg) translate(26px, 12px); }

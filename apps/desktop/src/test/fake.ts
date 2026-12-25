@@ -19,7 +19,7 @@ export const SETTINGS: Settings = {
   protections: { bundleIds: [], words: [] },
   patience: { reads: 20, waitMs: 500 },
   cable: { address: '', detectionSeconds: 5, requestSeconds: 30, pairingSeconds: 60, appsSeconds: 60, removalSeconds: 120, writeReplySeconds: 5 },
-  pictures: { longestSide: 1600, most: 10 },
+  pictures: { longestSide: 1600, most: 10, fromIphone: true, lookSeconds: 2 },
   ai: { provider: 'one', models: {}, addresses: {}, effort: 'medium', maxOutputTokens: 16000, timeoutSeconds: 300 },
 };
 
@@ -83,6 +83,7 @@ const QUIET: Answers = {
   guessWishes: { dock: [], daily: [], work: [] },
   cleanup: [],
   firstScreen: null,
+  newPicture: null,
   backups: { folder: '/copies', backups: [COPY], unreadable: [] },
   measureData: {},
 };

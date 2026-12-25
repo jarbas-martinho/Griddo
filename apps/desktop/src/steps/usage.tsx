@@ -1,4 +1,4 @@
-import { type ComponentProps, type DragEvent, type ReactNode, useRef, useState } from 'react';
+import { type ComponentProps, type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { AppIcon } from '../parts/app-icon';
 import { Button, IconButton } from '../parts/button';
@@ -7,6 +7,7 @@ import { Icon } from '../parts/icon';
 import { Note, PathLine, Sheet } from '../parts/panel';
 import type { CleanupApp, ItemView, Wishes } from '../service/types';
 import { aiPlace } from '../state/ai';
+import { watchPictures } from '../state/arriving';
 import { go } from '../state/navigation';
 import { set, useApp, useTexts } from '../state/store';
 import {
@@ -98,7 +99,7 @@ function WhoReads() {
 function Start() {
   const { t } = useTexts();
   const missing = useApp(({ home }) => home === null);
-  const adding = useApp(({ usage }) => usage.adding);
+  const { adding, watching } = useApp(({ usage }) => usage);
   const most = useApp(({ settings }) => settings.pictures.most);
   const skip = <Button kind="ghost" size="lg" onClick={() => { go('screens'); }}>{t('usage.skip')}</Button>;
   return (
@@ -106,8 +107,8 @@ function Start() {
       <main className="stage is-pad">
         <DropArea className="drop">
           <Art />
-          <h2>{t('usage.dropT')}</h2>
-          <p>{t('usage.dropS', { n: most })}</p>
+          <h2>{t(watching ? 'usage.cableT' : 'usage.dropT')}</h2>
+          <p>{t(watching ? 'usage.cableS' : 'usage.dropS', { n: most })}</p>
           <div className="row">
             <FileButton kind="ink" icon="images" disabled={missing || adding}>{t('usage.pick')}</FileButton>
             <Button icon="hand-tap" disabled={missing} onClick={answerByHand}>{t('usage.byHand')}</Button>
@@ -118,6 +119,7 @@ function Start() {
         {missing && <NeedIphone />}
         <div className="path-card"><PathLine text={t('usage.path')} /></div>
         <p className="small">{t('usage.tip')}</p>
+        {watching && <Note icon="usb">{t('usage.cable')}</Note>}
         <WhoReads />
       </Sheet>
     </>
@@ -127,7 +129,7 @@ function Start() {
 function Pictures() {
   const texts = useTexts();
   const { t } = texts;
-  const { pictures, adding, state, problem } = useApp(({ usage }) => usage);
+  const { pictures, adding, watching, state, problem } = useApp(({ usage }) => usage);
   const most = useApp(({ settings }) => settings.pictures.most);
   const ai = useApp((all) => all.ai);
   const choices = useApp(({ settings }) => settings.ai);
@@ -160,6 +162,7 @@ function Pictures() {
         lead={t(reading ? 'usage.readingS' : 'usage.readyS', { a: aiPlace(ai, choices).name })} foot={next}
       >
         {problem && <Note icon="warning" tone="danger">{texts.failure(problem)}</Note>}
+        {!reading && watching && n < most && <Note icon="usb">{t('usage.cableNext')}</Note>}
         {!reading && <WhoReads />}
       </Sheet>
     </>
@@ -326,6 +329,7 @@ function Answers() {
 
 export function UsageStep() {
   const state = useApp(({ usage }) => usage.state);
+  useEffect(watchPictures, []);
   if (state === 'start') return <Start />;
   if (state === 'check') return <CheckDates />;
   return state === 'answers' ? <Answers /> : <Pictures />;

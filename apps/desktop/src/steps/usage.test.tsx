@@ -57,6 +57,22 @@ describe('before the pictures', () => {
     expect(screen.getByText('Armazenamento do iPhone', { selector: '.path-card span' })).toBeVisible();
   });
 
+  test('says that they arrive by themselves, and the files are still an option', async () => {
+    await show();
+    await act(settle);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Tire os prints no iPhone');
+    expect(screen.getByText(/Suas outras fotos ficam de fora/)).toBeVisible();
+    expect(button('Escolher arquivos')).toBeEnabled();
+  });
+
+  test('says nothing of the cable when the iPhone does not show its photos', async () => {
+    service.answers.newPicture = fails('device.refused');
+    await show();
+    await act(settle);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Solte os prints aqui');
+    expect(screen.queryByText(/Suas outras fotos ficam de fora/)).toBeNull();
+  });
+
   test('says who gets them', async () => {
     const { unmount } = await show();
     expect(screen.getByText(/Os prints e os nomes dos apps instalados vão direto deste computador para One/)).toBeVisible();

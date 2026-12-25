@@ -247,6 +247,10 @@ function Advanced() {
           <NumberRow title={t('st.waitMs')} unit="st.u.ms" value={patience.waitMs} onSave={(waitMs) => void saveSettings({ patience: { ...patience, waitMs } })} />
         </Section>
         <Section title={t('st.pics')}>
+          <Row title={t('st.fromIphone')} sub={t('st.fromIphoneS')}>
+            <Switch label={t('st.fromIphone')} on={pictures.fromIphone} onChange={(fromIphone) => void saveSettings({ pictures: { ...pictures, fromIphone } })} />
+          </Row>
+          <NumberRow title={t('st.lookEvery')} unit="st.u.s" value={pictures.lookSeconds} onSave={(lookSeconds) => void saveSettings({ pictures: { ...pictures, lookSeconds } })} />
           <NumberRow title={t('st.side')} unit="st.u.px" value={pictures.longestSide} onSave={(longestSide) => void saveSettings({ pictures: { ...pictures, longestSide } })} />
           <NumberRow title={t('st.most')} unit="st.u.prints" value={pictures.most} onSave={(most) => void saveSettings({ pictures: { ...pictures, most } })} />
         </Section>

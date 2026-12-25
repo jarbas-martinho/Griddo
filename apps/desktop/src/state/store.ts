@@ -73,6 +73,10 @@ export interface Usage {
   pictures: Picture[];
   /** Whether more of them are on the way to the table. */
   adding: boolean;
+  /** Whether what the person takes on the iPhone arrives by itself. */
+  watching: boolean;
+  /** What already arrived that way, with the ones that the person took out. */
+  taken: string[];
   read: Reading | null;
   /** The dates that the person changed, which another reading does not undo. */
   fixed: Record<string, LastUse | null>;
@@ -211,7 +215,7 @@ export interface State extends OneIphone {
 export type Boot = Pick<State, 'about' | 'settings' | 'ai'>;
 
 const BOARD: Board = { view: 'draft', zoom: 1, find: '', folder: null, renaming: false, picked: [], menu: null, drag: null, focus: null };
-const USAGE: Usage = { state: 'start', pictures: [], adding: false, read: null, fixed: {}, problem: null, marks: {} };
+const USAGE: Usage = { state: 'start', pictures: [], adding: false, watching: false, taken: [], read: null, fixed: {}, problem: null, marks: {} };
 export const CLEAN: Clean = { listed: [], on: [], off: [], sort: 'last', down: true, sizes: {}, state: 'list', plan: null, queue: [], space: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
 export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', problem: null, summary: '', forgotten: [], before: null, sent: null };
 export const WRITING: Writing = { job: 'apply', undoable: false, replaces: false, state: 'review', proposal: null, step: null, problem: null, result: null, arrived: null, before: null, list: false, grouped: false, written: false };

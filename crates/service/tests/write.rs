@@ -10,11 +10,12 @@ use common::{Desk, app, move_to_last_screen, screens_of, with_an_update, without
 use griddo_core::{
     backup::{BackupId, BackupReason},
     compare::{Change, Spot},
-    device::DeviceId,
+    device::{DeviceId, DeviceSession},
     edit::{Edit, Picked, Place},
     item::{ItemId, ItemKind},
-    layout::Entry,
+    layout::{Entry, Layout},
     raw::RawIconState,
+    snapshot::Snapshot,
     write::WriteStep,
 };
 use griddo_service::{Event, Home, WriteOutcome};
@@ -592,6 +593,77 @@ async fn a_widget_that_changed_places_in_the_draft_is_kept_after_a_new_read() {
 
     assert!(home.draft.changed);
     assert_eq!(home.draft.layout, draft.layout);
+}
+
+/// Takes a widget to another place of the first screen.
+fn place_widget(id: &ItemId, index: usize) -> Edit {
+    let picked = vec![Picked::Item { id: id.clone() }];
+    let to = Place::Screen { screen: 0, index };
+    Edit::Move { picked, to }
+}
+
+#[tokio::test]
+async fn a_draft_that_was_never_sent_is_kept_when_its_widget_is_moved_on_the_iphone() {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let id = widget_named(&home, "Tempo");
+    let by_hand = desk.service.edit(place_widget(&id, 4), false).await;
+    let read = Snapshot::from_raw(&desk.iphone.screens());
+    let by_hand = read.compose(&by_hand.unwrap().layout).unwrap();
+    desk.service.undo().await.unwrap();
+    let draft = desk.service.edit(place_widget(&id, 12), false).await;
+    let draft = draft.unwrap();
+
+    desk.iphone.set_screens(by_hand);
+    let home = desk.service.refresh().await.unwrap();
+
+    // The iPhone was not asked for anything yet, so this is not its answer.
+    assert!(home.draft.changed);
+    assert_eq!(home.draft.layout, draft.layout);
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_is_left_to_ask_when_a_slow_iphone_puts_a_widget_elsewhere() {
+    let desk = desk_with_a_change().await;
+    let home = desk.service.refresh().await.unwrap();
+    let edit = place_widget(&widget_named(&home, "Tempo"), 12);
+    desk.service.edit(edit, false).await.unwrap();
+    let proposal = desk.service.propose().await.unwrap();
+    // More reads than the patience of a write.
+    desk.iphone.add_fault(Fault::TakesReads(30));
+    desk.iphone.add_fault(Fault::PutsWidgetsFirst);
+    let written = desk.service.write(proposal.fingerprint).await.unwrap();
+    assert_eq!(written.outcome, WriteOutcome::Ignored);
+    assert!(written.home.draft.changed);
+
+    for _ in 0..30 {
+        desk.iphone.read_icon_state().await.unwrap();
+    }
+    let home = desk.service.refresh().await.unwrap();
+
+    assert_ne!(home.now.layout, written.home.now.layout);
+    assert!(!home.draft.changed);
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_was_changed_after_a_write_that_nobody_saw_end_is_still_asked_for() {
+    let desk = desk_with_a_change().await;
+    let home = desk.service.refresh().await.unwrap();
+    let id = widget_named(&home, "Tempo");
+    let proposal = desk.service.propose().await.unwrap();
+    desk.iphone.add_fault(Fault::DropsAfterWrite);
+    let failure = desk.service.write(proposal.fingerprint).await.unwrap_err();
+    assert_eq!(failure.code, "write.unconfirmed");
+    let edit = place_widget(&id, 12);
+    assert!(desk.service.edit(edit, false).await.unwrap().changed);
+
+    desk.iphone.clear_faults();
+    desk.plug_again();
+    let home = desk.connect().await;
+
+    assert!(home.draft.changed);
+    let first = |layout: &Layout| layout.pages[0].clone();
+    assert_ne!(first(&home.draft.layout), first(&home.now.layout));
 }
 
 #[tokio::test]

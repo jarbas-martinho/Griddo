@@ -36,6 +36,8 @@ pub(crate) struct Work {
     pub(crate) last_uses: LastUses,
     /// What was shown for approval. Any change to the draft takes it back.
     pub(crate) proposal: Option<Proposal>,
+    /// Whether the draft, as it is now, was sent to the iPhone and may still show up there.
+    pub(crate) sent: bool,
     pub(crate) plan: Option<RemovalPlan>,
 }
 
@@ -60,6 +62,7 @@ impl Work {
             data_sizes: DataSizes::new(),
             last_uses: LastUses::new(),
             proposal: None,
+            sent: false,
             plan: None,
         };
         work.make_copy(&screens, copies, reason, now);
@@ -76,6 +79,7 @@ impl Work {
     ) {
         self.draft = Draft::new(Snapshot::from_raw(screens), self.draft.grid().clone());
         self.proposal = None;
+        self.sent = false;
         self.make_copy(screens, copies, reason, now);
     }
 
@@ -100,9 +104,10 @@ impl Work {
         let (layout, from) = (old.draft.layout(), old.draft.snapshot());
         if from == self.draft.snapshot() {
             self.draft = old.draft.clone();
+            self.sent = old.sent;
         } else if old.draft.is_changed()
             // It may have been written before the cable was pulled, and then nothing is left to do.
-            && !has_arrived(layout, from, self.draft.snapshot())
+            && !(old.sent && has_arrived(layout, from, self.draft.snapshot()))
         {
             let layout = self.carry(layout, from, folder_name)?.layout;
             if old.draft.closes_gaps() {
@@ -110,6 +115,7 @@ impl Work {
             } else {
                 self.draft.replace(&layout)?;
             }
+            self.sent = old.sent;
         }
         self.data_sizes.clone_from(&old.data_sizes);
         self.last_uses.clone_from(&old.last_uses);
@@ -138,6 +144,7 @@ impl Work {
         let (now, grid) = (draft.snapshot(), draft.grid());
         let layout = carry_written(asked, before, now, grid, folder_name)?.layout;
         self.draft.ask_for(&layout)?;
+        self.sent = true;
         Ok(())
     }
 
@@ -155,6 +162,7 @@ impl Work {
     /// Tells the new draft, and takes back what was shown for approval.
     pub(crate) fn after_a_change(&mut self) -> DraftView {
         self.proposal = None;
+        self.sent = false;
         self.draft_view()
     }
 

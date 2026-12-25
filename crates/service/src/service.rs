@@ -361,6 +361,7 @@ impl Service {
         if matches!(report, Err(WriteError::Unconfirmed { .. })) {
             // It may be done already, so the same yes is not good for a second time.
             work.proposal = None;
+            work.sent = true;
         }
         let report = report?;
 

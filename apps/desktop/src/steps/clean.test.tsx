@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { CleanDialog } from '../dialogs/clean';
 import type { Fate, InstalledApp, Removed, ServiceRequest } from '../service/types';
 import { COPY, failure, FakeService, homeOf, installed, settle } from '../test/fake';
@@ -268,7 +268,8 @@ describe('the removal', () => {
     const stop = listenToWork();
     const nothing = () => {
       expect(screen.queryByText('Removido')).toBeNull();
-      expect(screen.getByText('0 KB')).toBeVisible();
+      expect(screen.queryByText('liberados')).toBeNull();
+      expect(screen.getByText('1,4 GB', { selector: '.big-num b' })).toBeVisible();
     };
     act(() => { service.tell({ type: 'removal', step: { type: 'removing', number: 3, total: 3, name: 'Radio' } }); });
     nothing();
@@ -287,6 +288,7 @@ describe('the removal', () => {
     expect(title()).toHaveTextContent('3 apps removidos');
     expect(row('Game').getByText('Removido')).toBeVisible();
     expect(screen.getByText('liberados')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Voltar para a lista' })).toBeNull();
     await userEvent.click(button('Organizar as telas'));
     expect(get()).toMatchObject({ step: 'screens', clean: { state: 'list', cleaned: true } });
   });
@@ -306,8 +308,39 @@ describe('the removal', () => {
       stoppedBy: 'device.disconnected', home: null,
     });
     expect(screen.getByText('A remoção parou antes do fim')).toBeVisible();
+    expect(title()).toHaveTextContent('Não deu para conferir o que saiu');
+    expect(document.querySelector('.big-num')).toBeNull();
     expect(row('Atlas').getByText('Não deu para conferir')).toBeVisible();
     expect(screen.getByText(/Não deu para ler o iPhone depois da remoção/)).toBeVisible();
+
+    // The cable is back, and the apps are listed again.
+    service.answers.cleanup = APPS.filter(({ name }) => name !== 'Atlas');
+    await act(async () => { arrive(homeOf()); await settle(); });
+    expect(title()).toHaveTextContent('2 apps removidos');
+    expect(row('Atlas').getByText('Removido')).toBeVisible();
+    expect(screen.getByText('1,3 GB', { selector: '.big-num b' })).toBeVisible();
+    expect(screen.queryByText(/Não deu para ler o iPhone depois da remoção/)).toBeNull();
+    expect(screen.queryByText(/saiu do cabo/)).toBeNull();
+  });
+
+  test('that the iPhone refused is not told as a stop, and the list is one click away', async () => {
+    await start();
+    await end({ apps: [fateOf('game', { type: 'removed' }), fateOf('atlas', { type: 'stillThere', code: 'device.refused' }), fateOf('radio', { type: 'removed' })] });
+    expect(screen.queryByText(/Você pediu para parar/)).toBeNull();
+    expect(screen.getByText('Um app não saiu: o iPhone recusou. Tente remover no próprio iPhone.')).toBeVisible();
+    await userEvent.click(button('Voltar para a lista'));
+    expect(get()).toMatchObject({ step: 'clean', clean: { state: 'list' } });
+  });
+
+  test('keeps the app of the moment in sight', async () => {
+    const seen = vi.spyOn(Element.prototype, 'scrollIntoView');
+    await start();
+    const stop = listenToWork();
+    act(() => { service.tell({ type: 'removal', step: { type: 'removing', number: 2, total: 3, name: 'Game' } }); });
+    expect(seen).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    expect(seen.mock.contexts[0]).toHaveTextContent('Game');
+    stop();
+    seen.mockRestore();
   });
 
   test('that did not start says why on the list', async () => {

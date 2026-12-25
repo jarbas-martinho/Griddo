@@ -4,7 +4,7 @@ import { COPY, fails, FakeService, homeOf, installed, settle } from '../test/fak
 import {
   chosen, finishCleaning, include, prepareRemoval, protectedIdle, remove, setIdleWeeks, sorted, stopRemoval, suggested, toggle, totalBytes,
 } from './clean';
-import { measureApps } from './apps';
+import { measureApps, reviewApps } from './apps';
 import { arrive } from './phone';
 import { get, patch, set } from './store';
 import { acceptReading, mark, protect } from './usage';
@@ -177,11 +177,28 @@ describe('removing', () => {
     stop();
   });
 
+  test('is told to a screen reader, app by app and in the end', async () => {
+    const stop = listenToWork();
+    let finish: (value: Removed) => void = () => undefined;
+    service.answers.remove = () => new Promise((resolve) => { finish = resolve; });
+    await prepareRemoval();
+    const removing = remove();
+    service.tell({ type: 'removal', step: { type: 'removing', number: 1, total: 2, name: 'Game' } });
+    expect(get().spoken).toBe('Removendo Game, 1 de 2');
+    service.tell({ type: 'removal', step: { type: 'removing', number: 2, total: 2, name: 'Atlas' } });
+    expect(get().spoken).toBe('Removendo Atlas, 2 de 2');
+    finish(removed());
+    await removing;
+    expect(get().spoken).toBe('1 app removido. A lista do iPhone foi lida de novo e confere.');
+    stop();
+  });
+
   test('that failed at once goes back to the list and says why', async () => {
     await prepareRemoval();
     service.answers.remove = fails('device.locked');
     await remove();
     expect(get().clean).toMatchObject({ state: 'list', problem: { code: 'device.locked' } });
+    expect(get().spoken).toMatch(/[Dd]esbloqueie/);
   });
 
   test('shows the iPhone as it is after it', async () => {
@@ -211,6 +228,27 @@ describe('removing', () => {
     await prepareRemoval();
     await remove();
     expect(get().clean).toMatchObject({ state: 'done', result: { stoppedBy: 'device.disconnected' } });
+  });
+
+  test('that nobody could check is settled when the iPhone is read again, and nothing is removed for it', async () => {
+    const lost = (name: string) => ({ bundleId: `com.example.${name.toLowerCase()}`, name, fate: { type: 'unknown' } as const });
+    service.answers.remove = removed({
+      apps: [lost('Game'), lost('Atlas'), { ...lost('Radio'), fate: { type: 'notTried' } }], home: null, stoppedBy: 'device.disconnected',
+    });
+    await prepareRemoval();
+    await remove();
+    expect(get().spoken).toMatch(/^Não deu para conferir o que saiu/);
+    // The list from before the cable came out tells nothing.
+    await reviewApps();
+    expect(get().clean.result?.apps.map(({ fate }) => fate.type)).toEqual(['unknown', 'unknown', 'notTried']);
+
+    service.answers.cleanup = APPS.filter(({ name }) => name !== 'Game');
+    arrive(homeOf());
+    await settle();
+    expect(get().clean).toMatchObject({ state: 'done', result: { home: { device: { id: 'A' } } } });
+    expect(get().clean.result?.apps.map(({ fate }) => fate.type)).toEqual(['removed', 'stillThere', 'notTried']);
+    expect(get().spoken).toMatch(/^1 app removido/);
+    expect(service.requests('remove')).toHaveLength(1);
   });
 });
 

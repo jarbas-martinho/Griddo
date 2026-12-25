@@ -9,7 +9,10 @@ export const listenToWork = (): (() => void) => listen(({ type, step }) => {
     patch('writing', { step });
     say(texts().t(STEPS[AT[step.type]]));
   }
-  if (type === 'removal' && get().clean.state === 'running') patch('clean', { step });
+  if (type === 'removal' && get().clean.state === 'running') {
+    patch('clean', { step });
+    if (step.type === 'removing') say(texts().t('clean.runA', { a: step.name, i: step.number, n: step.total }));
+  }
 });
 
 /** Says why the window is still there when someone closes it in the middle of a change. Returns what stops it. */

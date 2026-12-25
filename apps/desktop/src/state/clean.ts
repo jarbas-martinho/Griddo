@@ -1,7 +1,8 @@
 import { ask, type ServiceError } from '../service';
 import type { CleanupApp } from '../service/types';
 import { resumeMeasuring } from './apps';
-import { complain } from './messages';
+import { complain, say } from './messages';
+import { sayOutcome } from './outcome';
 import { see } from './phone';
 import { saveSettings } from './settings';
 import { CLEAN, type Clean, type CleanSort, get, patch, set, type State, texts } from './store';
@@ -97,8 +98,10 @@ export async function remove(): Promise<void> {
     if (result.home) see(result.home);
     // It could not be read after the removal, so what is on the board is old.
     else set({ link: { type: 'searching', problem: null } });
+    sayOutcome(result);
   } catch (problem) {
     patch('clean', { state: 'list', step: null, plan: null, problem: problem as ServiceError });
+    say(texts().failure(problem as ServiceError));
     resumeMeasuring();
   }
 }

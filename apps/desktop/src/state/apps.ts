@@ -1,5 +1,6 @@
 import { ask } from '../service';
 import type { CleanupApp } from '../service/types';
+import { settleRemoval } from './outcome';
 import { get, patch, set } from './store';
 
 /** Small groups, because the iPhone may take seconds with each one. */
@@ -18,6 +19,7 @@ export async function reviewApps(): Promise<void> {
   set({ apps });
   // Protecting an app is worth more than having marked it before.
   if (now.length) patch('clean', ({ added }) => ({ added: added.filter((id) => !now.includes(id)) }));
+  settleRemoval(apps);
 }
 
 const busy = () => get().writing.state === 'running' || get().clean.state === 'running';

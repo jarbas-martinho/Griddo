@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { AppIcon, CloudMark } from '../parts/app-icon';
 import { Button } from '../parts/button';
@@ -8,8 +8,9 @@ import { Icon } from '../parts/icon';
 import { Note, Sheet } from '../parts/panel';
 import { ServiceError } from '../service';
 import type { CleanupApp, Fate } from '../service/types';
-import { chosen, include, prepareRemoval, protectedIdle, sortBy, sorted, stopRemoval, toggle, totalBytes } from '../state/clean';
+import { chosen, finishCleaning, include, prepareRemoval, protectedIdle, sortBy, sorted, stopRemoval, toggle, totalBytes } from '../state/clean';
 import { go } from '../state/navigation';
+import { outcome } from '../state/outcome';
 import { type Clean, type CleanSort, useApp, useTexts } from '../state/store';
 import { NeedIphone } from './need-iphone';
 import { WeekPick } from './week-pick';
@@ -44,6 +45,9 @@ interface RowProps {
 
 function Row({ app, most, on, turn }: RowProps) {
   const { t, size, ago } = useTexts();
+  const box = useRef<HTMLDivElement>(null);
+  // The person may want to stop at the app of the moment, and the list may be longer than the window.
+  useEffect(() => { if (turn === 'now') box.current?.scrollIntoView({ block: 'nearest' }); }, [turn]);
   const { bundleId, name, subject, protection, offloaded, lastUse } = app;
   const loose = useApp(({ home }) => home?.library.some((one) => one.bundleId === bundleId) ?? false);
   const marked = useApp(({ usage }) => usage.marks[bundleId] === 'no');
@@ -55,7 +59,7 @@ function Row({ app, most, on, turn }: RowProps) {
       : turn === 'unknown' ? t('clean.unsure')
         : marked ? t('clean.marked') : ago(lastUse);
   return (
-    <div role="row" className={cx('tr', !on && 'is-unsel', turn === 'removed' && 'is-gone', turn === 'now' && 'is-now')}>
+    <div ref={box} role="row" className={cx('tr', !on && 'is-unsel', turn === 'removed' && 'is-gone', turn === 'now' && 'is-now')}>
       <span role="cell">{turn ? <TurnMark turn={turn} /> : <Check on={on} label={name} onChange={(yes) => { toggle([bundleId], yes); }} />}</span>
       <span role="cell" className="td-app">
         <AppIcon id={bundleId} />
@@ -199,26 +203,30 @@ function Removal() {
   const { t } = texts;
   const clean = useApp((state) => state.clean);
   const { queue, step, stopping, result } = clean;
+  const open = useApp(({ link }) => link.type === 'open');
+  // With the cable back, there is nothing left to plug in.
+  const stoppedBy = open && result?.stoppedBy === 'device.disconnected' ? null : result?.stoppedBy;
   const gone = queue.filter((app, place) => turnOf(clean, app.bundleId, place) === 'removed');
-  const others = queue.length - gone.length;
-  const title = result ? t('clean.doneT', { n: gone.length })
+  const ended = result && outcome(result, texts);
+  const title = ended ? ended.title
     : step?.type === 'checking' ? t('clean.checkT')
       : step?.type === 'removing' ? t('clean.runT', { i: step.number, n: step.total }) : t('clean.copyT');
-  const lead = !result ? t(step?.type === 'checking' ? 'clean.checkS' : 'clean.runS')
-    : result.stoppedBy ? t('clean.brokeS', { n: others }) : others ? t('clean.stopS', { n: others }) : t('clean.doneS');
+  const lead = ended ? ended.lead : t(step?.type === 'checking' ? 'clean.checkS' : 'clean.runS');
+  const back = gone.length < queue.length && <Button kind="ghost" size="lg" onClick={finishCleaning}>{t('clean.list')}</Button>;
   return (
     <>
       <Paper locked><div className="table"><Table apps={queue} locked /></div></Paper>
       <Sheet
         label={t('nav.clean')} title={title} lead={lead}
-        foot={result ? next(t('clean.next')) : (
+        foot={result ? <>{next(t('clean.next'))}{back}</> : (
           <Button size="lg" icon="hand-palm" disabled={stopping || step?.type === 'checking'} onClick={() => void stopRemoval()}>
             {t(stopping ? 'clean.stopping' : 'clean.stop')}
           </Button>
         )}
       >
-        {result?.stoppedBy && <Note icon="warning" tone="danger" title={t('clean.brokeT')}>{texts.failure(new ServiceError({ code: result.stoppedBy, detail: '' }))}</Note>}
-        <Total apps={gone} freed />
+        {stoppedBy && <Note icon="warning" tone="danger" title={t('clean.brokeT')}>{texts.failure(new ServiceError({ code: stoppedBy, detail: '' }))}</Note>}
+        {/* What was freed is only known in the end, and what will be only as long as nobody asks to stop. */}
+        {(ended ? !ended.unsure : !stopping) && <Total apps={ended ? gone : queue} freed={ended !== null} />}
         {result && !result.home && <Note icon="plugs" tone="warn">{t('clean.lost')}</Note>}
         {gone.length > 0 && result && <p className="small">{t('clean.back')}</p>}
       </Sheet>

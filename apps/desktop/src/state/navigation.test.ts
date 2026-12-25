@@ -63,6 +63,13 @@ describe('going to another step', () => {
     expect(get()).toMatchObject({ writing: { state: 'review', job: 'apply', written: true }, clean: { state: 'list', off: ['one'] } });
   });
 
+  test('to the cleanup leaves its own result behind too', () => {
+    set({ step: 'clean' });
+    patch('clean', { state: 'done' });
+    go('clean');
+    expect(get()).toMatchObject({ step: 'clean', clean: { state: 'list' } });
+  });
+
   test('to the copies reads them', async () => {
     // The first time was for the number at the side, when the iPhone opened.
     expect(service.requests('backups')).toHaveLength(1);

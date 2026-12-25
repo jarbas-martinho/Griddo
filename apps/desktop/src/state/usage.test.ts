@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { UsageReading } from '../service/types';
 import { AI, fails, FakeService, homeOf, installed, settle } from '../test/fake';
+import { chosen, suggested } from './clean';
 import { arrive } from './phone';
 import { get, patch, set } from './store';
 import { redraw } from './redraw';
@@ -228,6 +229,20 @@ describe('answers by hand', () => {
     expect(get().usage.marks).toEqual({});
     expect(get().toast?.text).toBe('Ligue um iPhone primeiro.');
   });
+});
+
+test('an app that answers a question is in use, whatever its date says', async () => {
+  service.answers.cleanup = [installed('mail', { suggestion: { type: 'notUsedFor', days: 40 } }), installed('maps', { suggestion: { type: 'neverUsed' } })];
+  arrive(homeOf({ device: { id: 'B', connection: 'usb', name: 'iPhone B', productType: 'iPhone17,1', iosVersion: '27.3' } }));
+  await settle();
+  const leaving = () => chosen(get()).map(({ name }) => name);
+  expect(leaving()).toEqual(['Mail', 'Maps']);
+  wish('daily', 'mail');
+  expect(leaving()).toEqual(['Maps']);
+  // It stays on the list, where the person may still check it. No longer being an answer does not check it.
+  expect(suggested(get())).toHaveLength(2);
+  wish('daily', 'mail');
+  expect(leaving()).toEqual(['Maps']);
 });
 
 test('an app that can never leave is protected from now on, and may be let go', async () => {

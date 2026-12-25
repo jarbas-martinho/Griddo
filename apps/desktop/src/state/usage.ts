@@ -1,5 +1,6 @@
 import { ask, type ServiceError } from '../service';
 import type { CleanupApp, LastUse, Wishes } from '../service/types';
+import { toggle } from './clean';
 import { contentOf } from './files';
 import { complain, toast } from './messages';
 import { redraw } from './redraw';
@@ -136,12 +137,19 @@ export async function mark(bundleId: string, answer: 'yes' | 'no'): Promise<void
 export const undated = ({ apps, usage: { marks } }: State): CleanupApp[] =>
   (apps ?? []).filter(({ bundleId, lastUse }) => lastUse === null || bundleId in marks);
 
-/** Puts an item in one of the wishes, which takes it out of the others, or takes it out. */
-export const wish = (kind: keyof Wishes, id: string): void => patch('wishes', (wishes) => {
+/**
+ * Puts an item in one of the wishes, which takes it out of the others, or takes it out. An app that the person names is in
+ * use, whatever its date says, and it only leaves the iPhone when the person checks it.
+ */
+export function wish(kind: keyof Wishes, id: string): void {
+  const { wishes, items } = get();
   const without = (list: string[]) => list.filter((other) => other !== id);
   const others = { dock: without(wishes.dock), daily: without(wishes.daily), work: without(wishes.work) };
-  return wishes[kind].includes(id) ? others : { ...others, [kind]: [...others[kind], id] };
-});
+  const named = !wishes[kind].includes(id);
+  patch('wishes', named ? { ...others, [kind]: [...others[kind], id] } : others);
+  const item = items[id];
+  if (named && item?.kind === 'app' && item.icon) toggle([item.icon], false);
+}
 
 /** Says that an app can never be suggested for removal, or that it can. */
 export async function protect(bundleId: string, on: boolean): Promise<void> {

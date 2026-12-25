@@ -161,6 +161,7 @@ describe('what the AI read', () => {
     fireEvent.change(mail, { target: { value: '2999-11-02' } });
     fireEvent.blur(mail);
     expect(mail).toHaveValue('');
+    expect(mail).toHaveAttribute('min', '2007-06-29');
   });
 
   test('is not asked about again when the person already answered', async () => {
@@ -168,15 +169,23 @@ describe('what the AI read', () => {
     act(() => { patch('usage', { state: 'check', read: READ, marks: { 'com.example.maps': 'yes' } }); });
     expect(screen.getByText(/A IA leu 1 app\./)).toBeVisible();
     expect(screen.queryByLabelText('Último uso de Maps')).toBeNull();
-    act(() => { patch('usage', { marks: { 'com.example.maps': 'yes', 'com.example.mail': 'no' } }); });
-    expect(screen.queryByText(/não achou nenhum app seu/)).toBeNull();
-    expect(button('Usar estas datas')).toBeEnabled();
+  });
+
+  test('says when there is no date left to check, because the person already answered for all of them', async () => {
+    await show();
+    act(() => { patch('usage', { state: 'check', read: READ, marks: { 'com.example.maps': 'yes', 'com.example.mail': 'no' } }); });
+    expect(screen.getAllByText('Você já respondeu por todos os apps destes prints.')).toHaveLength(2);
+    expect(screen.queryByText(/A IA leu|não achou nenhum app seu/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Usar estas datas' })).toBeNull();
+    await userEvent.click(button('Ver as suas respostas'));
+    await act(settle);
+    expect(get().usage.state).toBe('answers');
   });
 
   test('may be nothing', async () => {
     await show();
     act(() => { patch('usage', { state: 'check', read: { ...READ, apps: [], unclear: [] } }); });
-    expect(screen.getByText(/não achou nenhum app seu/)).toBeVisible();
+    expect(screen.getAllByText(/não achou nenhum app seu/)).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Usar estas datas' })).toBeNull();
     await userEvent.click(button('Escolher outros prints'));
     expect(get().usage.state).toBe('start');

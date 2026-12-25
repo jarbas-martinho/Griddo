@@ -166,9 +166,11 @@ test('other pictures may take the place of the ones that were read', async () =>
   expect(get().usage).toMatchObject({ state: 'start', pictures: [] });
 });
 
-test('a date is what the person meant, and never one that is still to come', () => {
+test('a date is what the person meant, never one that is still to come nor from before there was an iPhone', () => {
   vi.useFakeTimers({ now: new Date(2026, 11, 24, 12), toFake: ['Date'] });
   expect(['0026-12-24', '2026-12-24', '2025-02-01', '2026-12-25', '0031-01-01', ''].map(wholeDate)).toEqual(['2026-12-24', '2026-12-24', '2025-02-01', null, null, null]);
+  // A year without its last number.
+  expect(['0202-12-01', '0001-01-01', '2007-06-28', '2007-06-29'].map(wholeDate)).toEqual([null, null, null, '2007-06-29']);
   vi.useRealTimers();
 });
 

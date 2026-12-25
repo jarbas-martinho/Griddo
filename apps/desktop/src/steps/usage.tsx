@@ -3,14 +3,15 @@ import { useShallow } from 'zustand/react/shallow';
 import { AppIcon } from '../parts/app-icon';
 import { Button, IconButton } from '../parts/button';
 import { cx } from '../parts/cx';
+import { Icon } from '../parts/icon';
 import { Note, PathLine, Sheet } from '../parts/panel';
 import type { CleanupApp, ItemView, Wishes } from '../service/types';
 import { aiPlace } from '../state/ai';
 import { go } from '../state/navigation';
 import { set, useApp, useTexts } from '../state/store';
 import {
-  acceptReading, addPictures, answerByHand, correct, mark, morePictures, PICTURE_KINDS, readPictures, removePicture, stopReading, today, undated,
-  wholeDate, wish,
+  acceptReading, addPictures, answerByHand, correct, FIRST_DAY, mark, morePictures, PICTURE_KINDS, readPictures, removePicture, stopReading, today,
+  undated, wholeDate, wish,
 } from '../state/usage';
 import { AppPick, type Pickable } from './app-pick';
 import { NeedIphone } from './need-iphone';
@@ -173,18 +174,20 @@ function CheckDates() {
   const { apps, unclear } = read;
   // Who already answered for an app is not asked about its date.
   const toCheck = apps.filter(({ bundleId }) => !(bundleId in marks));
+  const nothing = toCheck.length ? null : t(apps.length ? 'usage.checkNone' : 'usage.noneRead');
   const back = <Button kind={apps.length ? 'ghost' : 'line'} size={apps.length ? undefined : 'lg'} onClick={morePictures}>{t('usage.back')}</Button>;
   return (
     <>
       <main className="stage is-scroll">
         <div className="paper answers">
+          {nothing && <div className="empty"><Icon name={apps.length ? 'check' : 'question'} size={40} /><p>{nothing}</p></div>}
           <div className="answer-list">
             {toCheck.map(({ bundleId, name, lastUse }) => (
               <div key={bundleId} className="miss-row">
                 <AppIcon id={bundleId} /><span className="miss-name"><b title={name}>{name}</b>{lastUse?.type === 'never' && <i>{t('d.never')}</i>}</span>
                 <input
-                  type="date" className="field" aria-label={t('usage.date', { a: name })} max={today()} value={lastUse?.type === 'on' ? lastUse.date : ''}
-                  onChange={(event) => { correct(bundleId, event.target.value || null); }}
+                  type="date" className="field" aria-label={t('usage.date', { a: name })} min={FIRST_DAY} max={today()}
+                  value={lastUse?.type === 'on' ? lastUse.date : ''} onChange={(event) => { correct(bundleId, event.target.value || null); }}
                   onBlur={({ target: { value } }) => { if (value) correct(bundleId, wholeDate(value)); }}
                 />
                 <IconButton icon="x" iconSize={13} label={t('usage.noDate', { a: name })} disabled={!lastUse} onClick={() => { correct(bundleId, null); }} />
@@ -194,8 +197,13 @@ function CheckDates() {
         </div>
       </main>
       <Sheet
-        label={t('nav.usage')} title={t('usage.check')} lead={apps.length ? t('usage.checkS', { n: toCheck.length }) : t('usage.noneRead')}
-        foot={apps.length ? <><Button kind="ink" size="lg" icon="check" onClick={() => void acceptReading()}>{t('usage.use')}</Button>{back}</> : back}
+        label={t('nav.usage')} title={t('usage.check')} lead={nothing ?? t('usage.checkS', { n: toCheck.length })}
+        foot={apps.length ? (
+          <>
+            <Button kind="ink" size="lg" icon={nothing ? undefined : 'check'} onClick={() => void acceptReading()}>{t(nothing ? 'usage.toAnswers' : 'usage.use')}</Button>
+            {back}
+          </>
+        ) : back}
       >
         {unclear.length > 0 && (
           <Note icon="question" title={t('usage.unclear')}>

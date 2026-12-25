@@ -77,10 +77,13 @@ export async function readPictures(): Promise<void> {
 /** Gives up while the AI reads. */
 export const stopReading = (): void => { void ask({ type: 'aiCancel' }).catch(() => undefined); };
 
-/** The date that the person meant: `0026` is 2026, and nobody used an app tomorrow. */
+/** The day when the first iPhone was sold. */
+export const FIRST_DAY = '2007-06-29';
+
+/** The date that the person meant: `0026` is 2026, `0202` lacks a number, and nobody used an app tomorrow. */
 export function wholeDate(date: string): string | null {
   const meant = date.replace(/^00/, '20');
-  return meant && meant <= today() ? meant : null;
+  return meant >= FIRST_DAY && meant <= today() ? meant : null;
 }
 
 /** Changes a date that the AI read, or leaves the app without one. */

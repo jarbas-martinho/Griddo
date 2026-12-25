@@ -75,6 +75,12 @@ export async function readPictures(): Promise<void> {
 /** Gives up while the AI reads. */
 export const stopReading = (): void => { void ask({ type: 'aiCancel' }).catch(() => undefined); };
 
+/** The date that the person meant: `0026` is 2026, and nobody used an app tomorrow. */
+export function wholeDate(date: string): string | null {
+  const meant = date.replace(/^00/, '20');
+  return meant && meant <= today() ? meant : null;
+}
+
 /** Changes a date that the AI read, or leaves the app without one. */
 export const correct = (bundleId: string, date: string | null): void => patch('usage', ({ read: reading }): Partial<Usage> => ({
   read: reading && {
@@ -99,8 +105,10 @@ export async function acceptReading(): Promise<void> {
 
 /** Goes on without pictures: the person answers for each app. */
 export const answerByHand = (): void => patch('usage', { state: 'answers' });
-/** Goes back to the pictures. What is known stays. */
-export const morePictures = (): void => patch('usage', { state: 'start', read: null, problem: null });
+/** Goes back to the pictures, with the ones that were not used yet. What is known stays. */
+export const morePictures = (): void => patch('usage', ({ pictures }): Partial<Usage> => ({
+  state: pictures.length ? 'pictures' : 'start', read: null, problem: null,
+}));
 
 /** The day of the computer, as `2026-12-24`. */
 export function today(): string {
@@ -128,10 +136,12 @@ export async function mark(bundleId: string, answer: 'yes' | 'no'): Promise<void
 export const undated = ({ apps, usage: { marks } }: State): CleanupApp[] =>
   (apps ?? []).filter(({ bundleId, lastUse }) => lastUse === null || bundleId in marks);
 
-const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((other) => other !== id) : [...list, id]);
-
-/** Puts an item in one of the wishes, or takes it out. */
-export const wish = (kind: keyof Wishes, id: string): void => patch('wishes', (wishes) => ({ [kind]: flip(wishes[kind], id) }));
+/** Puts an item in one of the wishes, which takes it out of the others, or takes it out. */
+export const wish = (kind: keyof Wishes, id: string): void => patch('wishes', (wishes) => {
+  const without = (list: string[]) => list.filter((other) => other !== id);
+  const others = { dock: without(wishes.dock), daily: without(wishes.daily), work: without(wishes.work) };
+  return wishes[kind].includes(id) ? others : { ...others, [kind]: [...others[kind], id] };
+});
 
 /** Says that an app can never be suggested for removal, or that it can. */
 export async function protect(bundleId: string, on: boolean): Promise<void> {

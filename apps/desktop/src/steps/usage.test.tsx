@@ -150,6 +150,19 @@ describe('what the AI read', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 de 4 apps com data');
   });
 
+  test('takes a year in short, and no date that is still to come', async () => {
+    await read();
+    const mail = screen.getByLabelText('Último uso de Mail');
+    fireEvent.change(mail, { target: { value: '0024-11-02' } });
+    // The year is still being typed.
+    expect(mail).toHaveValue('0024-11-02');
+    fireEvent.blur(mail);
+    expect(mail).toHaveValue('2024-11-02');
+    fireEvent.change(mail, { target: { value: '2999-11-02' } });
+    fireEvent.blur(mail);
+    expect(mail).toHaveValue('');
+  });
+
   test('is not asked about again when the person already answered', async () => {
     await show();
     act(() => { patch('usage', { state: 'check', read: READ, marks: { 'com.example.maps': 'yes' } }); });
@@ -198,10 +211,12 @@ describe('the answers', () => {
     expect(get().work).toBe('Escola');
     await userEvent.click(group('Com o que você trabalha?').getByRole('button', { name: 'Incluir app' }));
     await userEvent.type(screen.getByRole('searchbox'), 'ma');
-    // What is already in another answer is not offered again.
-    expect(group('Com o que você trabalha?').queryByRole('button', { name: 'Mail' })).toBeNull();
     await userEvent.click(group('Com o que você trabalha?').getByRole('button', { name: 'Maps' }));
     expect(get().wishes.work).toEqual(['maps']);
+    expect(group('Com o que você trabalha?').queryByRole('button', { name: 'Maps' })).toBeNull();
+    // What is in another answer is offered too, and changes place.
+    await userEvent.click(group('Com o que você trabalha?').getByRole('button', { name: 'Mail' }));
+    expect(get().wishes).toMatchObject({ daily: [], work: ['maps', 'mail'] });
     expect(group('Com o que você trabalha?').getByRole('button', { name: 'Tirar Maps' })).toBeVisible();
   });
 

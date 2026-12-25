@@ -4,7 +4,7 @@ import { AI, fails, FakeService, homeOf, installed, settle } from '../test/fake'
 import { arrive } from './phone';
 import { get, patch, set } from './store';
 import { redraw } from './redraw';
-import { addPictures, answerByHand, correct, mark, protect, readPictures, removePicture, undated, acceptReading } from './usage';
+import { addPictures, answerByHand, correct, mark, morePictures, protect, readPictures, removePicture, undated, acceptReading, wholeDate, wish } from './usage';
 
 vi.mock('./redraw');
 
@@ -145,6 +145,38 @@ describe('what the AI read', () => {
     expect(get().usage.state).toBe('answers');
     expect(undated(get()).map(({ name }) => name)).toEqual(['Maps', 'Chess']);
   });
+});
+
+test('other pictures may take the place of the ones that were read', async () => {
+  set((state) => ({ settings: { ...state.settings, pictures: { longestSide: 1600, most: 1 } } }));
+  await addPictures([picture('one.png')]);
+  await readPictures();
+  morePictures();
+  expect(get().usage).toMatchObject({ state: 'pictures', read: null, pictures: [{ name: 'one.png' }] });
+  removePicture(get().usage.pictures[0]?.id ?? '');
+  await addPictures([picture('two.png')]);
+  expect(get().usage.pictures.map(({ name }) => name)).toEqual(['two.png']);
+
+  // After the answers, the pictures were used and there is nothing left to show.
+  service.answers.setLastUses = [];
+  await readPictures();
+  await acceptReading();
+  morePictures();
+  expect(get().usage).toMatchObject({ state: 'start', pictures: [] });
+});
+
+test('a date is what the person meant, and never one that is still to come', () => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 24, 12), toFake: ['Date'] });
+  expect(['0026-12-24', '2026-12-24', '2025-02-01', '2026-12-25', '0031-01-01', ''].map(wholeDate)).toEqual(['2026-12-24', '2026-12-24', '2025-02-01', null, null, null]);
+  vi.useRealTimers();
+});
+
+test('an app is in one wish at a time', () => {
+  patch('wishes', { dock: ['phone'], daily: ['mail', 'maps'], work: [] });
+  wish('dock', 'mail');
+  expect(get().wishes).toEqual({ dock: ['phone', 'mail'], daily: ['maps'], work: [] });
+  wish('dock', 'mail');
+  expect(get().wishes).toEqual({ dock: ['phone'], daily: ['maps'], work: [] });
 });
 
 test('what the person answered is worth more than what the AI read', async () => {

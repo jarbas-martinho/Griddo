@@ -10,7 +10,7 @@ import { go } from '../state/navigation';
 import { set, useApp, useTexts } from '../state/store';
 import {
   acceptReading, addPictures, answerByHand, correct, mark, morePictures, PICTURE_KINDS, readPictures, removePicture, stopReading, today, undated,
-  wish,
+  wholeDate, wish,
 } from '../state/usage';
 import { AppPick, type Pickable } from './app-pick';
 import { NeedIphone } from './need-iphone';
@@ -181,11 +181,11 @@ function CheckDates() {
           <div className="answer-list">
             {toCheck.map(({ bundleId, name, lastUse }) => (
               <div key={bundleId} className="miss-row">
-                <AppIcon id={bundleId} /><b title={name}>{name}</b>
-                {lastUse?.type === 'never' && <i>{t('d.never')}</i>}
+                <AppIcon id={bundleId} /><span className="miss-name"><b title={name}>{name}</b>{lastUse?.type === 'never' && <i>{t('d.never')}</i>}</span>
                 <input
                   type="date" className="field" aria-label={t('usage.date', { a: name })} max={today()} value={lastUse?.type === 'on' ? lastUse.date : ''}
                   onChange={(event) => { correct(bundleId, event.target.value || null); }}
+                  onBlur={({ target: { value } }) => { if (value) correct(bundleId, wholeDate(value)); }}
                 />
                 <IconButton icon="x" iconSize={13} label={t('usage.noDate', { a: name })} disabled={!lastUse} onClick={() => { correct(bundleId, null); }} />
               </div>
@@ -253,10 +253,10 @@ function Questions() {
   const work = useApp((state) => state.work);
   const dockRoom = useApp(({ home }) => home?.grid.dockCapacity ?? 0);
 
-  const taken = [...wishes.dock, ...wishes.daily, ...wishes.work];
-  const others = Object.values(items).filter(({ id, kind }) => (kind === 'app' || kind === 'webClip') && !taken.includes(id)).map(asPickable);
+  const all = Object.values(items).filter(({ kind }) => kind === 'app' || kind === 'webClip').map(asPickable);
   const picks = (kind: keyof Wishes, label: string, most?: number) => {
     const picked = wishes[kind].flatMap((id) => (items[id] ? [asPickable(items[id])] : []));
+    const others = all.filter(({ id }) => !wishes[kind].includes(id));
     return <AppPick label={label} picked={picked} others={others} most={most} onToggle={(id) => { wish(kind, id); }} />;
   };
 

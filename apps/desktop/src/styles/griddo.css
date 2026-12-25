@@ -107,6 +107,18 @@ img.app-ico { border-radius: 22.4%; }
 .answers .miss-row { --u: 28px; gap: 10px; min-height: 44px; }
 .answers .miss-row > b { font-size: 13.5px; }
 .answers .miss-row > i { color: var(--ink-2); font-size: var(--fs-xs); white-space: nowrap; }
+.miss-name { display: grid; flex: 1; min-width: 0; }
+.miss-name b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.miss-name i { color: var(--ink-2); font-size: var(--fs-xs); }
 .answers .miss-row button:not(.icon-btn) { min-width: 40px; min-height: 28px; font-size: 12.5px; }
 .answers .miss-row .field { width: 142px; height: 32px; padding: 0 9px; font-size: 13px; }
 .answers .miss-row .icon-btn { width: 26px; min-width: 0; padding: 0; background: none; }

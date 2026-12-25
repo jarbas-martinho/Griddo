@@ -6,11 +6,15 @@ interface NoteProps {
   icon?: IconName;
   tone?: 'plain' | 'ok' | 'warn' | 'danger';
   title?: string;
+  /** It tells what came of something that the person asked for, and comes into view by itself. */
+  isAnswer?: boolean;
   children?: ReactNode;
 }
 
-export const Note = ({ icon = 'info', tone = 'plain', title, children }: NoteProps) => (
-  <div className={`note note-${tone}`}>
+const comeIntoView = (note: HTMLElement | null) => { note?.scrollIntoView({ block: 'nearest' }); };
+
+export const Note = ({ icon = 'info', tone = 'plain', title, isAnswer = false, children }: NoteProps) => (
+  <div ref={isAnswer ? comeIntoView : undefined} className={`note note-${tone}`}>
     <Icon name={icon} size={17} />
     <div>{title && <strong>{title}</strong>}{children}</div>
   </div>

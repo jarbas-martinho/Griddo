@@ -141,6 +141,24 @@ test.describe('in the smallest window, a dialog fits with its buttons', () => {
     await griddo.button('g.change').click();
     await fits(griddo.dialog);
   });
+
+  test('and what came of what was asked is in sight, below everything else', async ({ ai, griddo }) => {
+    await griddo.button('g.change').click();
+    const { dialog } = griddo;
+    const key = dialog.getByLabel(griddo.t('key.optional'));
+    await key.fill('wrong-key');
+    await key.press('Enter');
+    await expect(dialog.getByText(griddo.t('fail.ai.wrongKey'))).toBeInViewport({ ratio: 1 });
+    await key.fill(GOOD_KEY);
+    await key.press('Enter');
+    await expect(dialog.getByText(griddo.t('key.ok'))).toBeInViewport({ ratio: 1 });
+    await griddo.button('key.done').click();
+
+    ai.reply = () => ({ nothing: 'useful' });
+    await griddo.button('ai.go').click();
+    await expect(griddo.note('fail.ai.badAnswer')).toBeInViewport({ ratio: 1 });
+    await expect(griddo.button('ai.badRules')).toBeInViewport({ ratio: 1 });
+  });
 });
 
 test('in the smallest window, the last question of a long cleanup shows its warnings, its box and its buttons', async ({ desk, griddo, page }) => {

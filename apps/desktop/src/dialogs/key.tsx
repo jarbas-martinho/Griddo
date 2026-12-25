@@ -191,11 +191,11 @@ export function KeyDialog() {
       )}
       <Models onPick={(model) => void pickModel(model)} />
       {problem && (
-        <Note icon="warning" tone="danger">
+        <Note icon="warning" tone="danger" isAnswer>
           {problem.code === 'ai.unreachable' && !wantsKey ? t('key.hereOff', { a: chosen?.name ?? provider }) : texts.failure(problem)}
         </Note>
       )}
-      {state === 'works' && <Note icon="check" tone="ok">{t(!ready ? 'key.pick' : wantsKey && hasKey ? 'key.ok' : 'key.works')}</Note>}
+      {state === 'works' && <Note icon="check" tone="ok" isAnswer>{t(!ready ? 'key.pick' : wantsKey && hasKey ? 'key.ok' : 'key.works')}</Note>}
     </Dialog>
   );
 }

@@ -97,7 +97,7 @@ function Problem() {
     void suggest();
   };
   return (
-    <Note icon="warning" tone="danger" title={refused ? t('ai.badT', { p: name }) : t('ai.failT')}>
+    <Note icon="warning" tone="danger" title={refused ? t('ai.badT', { p: name }) : t('ai.failT')} isAnswer>
       {refused ? t('ai.badS') : texts.failure(problem)}
       {by === 'ai' && (
         <div className="row">

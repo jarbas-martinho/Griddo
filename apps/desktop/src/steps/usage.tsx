@@ -168,15 +168,18 @@ function Pictures() {
 function CheckDates() {
   const { t } = useTexts();
   const read = useApp(({ usage }) => usage.read);
+  const marks = useApp(({ usage }) => usage.marks);
   if (!read) return null;
   const { apps, unclear } = read;
+  // Who already answered for an app is not asked about its date.
+  const toCheck = apps.filter(({ bundleId }) => !(bundleId in marks));
   const back = <Button kind={apps.length ? 'ghost' : 'line'} size={apps.length ? undefined : 'lg'} onClick={morePictures}>{t('usage.back')}</Button>;
   return (
     <>
       <main className="stage is-scroll">
         <div className="paper answers">
           <div className="answer-list">
-            {apps.map(({ bundleId, name, lastUse }) => (
+            {toCheck.map(({ bundleId, name, lastUse }) => (
               <div key={bundleId} className="miss-row">
                 <AppIcon id={bundleId} /><b title={name}>{name}</b>
                 {lastUse?.type === 'never' && <i>{t('d.never')}</i>}
@@ -191,7 +194,7 @@ function CheckDates() {
         </div>
       </main>
       <Sheet
-        label={t('nav.usage')} title={t('usage.check')} lead={apps.length ? t('usage.checkS', { n: apps.length }) : t('usage.noneRead')}
+        label={t('nav.usage')} title={t('usage.check')} lead={apps.length ? t('usage.checkS', { n: toCheck.length }) : t('usage.noneRead')}
         foot={apps.length ? <><Button kind="ink" size="lg" icon="check" onClick={() => void acceptReading()}>{t('usage.use')}</Button>{back}</> : back}
       >
         {unclear.length > 0 && (

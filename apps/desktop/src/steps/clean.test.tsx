@@ -7,6 +7,7 @@ import { COPY, failure, FakeService, homeOf, installed, settle } from '../test/f
 import { listenToWork } from '../state/work';
 import { arrive } from '../state/phone';
 import { get, patch, set, useApp } from '../state/store';
+import { include } from '../state/clean';
 import { CleanStep } from './clean';
 
 const old = { type: 'on', date: '2020-01-01' } as const;
@@ -41,6 +42,9 @@ async function show(apps = APPS) {
   return render(<Shown />);
 }
 
+/** What has no date only leaves when the person checks it. */
+const checkRadio = () => userEvent.click(screen.getByRole('checkbox', { name: 'Radio' }));
+
 beforeEach(() => {
   service = new FakeService({
     devices: [], stopRemoval: null,
@@ -52,7 +56,7 @@ beforeEach(() => {
 describe('the list', () => {
   test('shows what is idle, with its subject, its size and its last use', async () => {
     await show();
-    expect(title()).toHaveTextContent('3 apps parados há mais de 3 semanas');
+    expect(title()).toHaveTextContent('3 apps para revisar');
     const game = row('Game');
     expect(game.getByText('Jogos')).toBeVisible();
     expect(game.getByText('1 GB')).toBeVisible();
@@ -60,6 +64,39 @@ describe('the list', () => {
     expect(row('Atlas').getByText('Só na Biblioteca')).toBeVisible();
     expect(row('Atlas').getByText('nunca')).toBeVisible();
     expect(screen.queryByText('Mail')).toBeNull();
+  });
+
+  test('talks about weeks only when that is known of all of them', async () => {
+    await show(APPS.filter(({ offloaded }) => !offloaded));
+    expect(title()).toHaveTextContent('2 apps parados há mais de 3 semanas');
+    act(() => { include('com.example.mail'); });
+    expect(title()).toHaveTextContent('3 apps para revisar');
+    // What the person marked keeps its last use, and says who marked it.
+    expect(row('Mail').getByText('marcado por você')).toBeVisible();
+    expect(row('Mail').getByText('hoje')).toBeVisible();
+  });
+
+  test('leaves unchecked what has no date, and says how to give one', async () => {
+    await show(APPS.filter(({ offloaded }) => offloaded));
+    expect(title()).toHaveTextContent('1 app para revisar');
+    expect(screen.getByRole('checkbox', { name: 'Radio' })).not.toBeChecked();
+    expect(screen.getByText('Nada sai sem o seu ok. Marque o que quiser remover.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Revisar/ })).toBeNull();
+    await userEvent.click(button('Mostrar o uso'));
+    expect(get().step).toBe('usage');
+  });
+
+  test('checks what iOS took away all at once, when the person says so', async () => {
+    await show();
+    const all = () => screen.getByRole('checkbox', { name: 'Marcar todos' });
+    const away = screen.getByRole('checkbox', { name: 'Marcar todos os descarregados' });
+    expect(all()).toBePartiallyChecked();
+    await userEvent.click(away);
+    expect(away).toBeChecked();
+    expect(all()).toBeChecked();
+    await userEvent.click(away);
+    expect(away).not.toBeChecked();
+    expect(button('Revisar e remover 2 apps')).toBeEnabled();
   });
 
   test('explains apart what iOS already took away', async () => {
@@ -72,10 +109,10 @@ describe('the list', () => {
 
   test('can lose what the person wants to keep, and the total follows', async () => {
     await show();
-    expect(screen.getByText('1,4 GB')).toBeVisible();
+    expect(screen.getByText('1,3 GB')).toBeVisible();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Game' }));
-    expect(button('Revisar e remover 2 apps')).toBeEnabled();
-    expect(screen.getByText('350 MB')).toBeVisible();
+    expect(button('Revisar e remover 1 app')).toBeEnabled();
+    expect(screen.getByText('300 MB', { selector: '.big-num b' })).toBeVisible();
     expect(screen.getByRole('checkbox', { name: 'Marcar todos' })).toBePartiallyChecked();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Marcar todos' }));
     expect(button('Revisar e remover 3 apps')).toBeEnabled();
@@ -95,7 +132,7 @@ describe('the list', () => {
     await show();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sem uso há mais de' }), '8 semanas');
     expect(service.requests('saveSettings').at(-1)?.settings.cleanup.unusedDays).toBe(56);
-    act(() => { patch('clean', { off: [] }); set(({ settings }) => ({ settings: { ...settings, cleanup: { ...settings.cleanup, unusedDays: 10 } } })); });
+    act(() => { set(({ settings }) => ({ settings: { ...settings, cleanup: { ...settings.cleanup, unusedDays: 10 } } })); });
     expect(screen.getByRole('combobox')).toHaveDisplayValue('10 dias');
   });
 
@@ -104,20 +141,21 @@ describe('the list', () => {
     expect(screen.getByText(/^Banco, há mais de 1 ano/)).toBeVisible();
     await userEvent.click(button('Incluir Bank na lista de remoção'));
     expect(row('Bank').getByText('Protegido, incluído por você')).toBeInTheDocument();
-    expect(button('Revisar e remover 4 apps')).toBeEnabled();
+    expect(row('Bank').queryByText('marcado por você')).toBeNull();
+    expect(button('Revisar e remover 3 apps')).toBeEnabled();
   });
 
   test('shows how much space there would be, when the iPhone tells it', async () => {
     await show();
     expect(screen.queryByRole('img', { name: /Vai liberar/ })).toBeNull();
     act(() => { set({ condition: { batteryPercent: null, totalBytes: 100e9, freeBytes: 30e9 } }); });
-    expect(screen.getByRole('img', { name: 'Vai liberar: 1,4 GB' })).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Vai liberar: 1,3 GB' })).toBeVisible();
   });
 
   test('says that sizes are still coming', async () => {
     await show(APPS.map((app) => ({ ...app, dataBytes: null })));
     act(() => { set({ measuring: true }); });
-    expect(screen.getByText(/Ainda falta medir os dados de 3 apps/)).toBeVisible();
+    expect(screen.getByText(/Ainda falta medir os dados de 2 apps/)).toBeVisible();
   });
 });
 
@@ -157,6 +195,7 @@ describe('the question', () => {
 
   test('needs a second yes, and starts on the way out', async () => {
     await show();
+    await checkRadio();
     const dialog = await open();
     expect(dialog.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
     expect(dialog.getByRole('button', { name: 'Remover 3 apps' })).toBeDisabled();
@@ -177,6 +216,7 @@ describe('the question', () => {
 
   test('warns about protected apps and about the backup', async () => {
     await show();
+    await checkRadio();
     await userEvent.click(button('Incluir Bank na lista de remoção'));
     const dialog = await open();
     expect(dialog.getByText(/Um app é protegido e foi incluído por você: Bank/)).toBeVisible();
@@ -194,6 +234,7 @@ describe('the removal', () => {
   async function start() {
     service.answers.remove = () => new Promise((resolve) => { finish = resolve; });
     await show();
+    await checkRadio();
     await userEvent.click(button(/Revisar e remover/));
     await act(settle);
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('checkbox'));

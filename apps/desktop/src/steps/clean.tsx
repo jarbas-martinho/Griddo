@@ -47,6 +47,8 @@ function Row({ app, most, on, turn }: RowProps) {
   const { bundleId, name, subject, protection, offloaded, lastUse } = app;
   const loose = useApp(({ home }) => home?.library.some((one) => one.bundleId === bundleId) ?? false);
   const marked = useApp(({ usage }) => usage.marks[bundleId] === 'no');
+  // Nothing suggests it: it is here because the person asked. A protected one says so with the shield.
+  const added = app.suggestion === null && !protection;
   const bytes = totalBytes([app]);
   const last = turn === 'removed' ? t('clean.gone')
     : turn === 'stillThere' || turn === 'notTried' ? t('clean.stays')
@@ -57,7 +59,7 @@ function Row({ app, most, on, turn }: RowProps) {
       <span role="cell">{turn ? <TurnMark turn={turn} /> : <Check on={on} label={name} onChange={(yes) => { toggle([bundleId], yes); }} />}</span>
       <span role="cell" className="td-app">
         <AppIcon id={bundleId} />
-        <span className="td-name"><b>{name}{offloaded && <CloudMark />}</b>{loose && !turn && <i>{t('clean.tagLib')}</i>}</span>
+        <span className="td-name"><b>{name}{offloaded && <CloudMark />}</b>{(added || loose) && !turn && <i>{t(added ? 'clean.marked' : 'clean.tagLib')}</i>}</span>
         {protection && <span className="td-prot" title={t('clean.added')}><Icon name="shield-check" weight="fill" size={15} /><span className="sr">{t('clean.added')}</span></span>}
       </span>
       <span role="cell" className="td-cat">{subject}</span>
@@ -240,6 +242,7 @@ function List() {
   const idle = useApp((state) => protectedIdle(state).length > 0);
   const w = Math.round(days / 7);
   const ready = known || apps.length > 0;
+  const allIdle = apps.every(({ idle: why }) => why !== null && why.type !== 'offloaded');
   const skip = <Button kind="ghost" size="lg" onClick={() => { go('screens'); }}>{t('clean.skip')}</Button>;
 
   if (!here || loading || !ready) {
@@ -268,7 +271,7 @@ function List() {
         </div>
       </Paper>
       <Sheet
-        label={t('nav.clean')} title={apps.length ? t('clean.title', { n: apps.length, w }) : t('clean.none')} lead={t(apps.length ? 'clean.sub' : 'clean.noneS')}
+        label={t('nav.clean')} title={apps.length ? t(allIdle ? 'clean.title' : 'clean.titleM', { n: apps.length, w }) : t('clean.none')} lead={t(leaving.length ? 'clean.sub' : apps.length ? 'clean.subNone' : 'clean.noneS')}
         foot={!apps.length ? next(t('clean.next')) : (
           <>
             {leaving.length > 0 && (
@@ -280,6 +283,7 @@ function List() {
       >
         {problem && <Note icon="warning" tone="danger">{texts.failure(problem)}</Note>}
         {apps.length > 0 && <Total apps={leaving} freed={false} />}
+        {!known && <Note icon="clock">{t('clean.nodate')} <button type="button" className="link" onClick={() => { go('usage'); }}>{t('clean.nodateCta')}</button></Note>}
         {!complete && leaving.length > 0 && (
           <Note icon="warning" tone="warn">
             {t('clean.nobackup')} <button type="button" className="link" onClick={() => { go('copy'); }}>{t('clean.nobackupCta')}</button>

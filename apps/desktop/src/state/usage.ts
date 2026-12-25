@@ -86,9 +86,11 @@ const keep = async (uses: Record<string, LastUse | null>) => { set({ apps: await
 
 /** Uses what the AI read, as the person left it. */
 export async function acceptReading(): Promise<void> {
-  const dated = (get().usage.read?.apps ?? []).flatMap(({ bundleId, lastUse }) => (lastUse ? [[bundleId, lastUse] as const] : []));
+  const { read: reading, marks } = get().usage;
+  // What the person answered is worth more than a picture, and a date that was taken out has to go.
+  const dates = (reading?.apps ?? []).filter(({ bundleId }) => !(bundleId in marks));
   try {
-    await keep(Object.fromEntries(dated));
+    await keep(Object.fromEntries(dates.map(({ bundleId, lastUse }) => [bundleId, lastUse])));
     patch('usage', { state: 'answers', pictures: [], problem: null });
   } catch (problem) {
     complain(problem as ServiceError);
@@ -116,6 +118,7 @@ export async function mark(bundleId: string, answer: 'yes' | 'no'): Promise<void
       const others = Object.fromEntries(Object.entries(marks).filter(([id]) => id !== bundleId));
       return { marks: again ? others : { ...others, [bundleId]: answer } };
     });
+    if (answer === 'yes') patch('clean', ({ added }) => ({ added: added.filter((id) => id !== bundleId) }));
   } catch (problem) {
     complain(problem as ServiceError);
   }

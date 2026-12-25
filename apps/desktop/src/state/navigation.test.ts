@@ -60,7 +60,7 @@ describe('going to another step', () => {
     patch('writing', { state: 'done', written: true, job: 'restore' });
     patch('clean', { state: 'done', off: ['one'] });
     go('screens');
-    expect(get()).toMatchObject({ writing: { state: 'review', job: 'apply', written: true }, clean: { state: 'list', off: [] } });
+    expect(get()).toMatchObject({ writing: { state: 'review', job: 'apply', written: true }, clean: { state: 'list', off: ['one'] } });
   });
 
   test('to the copies reads them', async () => {

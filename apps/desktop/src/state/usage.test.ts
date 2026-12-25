@@ -140,10 +140,20 @@ describe('what the AI read', () => {
     correct('com.example.mail', '2026-12-21');
     correct('com.example.maps', null);
     await acceptReading();
-    expect(service.requests('setLastUses')).toEqual([{ type: 'setLastUses', uses: { 'com.example.mail': { type: 'on', date: '2026-12-21' } } }]);
+    // A date that was taken out has to go, also when it was known from before.
+    expect(service.requests('setLastUses')).toEqual([{ type: 'setLastUses', uses: { 'com.example.mail': { type: 'on', date: '2026-12-21' }, 'com.example.maps': null } }]);
     expect(get().usage.state).toBe('answers');
     expect(undated(get()).map(({ name }) => name)).toEqual(['Maps', 'Chess']);
   });
+});
+
+test('what the person answered is worth more than what the AI read', async () => {
+  service.answers.setLastUses = [];
+  await mark('com.example.maps', 'yes');
+  await addPictures([picture('one.png')]);
+  await readPictures();
+  await acceptReading();
+  expect(service.requests('setLastUses').at(-1)?.uses).toEqual({ 'com.example.mail': { type: 'on', date: '2026-12-20' } });
 });
 
 describe('answers by hand', () => {

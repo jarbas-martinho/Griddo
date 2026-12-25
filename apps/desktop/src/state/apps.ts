@@ -1,6 +1,6 @@
 import { ask } from '../service';
 import type { CleanupApp } from '../service/types';
-import { get, set } from './store';
+import { get, patch, set } from './store';
 
 /** Small groups, because the iPhone may take seconds with each one. */
 const GROUP = 8;
@@ -12,7 +12,12 @@ export async function reviewApps(): Promise<void> {
   const device = get().home?.device.id;
   if (device === undefined) return;
   const apps = await ask({ type: 'cleanup' });
-  if (isOpen(device)) set({ apps });
+  if (!isOpen(device)) return;
+  const before = new Map(get().apps?.map(({ bundleId, protection }) => [bundleId, protection]));
+  const now = apps.filter(({ bundleId, protection }) => protection && before.has(bundleId) && before.get(bundleId) !== protection).map(({ bundleId }) => bundleId);
+  set({ apps });
+  // Protecting an app is worth more than having marked it before.
+  if (now.length) patch('clean', ({ added }) => ({ added: added.filter((id) => !now.includes(id)) }));
 }
 
 const busy = () => get().writing.state === 'running' || get().clean.state === 'running';

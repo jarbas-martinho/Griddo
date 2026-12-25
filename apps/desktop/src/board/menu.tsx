@@ -2,7 +2,7 @@ import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useRef } from
 import type { Translator } from '../i18n';
 import { Icon, type IconName } from '../parts/icon';
 import { moveKey } from '../parts/platform';
-import { markForRemoval } from '../state/clean';
+import { include } from '../state/clean';
 import { canSort, moveScreen, moveTo, nameOf, nudge, sortScreen, takeOut, ungroup } from '../state/draft';
 import { find, type Found } from '../state/layout';
 import { toast } from '../state/messages';
@@ -68,7 +68,7 @@ function choices(state: State, texts: Translator): Choice[][] {
   const mark: Choice[] = app ? [{
     icon: 'trash', text: t('scr.m.clean'),
     run: () => {
-      void markForRemoval(app);
+      include(app);
       toast(t('scr.t.toclean', { a: nameOf(only.key) }));
     },
   }] : [];

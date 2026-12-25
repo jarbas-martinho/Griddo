@@ -146,8 +146,18 @@ describe('what the AI read', () => {
     await userEvent.click(button('Tirar a data de Maps'));
     await userEvent.click(button('Usar estas datas'));
     await act(settle);
-    expect(service.requests('setLastUses')).toEqual([{ type: 'setLastUses', uses: { 'com.example.mail': { type: 'on', date: '2026-11-02' } } }]);
+    expect(service.requests('setLastUses')).toEqual([{ type: 'setLastUses', uses: { 'com.example.mail': { type: 'on', date: '2026-11-02' }, 'com.example.maps': null } }]);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 de 4 apps com data');
+  });
+
+  test('is not asked about again when the person already answered', async () => {
+    await show();
+    act(() => { patch('usage', { state: 'check', read: READ, marks: { 'com.example.maps': 'yes' } }); });
+    expect(screen.getByText(/A IA leu 1 app\./)).toBeVisible();
+    expect(screen.queryByLabelText('Último uso de Maps')).toBeNull();
+    act(() => { patch('usage', { marks: { 'com.example.maps': 'yes', 'com.example.mail': 'no' } }); });
+    expect(screen.queryByText(/não achou nenhum app seu/)).toBeNull();
+    expect(button('Usar estas datas')).toBeEnabled();
   });
 
   test('may be nothing', async () => {

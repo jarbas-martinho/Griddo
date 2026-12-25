@@ -5,7 +5,6 @@ import { complain } from './messages';
 import { see } from './phone';
 import { saveSettings } from './settings';
 import { CLEAN, type Clean, type CleanSort, get, patch, set, type State, texts } from './store';
-import { mark } from './usage';
 
 const DAYS = 7;
 
@@ -15,8 +14,14 @@ export const totalBytes = (apps: CleanupApp[]): number => apps.reduce((sum, { ap
 export const suggested = ({ apps, clean: { added } }: State): CleanupApp[] =>
   (apps ?? []).filter(({ bundleId, suggestion }) => suggestion !== null || added.includes(bundleId));
 
+/** Whether there is nothing to say that it is idle. Such an app only leaves when the person checks it. */
+const isGuess = ({ suggestion }: CleanupApp) => suggestion === null || suggestion.type === 'offloaded';
+
 /** What leaves if the person says yes now. */
-export const chosen = (state: State): CleanupApp[] => suggested(state).filter(({ bundleId }) => !state.clean.off.includes(bundleId));
+export const chosen = (state: State): CleanupApp[] => {
+  const { off, added } = state.clean;
+  return suggested(state).filter((app) => added.includes(app.bundleId) || (!isGuess(app) && !off.includes(app.bundleId)));
+};
 
 /** What looks unused but is of a kind that Griddo never suggests. */
 export const protectedIdle = ({ apps, clean: { added } }: State): CleanupApp[] =>
@@ -44,30 +49,22 @@ export const sortBy = (sort: CleanSort): void => patch('clean', (clean) => ({
   sort, down: clean.sort === sort ? !clean.down : sort === 'size' || sort === 'last',
 }));
 
-/** Checks or unchecks some apps. A protected one that is unchecked leaves the list. */
+/** Checks or unchecks some apps. One that Griddo does not suggest leaves the list when it is unchecked. */
 export const toggle = (ids: string[], on: boolean): void => patch('clean', ({ off, added }) => {
-  const protectedOnes = (get().apps ?? []).filter(({ protection }) => protection !== null).map(({ bundleId }) => bundleId);
-  const leaves = (id: string) => !on && ids.includes(id) && protectedOnes.includes(id);
-  const others = off.filter((id) => !ids.includes(id));
-  return { off: on ? others : [...others, ...ids.filter((id) => !leaves(id))], added: added.filter((id) => !leaves(id)) };
+  const others = (list: string[]) => list.filter((id) => !ids.includes(id));
+  if (!on) return { off: [...others(off), ...ids], added: others(added) };
+  const guesses = (get().apps ?? []).filter((app) => isGuess(app) && ids.includes(app.bundleId)).map(({ bundleId }) => bundleId);
+  return { off: others(off), added: [...added.filter((id) => !guesses.includes(id)), ...guesses] };
 });
 
-/** Puts a protected app on the list. Only the person does it. */
+/** Puts on the list an app that Griddo does not suggest. Only the person does it. */
 export const include = (bundleId: string): void => patch('clean', ({ off, added }) => ({
   off: off.filter((id) => id !== bundleId), added: [...added.filter((id) => id !== bundleId), bundleId],
 }));
 
-/** Puts on the list an app that the person no longer wants. */
-export async function markForRemoval(bundleId: string): Promise<void> {
-  if (get().usage.marks[bundleId] !== 'no') await mark(bundleId, 'no');
-  if (get().apps?.some((app) => app.bundleId === bundleId && app.protection !== null)) include(bundleId);
-  else toggle([bundleId], true);
-}
-
-/** Changes how long an app may be idle. The list starts over. */
+/** Changes how long an app may be idle. What the person checked or unchecked stays as it is. */
 export async function setIdleWeeks(weeks: number): Promise<void> {
   const { cleanup } = get().settings;
-  patch('clean', { off: [], added: [] });
   await saveSettings({ cleanup: { ...cleanup, unusedDays: weeks * DAYS } });
 }
 
@@ -116,5 +113,10 @@ export async function stopRemoval(): Promise<void> {
 /** Whether something left this iPhone since it was opened. */
 export const hasCleaned = ({ cleaned, result }: Clean): boolean => cleaned || (result?.apps.some(({ fate }) => fate.type === 'removed') ?? false);
 
-/** Leaves the result behind and goes back to the list. */
-export const finishCleaning = (): void => patch('clean', (clean) => ({ ...CLEAN, sort: clean.sort, down: clean.down, cleaned: hasCleaned(clean) }));
+/** Leaves the result behind and goes back to the list, with what the person chose for the apps that are still there. */
+export const finishCleaning = (): void => patch('clean', (clean) => {
+  const { off, added, sort, down, result } = clean;
+  const gone = (result?.apps ?? []).filter(({ fate }) => fate.type === 'removed').map(({ bundleId }) => bundleId);
+  const left = (list: string[]) => list.filter((id) => !gone.includes(id));
+  return { ...CLEAN, off: left(off), added: left(added), sort, down, cleaned: hasCleaned(clean) };
+});

@@ -82,9 +82,9 @@ export interface Usage {
 export type CleanSort = 'name' | 'subject' | 'size' | 'last';
 
 export interface Clean {
-  /** Suggested, and taken off the list by the person. */
+  /** Unchecked by the person, and never checked again by itself. */
   off: string[];
-  /** Not suggested, and put on the list by the person. */
+  /** Checked by the person without a date to suggest it. */
   added: string[];
   sort: CleanSort;
   down: boolean;

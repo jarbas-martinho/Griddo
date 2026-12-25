@@ -55,6 +55,12 @@ describe('what had to go to another screen for a change to fit', () => {
     expect(movedAlong(layout, layoutOf(['phone'], ['mail', 'maps', 'chess'], ['bank', 'cards']), { type: 'dissolveFolder', folder: 'Play#1' })).toBe(1);
   });
 
+  test('counts what a folder of the dock left on a screen, but not what stays in the dock', () => {
+    const before = layoutOf(['phone', ['Play', 'chess', 'cards', 'dice']], ['mail']);
+    expect(movedAlong(before, layoutOf(['phone', 'chess'], ['mail', 'cards', 'dice']), { type: 'dissolveFolder', folder: 'Play#1' })).toBe(2);
+    expect(movedAlong(before, layoutOf([['Play', 'chess', 'cards', 'dice']], ['mail', 'phone']), move('phone', 0))).toBe(0);
+  });
+
   test('leaves out what the keyboard took to the next screen', () => {
     const nudge = { type: 'nudge', picked: { type: 'item', id: 'maps' }, by: 1 } as const;
     expect(movedAlong(layout, layoutOf(['phone'], ['mail', ['Play', 'chess', 'cards']], ['maps'], ['bank']), nudge)).toBe(1);

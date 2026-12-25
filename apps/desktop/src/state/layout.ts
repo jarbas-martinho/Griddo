@@ -60,9 +60,8 @@ export function movedAlong(before: Layout, after: Layout, change: Edit): number 
   const stays = (entry: Entry) => !moved.includes(keyOf(entry)) && !inside(entry).every((id) => moved.includes(itemKey(id)));
   // A screen that the change leaves empty disappears, and the next ones take its number.
   const left = before.pages.map((entries) => entries.filter(stays)).filter((entries, screen) => entries.length > 0 || screen === to);
-  const homes = new Map<string, Found['place'] | undefined>(
-    left.flatMap((entries, screen) => entries.flatMap((entry) => [keyOf(entry), ...inside(entry).map(itemKey)].map((key) => [key, screen] as const))),
-  );
+  const at = (entries: Entry[], place: Found['place']) => entries.flatMap((entry) => [keyOf(entry), ...inside(entry).map(itemKey)].map((key) => [key, place] as const));
+  const homes = new Map<string, Found['place'] | undefined>([...at(before.dock, 'dock'), ...left.flatMap(at)]);
   const [first = ''] = moved;
   for (const key of moved) homes.set(key, find(after, first)?.place);
   return after.pages.flatMap((entries, screen) => entries.filter((entry) => (homes.get(keyOf(entry)) ?? screen) !== screen)).length;

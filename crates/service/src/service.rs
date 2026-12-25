@@ -224,7 +224,7 @@ impl Service {
 
     fn show(&self, open: &mut Option<Work>, work: Work) -> Home {
         self.set_iphone(Some(work.iphone.clone()));
-        open.insert(work).home()
+        open.insert(work).home(self.language())
     }
 
     /// Closes the iPhone. What was not written is lost.
@@ -244,7 +244,7 @@ impl Service {
         let mut new = Work::read(work.iphone.clone(), &self.copies, reason, now()).await?;
         new.keep_from(work, self.folder_name())?;
         *work = new;
-        Ok(work.home())
+        Ok(work.home(self.language()))
     }
 
     /// The icon of an app or web clip, by the `icon` of the item.
@@ -377,16 +377,17 @@ impl Service {
         let (differences, missing, unexpected) = details
             .map(|details| (details.differences, details.missing, details.unexpected))
             .unwrap_or_default();
+        let language = self.language();
         Ok(Written {
             outcome,
             differences,
-            missing: names_of(&missing, &before, &work),
+            missing: names_of(&missing, &before, &work, language),
             unexpected,
             came_back: report.came_back,
             adjusted: report.adjusted,
             reset: report.reset,
             backup: report.backup,
-            home: work.home(),
+            home: work.home(language),
         })
     }
 
@@ -446,11 +447,11 @@ impl Service {
         let carried = work.carry(copy.layout(), &copy, self.folder_name())?;
         let is_lost = |id: &ItemId| copy.item(id).is_some_and(|item| work.has_lost(item));
         let (gone, away): (Vec<_>, Vec<_>) = carried.gone.into_iter().partition(is_lost);
-        let [gone, away] = [gone, away].map(|ids| names_of(&ids, &copy, work));
+        let names = |ids: Vec<ItemId>| names_of(&ids, &copy, work, self.language());
         Ok(BroughtBack {
             layout: carried.layout,
-            gone,
-            away,
+            gone: names(gone),
+            away: names(away),
             added: carried.added,
         })
     }
@@ -633,10 +634,10 @@ pub(crate) fn now() -> OffsetDateTime {
 }
 
 /// Names of what is not on the screens any more, taken from an older read.
-fn names_of(ids: &[ItemId], read: &Snapshot, work: &Work) -> Vec<String> {
+fn names_of(ids: &[ItemId], read: &Snapshot, work: &Work, language: Language) -> Vec<String> {
     ids.iter()
         .map(|id| match read.item(id) {
-            Some(item) => read.name_of(item, &work.apps),
+            Some(item) => read.name_of(item, &work.apps, language),
             None => id.to_string(),
         })
         .collect()

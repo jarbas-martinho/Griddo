@@ -15,6 +15,7 @@ use griddo_core::{
     raw::RawIconState,
     removal::RemovalPlan,
     snapshot::Snapshot,
+    topics::Language,
     write::Proposal,
 };
 use time::OffsetDateTime;
@@ -157,12 +158,13 @@ impl Work {
         self.draft_view()
     }
 
-    pub(crate) fn home(&self) -> Home {
+    pub(crate) fn home(&self, language: Language) -> Home {
         let snapshot = self.draft.snapshot();
+        let items = snapshot.items();
         Home {
             device: self.device.clone(),
             grid: self.draft.grid().clone(),
-            items: snapshot.items().map(|item| self.item_view(item)).collect(),
+            items: items.map(|item| self.item_view(item, language)).collect(),
             library: self.library(),
             now: self.screens(self.draft.original().clone()),
             draft: self.draft_view(),
@@ -203,18 +205,15 @@ impl Work {
         (coming_back, self.screens(layout))
     }
 
-    pub(crate) fn name_of(&self, item: &Item) -> String {
-        self.draft.snapshot().name_of(item, &self.apps)
-    }
-
-    fn item_view(&self, item: &Item) -> ItemView {
+    fn item_view(&self, item: &Item, language: Language) -> ItemView {
+        let snapshot = self.draft.snapshot();
         let mut apps = self.apps.iter();
         let app = apps.find(|app| item.bundle_id() == Some(&app.bundle_id));
         let owner = item.owners().first().map(String::as_str);
         ItemView {
             id: item.id().clone(),
             kind: item.kind(),
-            name: self.name_of(item),
+            name: snapshot.name_of(item, &self.apps, language),
             size: item.size().clone(),
             span: self.draft.grid().span(item.size()),
             icon: item.icon_identifier().or(owner).map(str::to_owned),

@@ -1,13 +1,13 @@
 //! Reading when each app was last used from pictures of the storage screen.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, slice};
 
 use griddo_core::{cleanup::LastUse, device::InstalledApp, matcher::is_same_name};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use time::{Date, macros::format_description};
 
-use crate::assistant::{AiError, Assistant, Picture, Question, Tokens};
+use crate::assistant::{AiError, Assistant, Picture, Question, Tokens, name_to_send};
 
 /// The last use of an app, as read from a picture.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,8 +89,7 @@ pub async fn read_usage(
 pub fn question(pictures: Vec<Picture>, apps: &[InstalledApp], today: Date) -> Question {
     let mut lines = vec!["# Installed apps\n".to_owned(), "number | name".to_owned()];
     for (number, app) in (1..).zip(apps) {
-        let name = app.name.replace(['\n', '|'], " ");
-        lines.push(format!("{number} | {name}"));
+        lines.push(format!("{number} | {}", sent_name(app)));
     }
     let instructions = include_str!("../prompts/read_usage.md");
     Question {
@@ -116,9 +115,13 @@ pub fn question(pictures: Vec<Picture>, apps: &[InstalledApp], today: Date) -> Q
     }
 }
 
+fn sent_name(app: &InstalledApp) -> String {
+    name_to_send(&app.name, slice::from_ref(&app.bundle_id))
+}
+
 /// A wrong number would pin a date on the wrong app, so the name has to agree with it.
 fn app_of<'a>(line: &Line, apps: &'a [InstalledApp]) -> Option<&'a InstalledApp> {
-    let has_the_name = |app: &&InstalledApp| is_same_name(&app.name, &line.name);
+    let has_the_name = |app: &&InstalledApp| is_same_name(&sent_name(app), &line.name);
     let numbered = apps.get(line.number.wrapping_sub(1)).filter(has_the_name);
     numbered.or_else(|| {
         let mut same = apps.iter().filter(has_the_name);

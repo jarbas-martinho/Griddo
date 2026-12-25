@@ -9,7 +9,9 @@ use crate::{
     error::CoreError,
     item::{self, Item, ItemId},
     layout::{Entry, Folder, FolderId, Layout},
+    names,
     raw::RawIconState,
+    topics::Language,
 };
 
 /// The items of one read and the layout they were in.
@@ -57,8 +59,9 @@ impl Snapshot {
         self.items.values()
     }
 
-    /// The name to show for an item. A widget comes without one, so it gets those of its apps.
-    pub fn name_of(&self, item: &Item, apps: &[InstalledApp]) -> String {
+    /// The name to show for an item. A widget comes without one, so it gets those of its apps. The
+    /// language is for the apps of iOS that are on no screen, which the iPhone does not name.
+    pub fn name_of(&self, item: &Item, apps: &[InstalledApp], language: Language) -> String {
         if !item.kind().is_widget() {
             return item.title().to_owned();
         }
@@ -68,8 +71,8 @@ impl Snapshot {
             let icon = icons.find(|icon| icon.bundle_id() == Some(owner));
             app.map(|app| app.name.as_str())
                 .or(icon.map(Item::title))
-                .or(owner.split('.').next_back())
-                .unwrap_or_default()
+                .or_else(|| names::of_ios_app(owner, language))
+                .unwrap_or_else(|| names::end_of_identifier(owner))
         });
         names.collect::<Vec<_>>().join(", ")
     }

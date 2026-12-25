@@ -3,6 +3,7 @@
 use std::fmt;
 
 use async_trait::async_trait;
+use griddo_core::names::end_of_identifier;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use thiserror::Error;
@@ -217,4 +218,14 @@ impl AiError {
             }
         }
     }
+}
+
+/// A name as it goes to the AI, in a table. An app that came without one is called by its
+/// identifier, which can tell whose the app is, so only the end of it goes.
+pub(crate) fn name_to_send(name: &str, bundle_ids: &[String]) -> String {
+    let whole = name.to_owned();
+    let name = bundle_ids.iter().fold(whole, |name, bundle_id| {
+        name.replace(bundle_id.as_str(), end_of_identifier(bundle_id))
+    });
+    name.replace(['\n', '|'], " ")
 }

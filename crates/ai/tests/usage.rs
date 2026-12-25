@@ -71,6 +71,20 @@ async fn keeps_only_what_is_clear() {
     assert!(question.text.ends_with(list), "{}", question.text);
 }
 
+#[tokio::test]
+async fn sends_only_the_end_of_an_identifier_that_is_all_there_is() {
+    let mut apps = apps();
+    let id = "com.employer.holidays";
+    (apps[0].bundle_id, apps[0].name) = (id.to_owned(), id.to_owned());
+    let assistant = Scripted::new(&json!({ "apps": [line(1, "holidays", "never", "")] }));
+
+    let reading = read_usage(&assistant, Vec::new(), &apps, TODAY).await;
+
+    let sent = assistant.question().text;
+    assert!(sent.contains("1 | holidays"), "{sent}");
+    assert_eq!(reading.unwrap().apps[0].bundle_id, id);
+}
+
 #[test]
 fn accepts_only_pictures_that_every_ai_reads() {
     for good in [

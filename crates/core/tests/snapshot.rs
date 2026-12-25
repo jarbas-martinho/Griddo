@@ -7,15 +7,48 @@ mod common;
 use common::{app, dict, folder, sample, stack, state, text, web_clip, widget};
 use griddo_core::{
     CoreError,
+    device::InstalledApp,
     item::{GridSize, ItemId, ItemKind},
     layout::{Entry, Folder, FolderId, Layout},
     snapshot::Snapshot,
+    topics::Language,
 };
 use plist::Value;
 use pretty_assertions::assert_eq;
 
 fn ids(layout: &Layout) -> Vec<String> {
     layout.item_ids().map(ToString::to_string).collect()
+}
+
+#[test]
+fn a_widget_has_the_names_of_its_apps() {
+    let several = [
+        ("com.apple.reminders", "list"),
+        ("com.example.notes", "note"),
+        ("com.example.Clock", "hour"),
+    ];
+    let snapshot = Snapshot::from_raw(&state(vec![
+        vec![app("com.apple.reminders", "Meus lembretes")],
+        vec![
+            widget("W-1", "com.apple.mobilecal", "month", "small"),
+            stack("W-2", "medium", &several),
+        ],
+    ]));
+    let notes = dict([
+        ("CFBundleIdentifier", text("com.example.notes")),
+        ("CFBundleDisplayName", text("Bloco")),
+    ]);
+    let apps = [InstalledApp::from_attributes(notes.as_dictionary().unwrap()).unwrap()];
+    let name = |id: &str, language| {
+        let item = snapshot.item(&ItemId::new(id)).unwrap();
+        snapshot.name_of(item, &apps, language)
+    };
+
+    // The calendar is on no screen, and the iPhone does not list the apps that it came with.
+    assert_eq!(name("widget:W-1", Language::PtBr), "Calendário");
+    assert_eq!(name("widget:W-1", Language::EnUs), "Calendar");
+    let several = name("stack:W-2", Language::EnUs);
+    assert_eq!(several, "Meus lembretes, Bloco, Clock");
 }
 
 #[test]

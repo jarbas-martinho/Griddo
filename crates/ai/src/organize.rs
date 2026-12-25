@@ -17,7 +17,7 @@ use griddo_core::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::assistant::{AiError, Assistant, Question, Tokens};
+use crate::assistant::{AiError, Assistant, Question, Tokens, name_to_send};
 
 /// What the AI has to know to suggest an arrangement.
 #[derive(Clone, Copy, Debug)]
@@ -188,8 +188,8 @@ fn describe(request: &Request<'_>) -> String {
     ];
     for (number, id) in (1..).zip(&numbers.ids) {
         if let Some(item) = request.snapshot.item(id) {
-            let name = request.snapshot.name_of(item, apps);
-            let name = name.replace(['\n', '|'], " ");
+            let name = request.snapshot.name_of(item, apps, request.language);
+            let name = name_to_send(&name, item.owners());
             let (kind, subject) = (kind_of(item, grid), subject_of(item, apps));
             lines.push(format!("{number} | {name} | {kind} | {subject}"));
         }

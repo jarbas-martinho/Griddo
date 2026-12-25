@@ -85,7 +85,7 @@ impl Home {
     fn drawn(&self, layout: &Layout) -> Vec<String> {
         let name = |id: &ItemId| {
             let item = self.snapshot.item(id).unwrap();
-            self.snapshot.name_of(item, &self.apps)
+            self.snapshot.name_of(item, &self.apps, Language::PtBr)
         };
         let names = |ids: Vec<ItemId>| {
             let names: Vec<String> = ids.iter().map(name).collect();
@@ -280,4 +280,30 @@ async fn sends_no_identifier() {
     for private in ["SIMULATED", "iPhone de", "com.apple", "com.example", "http"] {
         assert!(!sent.contains(private), "{private}");
     }
+}
+
+#[test]
+fn sends_only_the_end_of_an_identifier_that_is_all_there_is() {
+    let icon = |id: &str| json!({ "bundleIdentifier": id, "displayIdentifier": id });
+    let widget = json!({
+        "displayIdentifier": "W-1",
+        "elementType": "widget",
+        "gridSize": "small",
+        "containerBundleIdentifier": "com.employer.phones",
+    });
+    let screens: Plist = serde_json::from_value(json!([
+        [icon("com.employer.Holidays")],
+        [icon("com.employer.phones"), widget],
+    ]))
+    .unwrap();
+    let home = Home {
+        snapshot: Snapshot::from_raw(&RawIconState::from_value(screens).unwrap()),
+        ..Home::small()
+    };
+
+    let question = organize_question(&home.request(""));
+
+    assert!(!question.text.contains("employer"), "{}", question.text);
+    assert!(question.text.contains("1 | Holidays | app"));
+    assert!(question.text.contains("3 | phones | widget"));
 }

@@ -135,10 +135,14 @@ export class Griddo {
     await expect(what).toHaveClass(/is-hole/);
   }
 
-  /** Takes what is in the hand to a place, still without letting go. */
+  /**
+   * Takes what is in the hand to a place, still without letting go. It stops nowhere on the way: on a busy computer that
+   * would be a rest, which opens a gap there and moves the place away. The first of the two moves is the one that leaves a folder.
+   */
   async carryTo(what: Locator, part: Part = 'middle'): Promise<void> {
     const { x, y } = await this.#middleOf(what, part);
-    await this.page.mouse.move(x, y, { steps: 3 });
+    await this.page.mouse.move(x + 1, y);
+    await this.page.mouse.move(x, y);
   }
 
   async letGo(): Promise<void> {

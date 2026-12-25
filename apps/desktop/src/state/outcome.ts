@@ -24,12 +24,16 @@ export function sayOutcome(result: Removed): void {
   say(`${title}. ${lead}`);
 }
 
-/** Says what became of the apps that a removal could not check, once the iPhone is back and its apps were listed again. */
+/** Says what became of the apps that a removal could not check, once the apps of the iPhone were listed again. */
 export function settleRemoval(now: CleanupApp[]): void {
   const { clean: { result }, home, link } = get();
-  if (!result || result.home || link.type !== 'open') return;
-  const fateOf = (id: string): Fate => (now.some(({ bundleId }) => bundleId === id) ? { type: 'stillThere', code: null } : { type: 'removed' });
-  const apps = result.apps.map((app) => (app.fate.type === 'unknown' ? { ...app, fate: fateOf(app.bundleId) } : app));
+  if (!result || link.type !== 'open') return;
+  const unsure = result.apps.filter(({ fate }) => fate.type === 'unknown');
+  const isThere = ({ bundleId }: { bundleId: string }) => now.some((app) => app.bundleId === bundleId);
+  if (result.home && unsure.every(isThere)) return;
+  // Right after the removal, one that is still there may be on its way out. On an iPhone that had to come back, it stayed.
+  const there: Fate = result.home ? { type: 'unknown' } : { type: 'stillThere', code: null };
+  const apps = result.apps.map((app) => (unsure.includes(app) ? { ...app, fate: isThere(app) ? there : { type: 'removed' as const } } : app));
   const settled = { ...result, home, apps };
   patch('clean', { result: settled });
   sayOutcome(settled);

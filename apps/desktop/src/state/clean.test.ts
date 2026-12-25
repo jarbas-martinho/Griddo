@@ -277,6 +277,34 @@ describe('removing', () => {
     go('clean');
     expect(get().clean).toMatchObject({ state: 'list', result: null, cleaned: true });
   });
+
+  test('tells that an app which took long is gone, and not that one which is still there will stay', async () => {
+    const unsure = (name: string) => ({ bundleId: `com.example.${name.toLowerCase()}`, name, fate: { type: 'unknown' } as const });
+    const fates = () => get().clean.result?.apps.map(({ fate }) => fate.type);
+    service.answers.remove = removed({ apps: [unsure('Game'), unsure('Atlas')], stoppedBy: 'device.timeout' });
+    await prepareRemoval();
+    await remove();
+    await settle();
+    expect(fates()).toEqual(['unknown', 'unknown']);
+    expect(get().spoken).toMatch(/^Não deu para conferir o que saiu/);
+    expect(stepDone(get(), 'clean')).toBe(false);
+
+    service.answers.cleanup = APPS.filter(({ name }) => name !== 'Game');
+    set({ spoken: '' });
+    await reviewApps();
+    expect(fates()).toEqual(['removed', 'unknown']);
+    expect(get().spoken).toMatch(/^Não deu para conferir o que saiu/);
+    expect(stepDone(get(), 'clean')).toBe(true);
+
+    // Nothing new, nothing said.
+    set({ spoken: '' });
+    await reviewApps();
+    expect(get().spoken).toBe('');
+    service.answers.cleanup = APPS.filter(({ name }) => name !== 'Game' && name !== 'Atlas');
+    await reviewApps();
+    expect(fates()).toEqual(['removed', 'removed']);
+    expect(get().spoken).toBe('2 apps removidos. A lista do iPhone foi lida de novo e confere.');
+  });
 });
 
 test('the sizes of the data come in small groups, the suggested apps first', async () => {

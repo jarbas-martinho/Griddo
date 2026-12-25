@@ -1,0 +1,25 @@
+name: Idea / Ideia
+description: Something that would make Griddo better. / Algo que melhoraria o Griddo.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do / O que você quer fazer
+      description: The need, before the solution. / A necessidade, antes da solução.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work / Como poderia funcionar
+      description: Optional. / Opcional.
+    validations:
+      required: false
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Personal data / Dados pessoais
+      options:
+        - label: There is no data from a real iPhone here (screenshots, app lists, names, identifiers). / Não há dados de um iPhone real aqui (prints, listas de apps, nomes, identificadores).
+          required: true

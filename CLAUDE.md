@@ -64,7 +64,7 @@ A janela real sai de `npm run tauri -- dev`, em `apps/desktop`. Ela usa o iPhone
 
 ## Convenções
 
-- **Idioma.** Identificadores, comentários e commits em inglês. Documentos em português do Brasil. Os textos da interface nascem em `pt-BR.json` e vão também para `en-US.json`, com as mesmas chaves, em ordem alfabética.
+- **Idioma.** Identificadores, comentários e commits em inglês. Documentos em português do Brasil, menos os que recebem quem chega: `README.md` (com `README.pt-BR.md` ao lado, e os dois mudam juntos) e `CONTRIBUTING.md` são em inglês. Os textos da interface nascem em `pt-BR.json` e vão também para `en-US.json`, com as mesmas chaves, em ordem alfabética.
 - **Travessão** não é pontuação, nem nos textos da interface nem nos documentos.
 - **Comentários** curtos, que dizem o porquê. O código diz o quê.
 - **Rust.** Sem `unsafe` (o compilador recusa). Sem `unwrap` nem `expect` fora dos testes. Uma exceção leva `#[expect(..., reason = "...")]`.

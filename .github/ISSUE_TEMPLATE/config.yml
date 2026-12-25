@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem / Falha de segurança
+    url: https://github.com/jarbas-martinho/griddo/blob/main/docs/SECURITY.md#como-relatar-uma-falha
+    about: Do not describe it in public. / Não a descreva em público.

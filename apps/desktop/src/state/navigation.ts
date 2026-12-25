@@ -9,11 +9,12 @@ import { isUnconfirmed, propose } from './write';
 /** Whether something is being done on the iPhone, which nobody should walk away from. */
 export const isBusy = ({ writing, clean }: State): boolean => writing.state === 'running' || clean.state === 'running';
 
-/** Leaves the review behind. A copy that was not written leaves the draft too. */
+/** Leaves the review behind. A copy that the iPhone did not take leaves the draft too. */
 function leaveReview(): void {
-  const { job, state, undoable, written } = get().writing;
+  const { job, state, undoable, result, written } = get().writing;
+  const taken = state === 'done' && result?.outcome !== 'ignored';
   patch('writing', { ...WRITING, written });
-  if (job === 'restore' && state !== 'done' && undoable) void undo({ big: true });
+  if (job === 'restore' && !taken && undoable) void undo({ big: true });
 }
 
 /** Goes to another step. */

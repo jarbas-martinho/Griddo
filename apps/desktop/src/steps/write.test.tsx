@@ -519,3 +519,25 @@ describe('a copy', () => {
     expect(service.requests('undo')).toHaveLength(1);
   });
 });
+  test('leaves the draft as it was when the iPhone did not take it', async () => {
+    service.answers.write = writtenOf({ outcome: 'ignored', home: homeOf({ draft: draftOf(NEXT, { changed: true, canUndo: true }) }) });
+    await restore();
+    await userEvent.click(button('Restaurar no iPhone'));
+    await act(settle);
+    expect(title()).toHaveTextContent('O iPhone não aceitou a mudança');
+    await userEvent.click(button('Voltar às cópias'));
+    await act(settle);
+    expect(get().step).toBe('copies');
+    expect(service.requests('undo')).toHaveLength(1);
+  });
+
+  test('that the iPhone took keeps its draft when the person leaves', async () => {
+    service.answers.write = writtenOf({ outcome: 'different', aftermath: aftermathOf({ missing: ['Weather'] }), home: homeOf({ draft: draftOf(NEXT, { changed: true, canUndo: true }) }) });
+    await restore();
+    await userEvent.click(button('Restaurar no iPhone'));
+    await act(settle);
+    await userEvent.click(button('Concluir'));
+    await act(settle);
+    expect(service.requests('undo')).toEqual([]);
+  });
+

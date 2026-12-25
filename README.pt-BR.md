@@ -49,7 +49,7 @@ Por rotina, por assunto ou com o mínimo de telas. A sugestão é só um rascunh
 
 ### Limpe os apps parados
 
-O iPhone não conta ao computador quando cada app foi aberto. O Griddo descobre isso nos seus prints de Armazenamento do iPhone, lidos pela IA que você escolher, ou nas suas respostas. Apps que ele reconhece como de banco, senha, documento, saúde, mensagem, foto, vídeo ou nota nunca são sugeridos, e você pode proteger outros.
+O iPhone não conta ao computador quando cada app foi aberto. O Griddo descobre isso nos seus prints de Armazenamento do iPhone, que aparecem na janela conforme você os tira e são lidos pela IA que você escolher, ou nas suas respostas. Apps que ele reconhece como de banco, senha, documento, saúde, mensagem, foto, vídeo ou nota nunca são sugeridos, e você pode proteger outros.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/pt-BR/cleanup-dark.webp">
@@ -85,9 +85,9 @@ O Griddo mexe em um aparelho real, por isso dizemos até onde cada parte foi pro
 
 | Parte | Onde foi testada |
 |---|---|
-| Ler, gravar e restaurar as telas | Um iPhone real com iOS 27.3, no Windows 11, com uma versão anterior do código e sem a janela do programa |
-| A janela do programa, do conectar ao restaurar | Windows, Linux e macOS, por um roteiro automático e com o iPhone simulado |
-| Remover apps e o primeiro "Confiar neste computador?" | Só no iPhone simulado |
+| Ler, gravar e restaurar as telas | Um iPhone real com iOS 27.3, no Windows 11 |
+| A janela do programa, do conectar ao restaurar | Windows, Linux e macOS, por um roteiro automático e com o iPhone simulado. Também usada por uma pessoa no Windows 11, com um iPhone real |
+| Remover apps, pegar os prints pelo cabo e o primeiro "Confiar neste computador?" | Só no iPhone simulado |
 | Sugestão e leitura de prints por IA | Só com servidores que imitam os provedores |
 
 O [planejamento](docs/ROADMAP.md) mostra o que falta para a primeira versão publicada.
@@ -103,7 +103,7 @@ O [planejamento](docs/ROADMAP.md) mostra o que falta para a primeira versão pub
 
 O Griddo não tem servidor nem coleta estatísticas. O que ele lê do iPhone fica no seu computador.
 
-A IA é opcional e fica desligada até você configurar uma. Quando você a usa, os nomes dos apps, a arrumação das telas e os prints que você escolher vão para o provedor escolhido. Dá para ler o texto inteiro de um pedido de sugestão antes de enviar. Os detalhes estão em [docs/SECURITY.md](docs/SECURITY.md).
+A IA é opcional e fica desligada até você configurar uma. Quando você a usa, os nomes dos apps, a arrumação das telas e os prints que você mandar ler vão para o provedor escolhido. Dá para ler o texto inteiro de um pedido de sugestão antes de enviar. Os detalhes estão em [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Como funciona
 

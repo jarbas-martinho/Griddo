@@ -56,6 +56,8 @@ O [servidor de desenvolvimento](API.md#servidor-de-desenvolvimento) guarda tudo 
 | `cable.writeReplySeconds` | segundos | 2 | 1 a 600 | "Avançado" |
 | `pictures.longestSide` | pixels | 1800 | 640 a 4096 | "Avançado" |
 | `pictures.most` | imagens por vez | 10 | 1 a 20 | "Avançado" |
+| `pictures.fromIphone` | booleano | `true` | | "Avançado" |
+| `pictures.lookSeconds` | segundos | 2 | 1 a 60 | "Avançado" |
 | `ai.provider` | `id` do provedor | `"anthropic"` | | Janela da chave |
 | `ai.models` | modelo por provedor | vazio | | Janela da chave |
 | `ai.addresses` | endereço por provedor | vazio | | Janela da chave |
@@ -72,6 +74,7 @@ O que não se vê pelo nome:
 - **`cleanup.unusedDays`** é escolhido em semanas na tela. O arquivo aceita qualquer número de dias.
 - **`protections`** soma à proteção que vem com o Griddo e nunca a diminui. As palavras valem inteiras, sem diferença de acento nem de maiúscula: "inter" não alcança "Pinterest".
 - **`patience`** diz quantas vezes e com que intervalo ler as telas depois de gravar. O mínimo é 2 porque são duas leituras iguais seguidas que mostram que o iPhone terminou.
+- **`pictures.fromIphone`** pega pelo cabo os prints tirados com a etapa "Uso" aberta, e **`pictures.lookSeconds`** é o tempo entre duas buscas. Depois de uma falha, a espera é cinco vezes maior.
 - **`cable.address`** só aceita endereço numérico com porta, como `127.0.0.1:27015`. Vazio usa o lugar de sempre do sistema.
 - **`ai.addresses`** troca o endereço de um provedor. A tela só o oferece para "Outro endereço". Um `http` só vale para este computador ou para a rede de casa.
 - **`ai.effort`** e **`ai.maxOutputTokens`** vão para qualquer provedor. No Claude, o primeiro só vai quando a API diz que o modelo o aceita, e o segundo vai sempre. Nos outros, se um dos dois é recusado, o Griddo pergunta de novo sem esse e vale o padrão do modelo.

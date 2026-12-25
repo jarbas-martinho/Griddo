@@ -48,8 +48,11 @@ Os campos de cada tipo estão em `apps/desktop/src/bindings`, com comentários. 
 | `icon` | `identifier` | `string` | Ícone de um app ou site |
 | `firstScreen` | | `string \| null` | Retrato da primeira tela como o iPhone a desenha agora |
 | `condition` | | `Condition` | Bateria, espaço total e espaço vazio neste momento |
+| `newPicture` | `have` | `PhonePicture \| null` | Um print tirado no iPhone depois que a interface começou a procurar |
 
 `Home` é tudo o que a interface precisa para começar: o aparelho, os limites da grade, os itens, os apps que estão só na Biblioteca de Apps, as telas de agora, o rascunho e a cópia. `copy` vem `null` quando a cópia não pôde ser guardada. `aftermath` só vem quando ninguém viu o fim de uma gravação e a leitura mostra que as telas não são mais as de antes. O conteúdo é o [de `Written`](#gravação-e-cópias).
+
+`newPicture` começa com `have: null`: o que já está nas Fotos fica marcado como antigo e a resposta é `null`. Daí em diante, `have` leva os nomes dos prints que a interface já recebeu, e a resposta é o mais antigo dos que faltam. Um nome fora dessa procura não abre nada, porque o pedido não aceita escolher um arquivo. Sem o começo, como quando outro iPhone é aberto, o primeiro pedido vale como começo. Um print que o iPhone ainda não acabou de guardar fica para o próximo pedido, e uma imagem que não é um print é deixada de lado.
 
 ### Rascunho
 

@@ -17,12 +17,15 @@ Para contar uma falha de segurança, vá direto a [Como relatar uma falha](#como
 | Ícones | Desenhar as telas | Memória | Fechar o programa |
 | Último uso de cada app | Sugerir a limpeza | Memória | Fechar o programa |
 | Prints da tela "Armazenamento do iPhone" | Ler o último uso com a IA | Memória | Fechar o programa |
+| Nomes dos arquivos PNG das Fotos | Saber quais prints são novos | Memória | Fechar o programa |
 | Retrato da primeira tela | Comparar o resultado depois de gravar | Memória | Sair do resultado |
 | O que a pessoa escreve para a IA | Montar a sugestão | Memória | Fechar o programa |
 | Ajustes, com os apps e as palavras que a pessoa protegeu | Repetir as escolhas dela | `settings.json` | A pessoa apagar |
 | Chaves de IA | Falar com o provedor | Cofre de senhas do sistema ou memória | A pessoa remover a chave |
 
 O que fica na memória sobre um iPhone também some quando outro é aberto.
+
+Com a etapa "Uso" aberta, o Griddo olha a lista das Fotos do iPhone para pegar os prints novos. Os arquivos que já estavam lá não são abertos. Dos que chegam depois, ele abre só os PNG e descarta o que não for um print. Nada nas Fotos é criado, mudado ou apagado. Um print pego assim fica na memória, aparece na tela para a pessoa tirar se quiser, e só vai para a IA com o clique em "Ler". Um ajuste em "Avançado" desliga isso, e a demonstração não procura nada.
 
 As cópias não são cifradas. Elas têm o nome do iPhone, os apps e os sites das telas e o que foi escolhido em alguns widgets. O Griddo nunca apaga nem substitui nenhuma. No Linux e no macOS, só a conta da pessoa abre a pasta e os arquivos. No Windows, vale a permissão da pasta de dados da conta. Em uma empresa, nem a pasta nem a chave de IA vão junto quando a pessoa entra em outro computador. A demonstração também deixa cópias ali, de um iPhone inventado. O caminho em cada sistema está em [DEPLOYMENT.md](DEPLOYMENT.md#pastas-e-arquivos).
 

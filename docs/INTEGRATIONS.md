@@ -21,6 +21,7 @@ Pelo serviço, o Griddo usa estas partes do iPhone:
 | `lockdown` | Nome, modelo, versão, bateria, armazenamento, tela bloqueada e confiança |
 | `springboardservices` | Ler e gravar as telas, ler os ícones e o retrato da primeira tela |
 | `installation_proxy` | Listar os apps, medir os dados deles e remover um app |
+| `afc` | Listar as Fotos e ler os prints novos, sem gravar nada |
 
 O registro de confiança é do serviço USB do sistema. No Windows e no macOS, esse serviço é o da Apple, e o app dela usa o mesmo registro. Por isso um computador em que o iPhone já confia não pergunta de novo.
 

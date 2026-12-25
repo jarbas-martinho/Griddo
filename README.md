@@ -49,7 +49,7 @@ By routine, by topic, or with as few screens as possible. A suggestion is only a
 
 ### Clear out idle apps
 
-The iPhone does not tell the computer when an app was last opened. Griddo learns it from your iPhone Storage screenshots, read by the AI you choose, or from your own answers. Apps it recognizes as banking, passwords, documents, health, messages, photos, video or notes are never suggested, and you can protect others.
+The iPhone does not tell the computer when an app was last opened. Griddo learns it from your iPhone Storage screenshots, which show up in the window as you take them and are read by the AI you choose, or from your own answers. Apps it recognizes as banking, passwords, documents, health, messages, photos, video or notes are never suggested, and you can protect others.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/en-US/cleanup-dark.webp">
@@ -85,9 +85,9 @@ Griddo changes a real device, so we say exactly how far each part has been prove
 
 | Part | Where it has been tested |
 |---|---|
-| Read, apply and restore the screens | A real iPhone with iOS 27.3, on Windows 11, with an earlier version of the code and without the app window |
-| The app window, from connecting to restoring | Windows, Linux and macOS, by an automated script with a simulated iPhone |
-| Removing apps, and the first "Trust This Computer?" | Simulated iPhone only |
+| Read, apply and restore the screens | A real iPhone with iOS 27.3, on Windows 11 |
+| The app window, from connecting to restoring | Windows, Linux and macOS, by an automated script with a simulated iPhone. Also used by a person on Windows 11, with a real iPhone |
+| Removing apps, getting screenshots over the cable, and the first "Trust This Computer?" | Simulated iPhone only |
 | AI suggestions and screenshot reading | Only against servers that imitate the providers |
 
 The [roadmap](docs/ROADMAP.md) (in Portuguese) lists what is missing before the first release.
@@ -103,7 +103,7 @@ The [roadmap](docs/ROADMAP.md) (in Portuguese) lists what is missing before the 
 
 There is no Griddo server and no analytics. What Griddo reads from your iPhone stays on your computer.
 
-AI is optional and stays off until you set it up. When you use it, the names of your apps, the layout and any screenshots you pick go to the provider you chose. You can read the full text of a suggestion request before sending it. The details are in [docs/SECURITY.md](docs/SECURITY.md) (in Portuguese).
+AI is optional and stays off until you set it up. When you use it, the names of your apps, the layout and any screenshots you send go to the provider you chose. You can read the full text of a suggestion request before sending it. The details are in [docs/SECURITY.md](docs/SECURITY.md) (in Portuguese).
 
 ## How it works
 

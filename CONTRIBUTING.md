@@ -15,7 +15,7 @@ Snapshots, screenshots, app lists, device names and identifiers are personal dat
 So far Griddo has met one real iPhone, with iOS 27.3. Other models and versions are very welcome. This test **only reads**. It needs [Rust and the system packages](docs/DEPLOYMENT.md#direto-no-computador), and an iPhone that is plugged in, unlocked and already trusts the computer:
 
 ```sh
-cargo test -p griddo-device --test real_iphone -- --ignored --nocapture
+cargo test -p griddo-device --test real_iphone -- --ignored --nocapture reads_everything
 ```
 
 It shows times, counts, the iOS version, the model, the battery and the storage, and no names. Report the iPhone model, the iOS version, your system and whether it passed.

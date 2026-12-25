@@ -174,6 +174,7 @@ O que é enviado, os provedores e as chaves estão em [INTEGRATIONS.md](INTEGRAT
 - **O desenho sobrevive ao cabo.** Quando o mesmo iPhone volta, `connect` traz o desenho para a leitura nova. Se as telas não mudaram, até os passos de desfazer ficam. O desenho mora na memória: ele se perde ao fechar o programa ou abrir outro iPhone.
 - **`Steady` refaz a conexão.** Uma conexão acaba de vez quando o cabo sai. `Steady` abre outra e repete uma vez o que só lê. Gravação e remoção passam direto, sem repetição. Quando os ajustes do cabo mudam, o próximo pedido ao iPhone aberto já sai por uma conexão nova.
 - **Um só `DeviceGateway`.** O gateway real impede que duas mudanças aconteçam ao mesmo tempo, mas só conhece as próprias sessões. Por isso há um por programa, e trocá-lo nos ajustes do cabo espera a mudança em curso terminar.
+- **Os prints chegam por comparação de listas.** `Work` guarda os nomes que já estavam nas Fotos quando a interface começou a procurar, e só o que não está ali pode ser lido. O relógio do iPhone e o do computador não batem, então a hora não serve. A interface pergunta de tempos em tempos (`state/arriving.ts`), porque o iPhone não avisa.
 - **Eventos** (`Event`) contam o andamento de uma gravação ou remoção. Quem se atrasa perde os mais antigos, sem prejuízo: o resultado vem na resposta do pedido.
 
 ## Interface

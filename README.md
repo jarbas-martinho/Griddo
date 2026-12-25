@@ -6,6 +6,8 @@ Organiza as telas do iPhone pelo computador, com o cabo USB. O Griddo lê as tel
 
 *[In English](#in-english)*
 
+![A etapa Telas, com duas telas de um iPhone inventado, a barra de baixo e as formas de pedir uma sugestão](docs/images/telas.webp)
+
 ## O que ele faz
 
 1. **Conectar.** Encontra o iPhone no cabo e diz o que falta: plugar, desbloquear ou confiar no computador.

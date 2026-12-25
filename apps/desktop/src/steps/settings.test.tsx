@@ -215,6 +215,19 @@ describe('what is advanced', () => {
     });
   });
 
+  test('counts one of anything as one', async () => {
+    show({
+      organize: { ...SETTINGS.organize, smallestFolder: 1 }, patience: { reads: 1, waitMs: 1 }, pictures: { longestSide: 1, most: 1 },
+      cable: { ...SETTINGS.cable, detectionSeconds: 1, requestSeconds: 2 }, ai: { ...SETTINGS.ai, maxOutputTokens: 1, timeoutSeconds: 1 },
+    });
+    await userEvent.click(button('Avançado'));
+    const unit = (name: string) => field(name).nextSibling?.textContent;
+    expect([
+      'Menor pasta', 'Leituras até desistir', 'Tempo entre as leituras', 'Maior lado de cada imagem', 'Prints por vez', 'Espera para achar o iPhone', 'Espera por cada resposta',
+      'Tamanho máximo', 'Espera pela resposta',
+    ].map(unit)).toEqual(['app', 'leitura', 'milissegundo', 'pixel', 'print', 'segundo', 'segundos', 'token', 'segundo']);
+  });
+
   test('refuses an address that is not one and keeps the one from before', async () => {
     show();
     await userEvent.click(button('Avançado'));

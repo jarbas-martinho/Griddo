@@ -5,6 +5,7 @@ import { Choice, Switch } from '../parts/choice';
 import { cx } from '../parts/cx';
 import { Icon } from '../parts/icon';
 import { Details, Note, Section } from '../parts/panel';
+import type { TextKey } from '../i18n';
 import { openCopiesFolder, type ServiceError } from '../service';
 import type { AiSettings, CableSettings, Effort, Protection } from '../service/types';
 import { aiPlace } from '../state/ai';
@@ -68,14 +69,17 @@ function Typed({ label, value, unit, className, onSave }: TypedProps) {
   );
 }
 
-interface NumberRowProps { title: string; sub?: string; unit: string; value: number; onSave: (value: number) => void }
+interface NumberRowProps { title: string; sub?: string; unit: TextKey; value: number; onSave: (value: number) => void }
 
 /** A whole number. The Rust side knows the limits and brings back what goes past them. */
-const NumberRow = ({ title, sub, unit, value, onSave }: NumberRowProps) => (
-  <Row title={title} sub={sub}>
-    <Typed className="is-number" label={title} value={value} unit={unit} onSave={(text) => { if (/^\d+$/.test(text)) onSave(Number(text)); }} />
-  </Row>
-);
+function NumberRow({ title, sub, unit, value, onSave }: NumberRowProps) {
+  const { t } = useTexts();
+  return (
+    <Row title={title} sub={sub}>
+      <Typed className="is-number" label={title} value={value} unit={t(unit, { n: value })} onSave={(text) => { if (/^\d+$/.test(text)) onSave(Number(text)); }} />
+    </Row>
+  );
+}
 
 function General() {
   const { t } = useTexts();
@@ -126,7 +130,7 @@ function Suggestions() {
         <Switch label={t('st.keep')} on={organize.keepFolders} onChange={(keepFolders) => void saveSettings({ organize: { ...organize, keepFolders } })} />
       </Row>
       <NumberRow
-        title={t('st.small')} sub={t('st.smallS')} unit={t('st.u.apps')} value={organize.smallestFolder}
+        title={t('st.small')} sub={t('st.smallS')} unit="st.u.apps" value={organize.smallestFolder}
         onSave={(smallestFolder) => void saveSettings({ organize: { ...organize, smallestFolder } })}
       />
     </Section>
@@ -225,7 +229,6 @@ function Copies() {
 function Advanced() {
   const { t } = useTexts();
   const { cable, patience, pictures, ai } = useApp(({ settings }) => settings);
-  const seconds = t('st.u.s');
   const change = (name: keyof AiSettings) => (value: number) => void changeAi({ [name]: value });
   return (
     <section>
@@ -236,20 +239,20 @@ function Advanced() {
             <Typed className="is-address" label={t('st.addr')} value={cable.address} onSave={(address) => void saveSettings({ cable: { ...cable, address } })} />
           </Row>
           {WAITS.map((name) => (
-            <NumberRow key={name} title={t(`st.t.${name}`)} unit={seconds} value={cable[name]} onSave={(value) => void saveSettings({ cable: { ...cable, [name]: value } })} />
+            <NumberRow key={name} title={t(`st.t.${name}`)} unit="st.u.s" value={cable[name]} onSave={(value) => void saveSettings({ cable: { ...cable, [name]: value } })} />
           ))}
         </Section>
         <Section title={t('st.check')}>
-          <NumberRow title={t('st.reads')} unit={t('st.u.reads')} value={patience.reads} onSave={(reads) => void saveSettings({ patience: { ...patience, reads } })} />
-          <NumberRow title={t('st.waitMs')} unit={t('st.u.ms')} value={patience.waitMs} onSave={(waitMs) => void saveSettings({ patience: { ...patience, waitMs } })} />
+          <NumberRow title={t('st.reads')} unit="st.u.reads" value={patience.reads} onSave={(reads) => void saveSettings({ patience: { ...patience, reads } })} />
+          <NumberRow title={t('st.waitMs')} unit="st.u.ms" value={patience.waitMs} onSave={(waitMs) => void saveSettings({ patience: { ...patience, waitMs } })} />
         </Section>
         <Section title={t('st.pics')}>
-          <NumberRow title={t('st.side')} unit={t('st.u.px')} value={pictures.longestSide} onSave={(longestSide) => void saveSettings({ pictures: { ...pictures, longestSide } })} />
-          <NumberRow title={t('st.most')} unit={t('st.u.prints')} value={pictures.most} onSave={(most) => void saveSettings({ pictures: { ...pictures, most } })} />
+          <NumberRow title={t('st.side')} unit="st.u.px" value={pictures.longestSide} onSave={(longestSide) => void saveSettings({ pictures: { ...pictures, longestSide } })} />
+          <NumberRow title={t('st.most')} unit="st.u.prints" value={pictures.most} onSave={(most) => void saveSettings({ pictures: { ...pictures, most } })} />
         </Section>
         <Section title={t('st.answer')}>
-          <NumberRow title={t('st.tokens')} unit={t('st.u.tokens')} value={ai.maxOutputTokens} onSave={change('maxOutputTokens')} />
-          <NumberRow title={t('st.timeout')} unit={seconds} value={ai.timeoutSeconds} onSave={change('timeoutSeconds')} />
+          <NumberRow title={t('st.tokens')} unit="st.u.tokens" value={ai.maxOutputTokens} onSave={change('maxOutputTokens')} />
+          <NumberRow title={t('st.timeout')} unit="st.u.s" value={ai.timeoutSeconds} onSave={change('timeoutSeconds')} />
         </Section>
       </Details>
     </section>

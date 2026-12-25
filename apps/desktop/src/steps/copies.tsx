@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBox } from '../board/box';
+import { isWidget } from '../board/face';
 import { smallFit } from '../board/fit';
 import { ScreensRow } from '../board/mini';
 import { Button } from '../parts/button';
@@ -68,20 +69,25 @@ function Card({ copy, name, original, picked, width, home: { grid } }: CardProps
 }
 
 /** What a copy gives back and what it does not, said before the person decides. */
-function Facts({ look: { gone, added }, copy }: { look: BackupLook; copy: Backup }) {
+function Facts({ look: { same, gone, away, added }, copy }: { look: BackupLook; copy: Backup }) {
   const { t } = useTexts();
   const items = useApp((state) => state.items);
-  const names = added.map((id) => items[id]?.name ?? '').filter(Boolean);
+  const named = added.flatMap((id) => items[id] ?? []).filter(({ name }) => name);
+  const widgets = named.filter(isWidget).map(({ name }) => name);
+  const others = named.filter((item) => !isWidget(item)).map(({ name }) => name);
+  // With nothing to restore, what is left to say is what the iPhone no longer shows.
+  if (same && !gone.length && !away.length) return null;
   return (
     <div className="sent">
-      <b id="cp-yes">{t('cp.yes')}</b>
-      <ul aria-labelledby="cp-yes"><li>{t('cp.yes1')}</li></ul>
+      {!same && <><b id="cp-yes">{t('cp.yes')}</b><ul aria-labelledby="cp-yes"><li>{t('cp.yes1')}</li></ul></>}
       <b id="cp-no">{t('cp.no')}</b>
       <ul aria-labelledby="cp-no" className="no">
         {gone.length > 0 && <li>{t('cp.no1', { n: gone.length, a: some(gone) })}</li>}
-        {names.length > 0 && <li>{t('cp.no2', { n: names.length, a: some(names) })}</li>}
-        {copy.contents.widgets > 0 && <li>{t('cp.no3')}</li>}
-        <li>{t('cp.no4')}</li>
+        {away.length > 0 && <li>{t('cp.no5', { n: away.length, a: some(away) })}</li>}
+        {!same && others.length > 0 && <li>{t('cp.no2', { n: others.length, a: some(others) })}</li>}
+        {!same && widgets.length > 0 && <li>{t('cp.no6', { n: widgets.length, a: some(widgets) })}</li>}
+        {!same && copy.contents.widgets > 0 && <li>{t('cp.no3')}</li>}
+        {!same && <li>{t('cp.no4')}</li>}
       </ul>
     </div>
   );
@@ -148,7 +154,7 @@ function Copies({ home, list, copy }: { home: Home; list: Backup[]; copy: Backup
   const width = box.width > 0 ? Math.min(box.width, SMALL.widest) - SMALL.sides : 0;
   const ids = list.map(({ id }) => id);
   const ready = look !== null && !(look instanceof ServiceError);
-  const same = ready && JSON.stringify(look.screens.layout) === JSON.stringify(home.now.layout);
+  const same = ready && look.same;
   return (
     <>
       <main ref={measure} className="stage is-scroll">
@@ -170,7 +176,7 @@ function Copies({ home, list, copy }: { home: Home; list: Backup[]; copy: Backup
         {!open && <NeedIphone />}
         {look instanceof ServiceError && <Note icon="warning" tone="danger">{failure(look)}</Note>}
         {same && <Note icon="check" tone="ok">{t('cp.same')}</Note>}
-        {ready && !same && <Facts look={look} copy={copy} />}
+        {ready && <Facts look={look} copy={copy} />}
         {view && <Folder path={view.folder} />}
         {view && view.unreadable.length > 0 && <Note icon="warning" tone="warn">{t('cp.bad', { n: view.unreadable.length, a: some(view.unreadable) })}</Note>}
       </Sheet>

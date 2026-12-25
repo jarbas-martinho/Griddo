@@ -9,7 +9,6 @@ import { arrive } from '../state/phone';
 import { get, patch, set } from '../state/store';
 import { CopiesStep } from './copies';
 
-const NOW = layoutOf(['phone'], ['mail', 'maps', ['Play', 'chess', 'cards']], ['bank']);
 const PAST = layoutOf(['phone'], ['maps', 'mail', ['Play', 'chess', 'cards']], ['bank']);
 const copyOf = (id: string, change: Partial<Backup> = {}): Backup => ({ ...COPY, id, ...change });
 const COPIES = [
@@ -85,15 +84,26 @@ describe('the list', () => {
 
 describe('before a restore', () => {
   test('tells what comes back and what does not', async () => {
-    service.answers.lookAtBackup = look({ gone: ['Old game', 'Radio'], added: ['bank'] });
+    service.answers.lookAtBackup = look({ gone: ['Old game', 'Radio'], away: ['Clima'], added: ['bank'] });
     await show();
     await userEvent.click(card(/Antes de gravar/));
     expect(list('Volta')).toEqual(['A ordem dos ícones, pastas e widgets em cada tela']);
     expect(list('Não volta')).toEqual([
       '2 apps já removidos e os dados deles: Old game, Radio',
-      'Um app que não está nesta cópia fica nas telas: Bank',
-      'A configuração de alguns widgets, que podem voltar vazios',
+      'O lugar de um item que não está mais nas telas: Clima',
+      'Um item que não está nesta cópia vai para o fim das telas: Bank',
+      'A configuração dos widgets: cada um continua com a de hoje',
       'Espaços vazios entre os ícones, que a cópia não guarda',
+    ]);
+  });
+
+  test('tells a widget, which stays on its screen, from what goes to the end', async () => {
+    const home = homeOf();
+    service.answers.lookAtBackup = look({ added: ['bank', 'mail'] });
+    await show({ ...home, items: home.items.map((item) => (item.id === 'bank' ? { ...item, kind: 'widget' } : item)) });
+    expect(list('Não volta').slice(0, 2)).toEqual([
+      'Um item que não está nesta cópia vai para o fim das telas: Mail',
+      'Um widget que não está nesta cópia fica na tela em que está hoje: Bank',
     ]);
   });
 
@@ -109,10 +119,30 @@ describe('before a restore', () => {
   });
 
   test('says when the iPhone is already like that', async () => {
-    service.answers.lookAtBackup = look({ screens: viewOf(NOW) });
+    service.answers.lookAtBackup = look({ same: true });
     await show();
     expect(screen.getByText('Os ícones do iPhone já estão na ordem desta cópia.')).toBeVisible();
     expect(button('Restaurar esta cópia')).toBeDisabled();
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  test('leaves to the service what counts as the same, or an empty space above a widget could not be closed', async () => {
+    const home = homeOf();
+    service.answers.lookAtBackup = look({ screens: home.now });
+    await show(home);
+    expect(button('Restaurar esta cópia')).toBeEnabled();
+  });
+
+  test('tells what is missing even when there is nothing to write', async () => {
+    service.answers.lookAtBackup = look({ same: true, gone: ['Radio'], away: ['Clima', 'Agenda'], added: ['bank'] });
+    await show();
+    await userEvent.click(card(/Antes de gravar/));
+    expect(screen.getByText('Os ícones do iPhone já estão na ordem desta cópia.')).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Volta' })).toBeNull();
+    expect(list('Não volta')).toEqual([
+      '1 app já removido e os dados dele: Radio',
+      'O lugar de 2 itens que não estão mais nas telas: Clima, Agenda',
+    ]);
   });
 
   test('says why a copy cannot be read', async () => {

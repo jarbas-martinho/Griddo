@@ -92,10 +92,16 @@ describe('a new copy', () => {
     expect(get().copies.picked).toBe('copy-3');
   });
 
-  test('from a file that is not one says why', async () => {
-    service.answers.importBackup = fails('core.invalidPlist');
+  test.each(['core.invalidPlist', 'core.unexpectedFormat'])('from a file that is not one blames the file, and not the iPhone (%s)', async (code) => {
+    service.answers.importBackup = fails(code);
     await importCopy(new File(['x'], 'photo.png'));
-    expect(get().toast?.text).toContain('formato');
+    expect(get().toast?.text).toBe('Este arquivo não é uma cópia de telas. Escolha um arquivo .plist guardado pelo Griddo.');
+  });
+
+  test('that cannot be kept says why', async () => {
+    service.answers.importBackup = fails('backup.file');
+    await importCopy(new File(['x'], 'screens.plist'));
+    expect(get().toast?.text).toContain('pasta das cópias');
   });
 });
 

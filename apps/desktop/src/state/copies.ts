@@ -35,7 +35,7 @@ export async function openCopies(): Promise<void> {
     const one = view.backups.find(({ id }) => id === picked) ?? view.backups[0];
     if (one) await pickCopy(one.id);
   } catch (problem) {
-    patch('copies', { problem: problem as ServiceError });
+    patch('copies', { view: null, problem: problem as ServiceError });
   }
 }
 
@@ -60,13 +60,18 @@ export async function saveCopy(): Promise<void> {
   }
 }
 
+/** What the core says about screens that it cannot read, which here is about the file and not about the iPhone. */
+const NOT_A_COPY = ['core.invalidPlist', 'core.unexpectedFormat'];
+
 /** Brings a copy that was made by this or by another program. */
 export async function importCopy(file: File): Promise<void> {
   try {
     const copy = await ask({ type: 'importBackup', file: contentOf(await asSource(file)) });
     await welcome(copy, texts().t('cp.brought'));
-  } catch (problem) {
-    complain(problem as ServiceError);
+  } catch (error) {
+    const problem = error as ServiceError;
+    if (NOT_A_COPY.includes(problem.code)) toast(texts().t('cp.notCopy'));
+    else complain(problem);
   }
 }
 

@@ -163,6 +163,8 @@ async fn the_file_never_has_what_is_private() {
     let devices = service.devices().await.unwrap();
     tracing::warn!(target: "idevice::usbmuxd", "a warning of the library");
     tracing::info!(target: "idevice::usbmuxd", "a hint of the library");
+    tracing::warn!(target: "idevice::services::installation_proxy", "a warning of every answer");
+    tracing::error!(target: "idevice::services::installation_proxy", "an error about the apps");
     log::logger().flush();
 
     assert_eq!(devices[0].name.as_deref(), Some(NAME));
@@ -177,10 +179,12 @@ async fn the_file_never_has_what_is_private() {
     }
     assert!(!file.contains(BANK), "{file}");
     assert!(!file.contains("a hint of the library"), "{file}");
+    assert!(!file.contains("a warning of every answer"), "{file}");
     for expected in [
         "[griddo_app] a record of ours",
         "the settings file is damaged",
         "[idevice::usbmuxd] a warning of the library",
+        "[idevice::services::installation_proxy] an error about the apps",
     ] {
         assert!(file.contains(expected), "{expected} is not in {file}");
     }

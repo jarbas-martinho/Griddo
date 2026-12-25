@@ -66,7 +66,7 @@ O log ajuda a entender um erro. São no máximo dois arquivos de até 1 MB, o at
 | Nome dos pedidos que falharam e a hora em que a busca por iPhones deu um resultado diferente | Nomes de apps |
 | Códigos de erro e avisos | Chaves e conteúdo das telas |
 
-Só as partes do próprio Griddo escrevem mensagens comuns. As bibliotecas escrevem apenas avisos e erros, porque a `idevice` põe as chaves de pareamento nos registros de `debug`. O teste `apps/desktop/src-tauri/tests/logs.rs` confere essa regra.
+Só as partes do próprio Griddo escrevem mensagens comuns. As bibliotecas escrevem apenas avisos e erros, porque a `idevice` põe as chaves de pareamento nos registros de `debug`. Da parte dela que lista os apps entram só os erros: ela dá um aviso no fim de cada resposta, mesmo quando tudo deu certo. O teste `apps/desktop/src-tauri/tests/logs.rs` confere essa regra.
 
 ## O que protege o iPhone
 

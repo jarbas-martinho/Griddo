@@ -23,6 +23,10 @@ const OURS: [&str; 6] = [
     "griddo_simulator",
 ];
 
+/// Where `idevice` warns at the end of every answer about the apps, also when all went well. Dozens
+/// of these lines would hide a real warning.
+const NOISY: &str = "idevice::services::installation_proxy";
+
 /// How much our crates tell.
 const LEVEL: LevelFilter = if cfg!(debug_assertions) {
     LevelFilter::Debug
@@ -58,7 +62,8 @@ pub fn builder(level: LevelFilter) -> Builder {
         .max_file_size(LARGEST)
         .rotation_strategy(RotationStrategy::KeepSome(1))
         .timezone_strategy(TimezoneStrategy::UseLocal)
-        .level(LevelFilter::Warn);
+        .level(LevelFilter::Warn)
+        .level_for(NOISY, LevelFilter::Error);
     OURS.into_iter()
         .fold(builder, |builder, ours| builder.level_for(ours, level))
 }

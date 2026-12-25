@@ -86,8 +86,9 @@ O Griddo mexe em um aparelho real, por isso dizemos até onde cada parte foi pro
 | Parte | Onde foi testada |
 |---|---|
 | Ler, gravar e restaurar as telas | Um iPhone real com iOS 27.3, no Windows 11 |
+| Pegar os prints novos pelo cabo | O mesmo iPhone e o mesmo sistema, na janela do programa |
 | A janela do programa, do conectar ao restaurar | Windows, Linux e macOS, por um roteiro automático e com o iPhone simulado. Também usada por uma pessoa no Windows 11, com um iPhone real |
-| Remover apps, pegar os prints pelo cabo e o primeiro "Confiar neste computador?" | Só no iPhone simulado |
+| Remover apps e o primeiro "Confiar neste computador?" | Só no iPhone simulado |
 | Sugestão e leitura de prints por IA | Só com servidores que imitam os provedores |
 
 O [planejamento](docs/ROADMAP.md) mostra o que falta para a primeira versão publicada.

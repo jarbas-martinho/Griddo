@@ -29,7 +29,7 @@ Primeira versão. Ainda não há instalador publicado.
 
 ### O que ainda não foi provado
 
-- A leitura, a gravação e a restauração foram testadas em um iPhone com iOS 27.3 no Windows 11. Nele também foi medido como um print novo aparece nas Fotos, mas a etapa "Uso" ainda não pegou um print de um iPhone real. A remoção de apps e o primeiro "Confiar neste computador?" feito pelo próprio Griddo só foram testados no iPhone simulado.
+- A leitura, a gravação e a restauração foram testadas em um iPhone com iOS 27.3 no Windows 11. Nele, a etapa "Uso" também mostrou sozinha os prints novos, e nenhum antigo. A remoção de apps e o primeiro "Confiar neste computador?" feito pelo próprio Griddo só foram testados no iPhone simulado.
 - A IA só foi testada com servidores que imitam os provedores. Falta uma conversa de verdade com cada um.
 - Nada está assinado: o Windows e o macOS avisam que o programa é de origem desconhecida.
 - Ninguém usou o programa com um leitor de tela. O alto contraste só foi visto no Chromium, que imita o do Windows.

@@ -10,7 +10,7 @@ import type { AiSettings, CableSettings, Effort, Protection } from '../service/t
 import { aiPlace } from '../state/ai';
 import { complain } from '../state/messages';
 import { changeAi, saveSettings } from '../state/settings';
-import { get, set, type State, useApp, useTexts } from '../state/store';
+import { get, set, useApp, useTexts } from '../state/store';
 import { protect } from '../state/usage';
 import { ProtectedApps } from './protected-apps';
 import { WeekPick } from './week-pick';
@@ -98,14 +98,10 @@ function General() {
   );
 }
 
-/** Only Claude is told how much to think and how long an answer may be. The others decide it by themselves. */
-const takesLimits = ({ ai }: State) => ai.providers.find(({ id }) => id === ai.provider)?.protocol === 'anthropic';
-
 function Ai() {
   const { t } = useTexts();
   const ai = useApp((state) => state.ai);
   const settings = useApp((state) => state.settings.ai);
-  const limited = useApp(takesLimits);
   const { name, here } = aiPlace(ai, settings);
   const inUse = [ai.model, here ? t('key.local') : null].filter(Boolean).join('. ');
   const started = ai.ready || ai.hasKey;
@@ -114,11 +110,9 @@ function Ai() {
       <Row title={started ? name : t('st.noKey')} sub={ai.ready ? inUse : t(started ? 'st.noModel' : 'st.aiS')}>
         <Button size="sm" icon="key" onClick={() => { set({ dialog: 'key' }); }}>{t(started ? 'g.change' : 'ai.addKey')}</Button>
       </Row>
-      {limited && (
-        <Row title={t('st.effort')} sub={t('st.effortS')}>
-          <Choice label={t('st.effort')} value={settings.effort} options={EFFORTS.map((effort) => [effort, t(`st.effort.${effort}`)])} onPick={(effort) => void changeAi({ effort })} />
-        </Row>
-      )}
+      <Row title={t('st.effort')} sub={t('st.effortS')}>
+        <Choice label={t('st.effort')} value={settings.effort} options={EFFORTS.map((effort) => [effort, t(`st.effort.${effort}`)])} onPick={(effort) => void changeAi({ effort })} />
+      </Row>
     </Section>
   );
 }
@@ -229,7 +223,6 @@ function Copies() {
 function Advanced() {
   const { t } = useTexts();
   const { cable, patience, pictures, ai } = useApp(({ settings }) => settings);
-  const limited = useApp(takesLimits);
   const seconds = t('st.u.s');
   const change = (name: keyof AiSettings) => (value: number) => void changeAi({ [name]: value });
   return (
@@ -253,7 +246,7 @@ function Advanced() {
           <NumberRow title={t('st.most')} unit={t('st.u.prints')} value={pictures.most} onSave={(most) => void saveSettings({ pictures: { ...pictures, most } })} />
         </Section>
         <Section title={t('st.answer')}>
-          {limited && <NumberRow title={t('st.tokens')} unit={t('st.u.tokens')} value={ai.maxOutputTokens} onSave={change('maxOutputTokens')} />}
+          <NumberRow title={t('st.tokens')} unit={t('st.u.tokens')} value={ai.maxOutputTokens} onSave={change('maxOutputTokens')} />
           <NumberRow title={t('st.timeout')} unit={seconds} value={ai.timeoutSeconds} onSave={change('timeoutSeconds')} />
         </Section>
       </Details>

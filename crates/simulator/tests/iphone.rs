@@ -161,6 +161,24 @@ async fn a_write_brings_back_the_apps_that_were_only_in_the_library() {
     assert_eq!(new.join(", "), library);
 }
 
+#[tokio::test]
+async fn what_comes_back_to_a_full_screen_opens_another() {
+    let iphone = demo();
+    let before = Snapshot::from_raw(&iphone.screens());
+    let mut layout = before.layout().clone();
+    let full = layout.pages.remove(1);
+    assert_eq!(full.len(), 24);
+    layout.pages.push(full.clone());
+
+    let screens = before.compose(&layout).unwrap();
+    write(&iphone, screens).await.unwrap();
+
+    let after = Snapshot::from_raw(&iphone.screens());
+    let sizes: Vec<usize> = after.layout().pages.iter().map(Vec::len).collect();
+    assert_eq!(sizes, [18, 19, 12, 3, 24, 4]);
+    assert_eq!(after.layout().pages[4], full);
+}
+
 /// The names of the fields of a value, in order.
 fn fields(value: &Value) -> Vec<&str> {
     let mut fields: Vec<&str> = value
@@ -299,6 +317,38 @@ async fn fails_in_the_ways_that_it_was_told_to() {
     assert_ne!(slow.read_icon_state().await.unwrap(), screens);
     assert_ne!(slow.read_icon_state().await.unwrap(), screens);
     assert_eq!(slow.read_icon_state().await.unwrap(), screens);
+
+    let (loses, screens) = faulty(Fault::LosesAWidget).await;
+    let widgets = |screens: &RawIconState| {
+        let snapshot = Snapshot::from_raw(screens);
+        let widgets = snapshot.items().filter(|item| item.kind().is_widget());
+        widgets.count()
+    };
+    write(&loses, screens.clone()).await.unwrap();
+    assert_eq!((widgets(&screens), widgets(&loses.screens())), (3, 2));
+}
+
+/// Whatever goes wrong, a real iPhone lists each screen by row and column.
+#[tokio::test]
+async fn puts_the_widgets_first_and_lists_them_where_they_are() {
+    let iphone = settled().await;
+    iphone.add_fault(Fault::PutsWidgetsFirst);
+    let snapshot = Snapshot::from_raw(&iphone.screens());
+    let mut layout = snapshot.layout().clone();
+    let small = layout.pages[0].remove(0);
+    let wide = layout.pages[3].remove(0);
+    let apps = layout.pages[1].split_off(19);
+    let sent = [apps.clone(), vec![small.clone(), wide.clone()]].concat();
+    layout.pages.insert(0, sent);
+
+    write(&iphone, snapshot.compose(&layout).unwrap())
+        .await
+        .unwrap();
+
+    let after = Snapshot::from_raw(&iphone.screens());
+    let (beside, below) = apps.split_at(4);
+    let expected = [&[small], beside, &[wide], below].concat();
+    assert_eq!(after.layout().pages[0], expected);
 }
 
 #[tokio::test]

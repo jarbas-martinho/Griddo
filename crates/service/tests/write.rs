@@ -261,6 +261,19 @@ async fn a_widget_that_the_iphone_puts_elsewhere_on_its_screen_is_told() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_widget_that_left_the_screens_is_told() {
+    let desk = desk_with_a_change().await;
+    desk.iphone.add_fault(Fault::LosesAWidget);
+    let fingerprint = desk.service.propose().await.unwrap().fingerprint;
+
+    let written = desk.service.write(fingerprint).await.unwrap();
+
+    assert_eq!(written.outcome, WriteOutcome::Different);
+    assert_eq!(written.missing, ["Tempo"]);
+    assert_eq!(written.reset, []);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_widget_that_lost_what_was_chosen_in_it_is_told() {
     let desk = desk_with_a_change().await;
     desk.iphone.add_fault(Fault::ResetsWidgets);

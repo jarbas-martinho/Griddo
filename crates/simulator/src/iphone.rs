@@ -47,6 +47,8 @@ pub enum Fault {
     PutsWidgetsFirst,
     /// Forgets what the person chose in each widget on each write.
     ResetsWidgets,
+    /// Leaves the first widget out of the screens on each write.
+    LosesAWidget,
     /// Does not let this app be removed.
     RefusesRemoval(String),
     /// The cable is pulled when this app is about to be removed.
@@ -288,15 +290,18 @@ impl State {
         if self.has(&Fault::ResetsWidgets) {
             screens = screens::with_reset_widgets(&screens);
         }
+        if self.has(&Fault::LosesAWidget) {
+            screens = screens::without_the_first_widget(&screens);
+        }
         if self.has(&Fault::MovesTheLastItem) {
             screens = screens::with_last_item_apart(&screens);
         }
         let library = std::mem::take(&mut self.library);
         screens = screens::with_icons_at_the_end(&screens, library, grid);
-        screens = screens::as_listed(&screens, grid);
         if self.has(&Fault::PutsWidgetsFirst) {
             screens = screens::with_widgets_first(&screens);
         }
+        screens = screens::as_listed(&screens, grid);
         match self.reads_until_shown() {
             0 => self.screens = screens,
             reads => self.pending = Some((screens, reads)),

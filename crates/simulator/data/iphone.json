@@ -164,7 +164,7 @@
       "Carteira"
     ],
     [
-      {"widget": "medium", "of": "Música", "kind": "com.apple.Music.widgets"},
+      {"widget": "medium", "of": "Blocos 3D", "kind": "com.example.blocos3d.placar"},
       "Agenda",
       "Meet",
       "Airbnb",

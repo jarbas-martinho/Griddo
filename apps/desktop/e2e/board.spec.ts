@@ -1,7 +1,7 @@
 import { expect, test } from './support/test';
 
 const SCREEN_4 = [
-  'Música', 'Agenda', 'Meet', 'Airbnb', 'Futebol ao Vivo', 'Ônibus Agora', 'Editor de Vídeo', 'Intranet', 'Notícias da Hora', 'Duolingo', 'Saúde',
+  'Blocos 3D', 'Agenda', 'Meet', 'Airbnb', 'Futebol ao Vivo', 'Ônibus Agora', 'Editor de Vídeo', 'Intranet', 'Notícias da Hora', 'Duolingo', 'Saúde',
   'Padaria do Bairro',
 ];
 const SCREEN_5 = ['Hotel Mar Azul', 'Corrida Livre', 'Música'];
@@ -140,7 +140,7 @@ test('a full dock refuses, and with room it takes an app', async ({ griddo }) =>
 
 test('a widget does not go to the dock', async ({ griddo }) => {
   await griddo.lookAt(4);
-  await griddo.take(griddo.widget('Música'));
+  await griddo.take(griddo.widget('Blocos 3D'));
   await griddo.carryTo(griddo.app('WhatsApp'));
   await expect(griddo.dock).toHaveClass(/is-full/);
   await griddo.letGo();
@@ -180,7 +180,7 @@ test('several picked at once travel together and make a folder', async ({ griddo
   await griddo.carryTo(griddo.app('Agenda'), 'before');
   await griddo.letGo();
   // They keep the order in which they were on the screen, and not the one of the clicks.
-  const wanted = ['Música', 'Meet', 'Duolingo', 'Saúde', ...SCREEN_4.slice(1).filter((name) => !['Meet', 'Duolingo', 'Saúde'].includes(name))];
+  const wanted = ['Blocos 3D', 'Meet', 'Duolingo', 'Saúde', ...SCREEN_4.slice(1).filter((name) => !['Meet', 'Duolingo', 'Saúde'].includes(name))];
   await expect(griddo.names(4)).toHaveText(wanted);
 
   for (const name of ['Duolingo', 'Meet']) await griddo.app(name).click({ modifiers: ['ControlOrMeta'] });

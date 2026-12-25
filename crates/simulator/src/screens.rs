@@ -1,6 +1,6 @@
 //! What an iPhone does to its own screens.
 
-use griddo_core::{check::problems, grid::GridSpec, order, raw::RawIconState, snapshot::Snapshot};
+use griddo_core::{draft::Draft, grid::GridSpec, order, raw::RawIconState, snapshot::Snapshot};
 use plist::{Dictionary, Value};
 
 /// Drops empty screens, folders and folder pages, which an iPhone does not keep.
@@ -38,8 +38,11 @@ pub(crate) fn with_icons_at_the_end(
             last_screen(&mut lists);
             lists
         });
-        let snapshot = Snapshot::from_raw(&together);
-        if !screens.pages().is_empty() && problems(&snapshot, snapshot.layout(), grid).is_empty() {
+        // The core takes a screen that was read as it is, so only the place of the new icon tells.
+        let draft = Draft::new(Snapshot::from_raw(&together), grid.clone());
+        let cells = draft.cells_of(draft.snapshot().layout());
+        let place = cells.last().and_then(|screen| *screen.last()?);
+        if !screens.pages().is_empty() && place.is_some() {
             return together;
         }
         rebuilt(&screens, |mut lists| {
@@ -94,6 +97,22 @@ pub(crate) fn with_reset_widgets(screens: &RawIconState) -> RawIconState {
         }
         lists
     })
+}
+
+/// Takes the first widget, or stack, off the screens.
+pub(crate) fn without_the_first_widget(screens: &RawIconState) -> RawIconState {
+    let screens = rebuilt(screens, |mut lists| {
+        for list in &mut lists {
+            let mut values = list.iter();
+            let first = values.position(|value| value.as_dictionary().is_some_and(is_widget));
+            if let Some(index) = first {
+                list.remove(index);
+                break;
+            }
+        }
+        lists
+    });
+    without_empty_places(&screens)
 }
 
 /// Puts the last thing of the last screen on a new screen.

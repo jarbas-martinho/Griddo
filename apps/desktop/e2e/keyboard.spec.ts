@@ -1,7 +1,7 @@
 import { expect, test } from './support/test';
 
 const SCREEN_4 = [
-  'Música', 'Agenda', 'Meet', 'Airbnb', 'Futebol ao Vivo', 'Ônibus Agora', 'Editor de Vídeo', 'Intranet', 'Notícias da Hora', 'Duolingo', 'Saúde',
+  'Blocos 3D', 'Agenda', 'Meet', 'Airbnb', 'Futebol ao Vivo', 'Ônibus Agora', 'Editor de Vídeo', 'Intranet', 'Notícias da Hora', 'Duolingo', 'Saúde',
   'Padaria do Bairro',
 ];
 
@@ -38,9 +38,9 @@ test('with the key held, the arrows carry the icon, also to the next screen', as
 
 test('a widget moves on too', async ({ griddo }) => {
   await griddo.lookAt(4);
-  await griddo.widget('Música').focus();
+  await griddo.widget('Blocos 3D').focus();
   await griddo.press('ControlOrMeta+ArrowDown');
-  await expect(griddo.names(4).first()).not.toHaveText('Música', { timeout: 1_500 });
+  await expect(griddo.names(4).first()).not.toHaveText('Blocos 3D', { timeout: 1_500 });
 });
 
 test('undo and redo', async ({ griddo }) => {

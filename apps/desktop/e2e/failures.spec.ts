@@ -203,10 +203,10 @@ test.describe('while writing', () => {
   test('widgets that the iPhone puts first', async ({ desk, griddo }) => {
     await griddo.arrange();
     await griddo.lookAt(4);
-    await griddo.take(griddo.widget('Música'));
+    await griddo.take(griddo.widget('Blocos 3D'));
     await griddo.carryTo(griddo.app('Notícias da Hora'), 'after');
     await griddo.letGo();
-    await expect(griddo.names(4).nth(8)).toHaveText('Música');
+    await expect(griddo.names(4).nth(8)).toHaveText('Blocos 3D');
     await griddo.review();
     await expect(griddo.note('w.widget')).toBeVisible();
     await desk.iphone({ faults: ['putsWidgetsFirst'] });

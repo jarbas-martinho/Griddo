@@ -148,6 +148,21 @@ test.describe('while writing', () => {
     expect((await desk.screens()).slice(0, -1)).toEqual(wanted.slice(0, -1));
   });
 
+  test('the cable comes out, and the next read tells what the iPhone did meanwhile', async ({ desk, griddo }) => {
+    await change(griddo);
+    await desk.iphone({ faults: ['losesAWidget', 'dropsAfterWrite'] });
+    await griddo.write();
+    await griddo.titled('w.sentT');
+
+    await desk.iphone({ connected: true, faults: [] });
+    await griddo.button('w.sentCta').click();
+    await griddo.titled('w.difT');
+    await expect(griddo.sheet).toContainText('Tempo');
+    await expect(griddo.note('w.difGoneS')).toBeVisible();
+    await expect(griddo.note('w.cameT', { n: 4 })).toBeVisible();
+    await expect(griddo.button('w.finish')).toBeVisible();
+  });
+
   test('the cable comes out and is back at once', async ({ desk, griddo }) => {
     await change(griddo);
     await desk.iphone({ faults: ['comesBackAfterWrite'] });

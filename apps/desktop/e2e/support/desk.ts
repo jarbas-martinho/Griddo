@@ -7,7 +7,7 @@ type Asked<K extends Kind> = Extract<ServiceRequest, { type: K }>;
 /** The bad days of a made-up iPhone, as `Fault` of crates/simulator has them. */
 export type Fault =
   | 'locked' | 'ignoresWrites' | 'dropsBeforeWrite' | 'dropsAfterWrite' | 'comesBackAfterWrite' | 'losesTheAnswer'
-  | 'renewsWidgets' | 'movesTheLastItem' | 'putsWidgetsFirst' | 'resetsWidgets'
+  | 'renewsWidgets' | 'movesTheLastItem' | 'putsWidgetsFirst' | 'resetsWidgets' | 'losesAWidget'
   | { takesReads: number } | { refusesRemoval: string } | { dropsOnRemoval: string };
 
 interface Happening { connected?: boolean; readiness?: Readiness; delayMs?: number; faults?: Fault[] }

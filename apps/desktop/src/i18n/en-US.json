@@ -640,6 +640,7 @@
   "w.difCta": "See the differences",
   "w.difEnd": "The iPhone placed some things differently, and there’s nothing left to apply.",
   "w.difGone": "Off the screens now: {a}",
+  "w.difGoneS": "If it’s a widget, you can only add it back on the iPhone:",
   "w.difMoved": "{n} {n|item is|items are} not where your draft has {n|it|them}",
   "w.difNew": "{n} {n|item|items} showed up that your draft doesn’t have",
   "w.difS": "The iPhone placed some things differently. Compare and, if you like, apply again.",

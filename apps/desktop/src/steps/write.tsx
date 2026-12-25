@@ -11,14 +11,14 @@ import { Icon, type IconName } from '../parts/icon';
 import { Note, PathLine, Section, Sheet } from '../parts/panel';
 import { CableScene } from '../scene/cable';
 import { type Moment, sceneOf } from '../scene/link';
-import type { Change, Home, ScreensView, Spot, Written } from '../service/types';
+import type { Change, Home, ScreensView, Spot } from '../service/types';
 import { openCopyFromBefore, saveCopy } from '../state/copies';
 import { countApps } from '../state/draft';
 import { useFirstScreen } from '../state/first-screen';
 import { itemKey } from '../state/layout';
 import { go } from '../state/navigation';
 import { type Link, patch, useApp, useTexts } from '../state/store';
-import { AT, cameBack, groupCameBack, isLooking, retry, STEPS, write } from '../state/write';
+import { aftermath, AT, cameBack, groupCameBack, isLooking, retry, STEPS, write } from '../state/write';
 import { NeedIphone } from './need-iphone';
 
 /** The largest icon of the small screens, and what is around them in the two halves of the stage. */
@@ -128,6 +128,8 @@ function Review() {
         {!open && <NeedIphone />}
         {problem && <Note icon="warning" tone="danger">{texts.failure(problem)}</Note>}
         {(arrived === 'none' || arrived === 'part') && <Note icon="warning" tone="warn">{t(arrived === 'none' ? 'w.sentNone' : 'w.sentPart')}</Note>}
+        <Lost />
+        <Reset />
         {proposal && copy && replaces && <Note icon="warning" tone="warn">{t('cp.draft')}</Note>}
         {proposal && proposal.widgets.length > 0 && <Note icon="squares-four">{t('w.widget')}</Note>}
         {home && !problem && (
@@ -171,7 +173,7 @@ function Progress({ at }: { at: number }) {
 function CameBack() {
   const { t } = useTexts();
   const grouped = useApp(({ writing }) => writing.grouped);
-  const n = useApp(({ writing }) => cameBack(writing).length);
+  const n = useApp((state) => cameBack(state).length);
   return (
     <>
       {grouped && <Note icon="stack">{t('w.hideFS')} <PathLine text={t('w.hideF')} /></Note>}
@@ -202,13 +204,21 @@ function LookAtIt() {
   );
 }
 
-/** What the iPhone did to the widgets that only the person can put right. */
-function Widgets() {
+/** What is no longer on the screens. A widget among it can only be put back by the person. */
+function Lost() {
+  const { t } = useTexts();
+  const missing = useApp(aftermath)?.missing ?? [];
+  return missing.length > 0 && (
+    <Note icon="warning" tone="warn" title={t('w.difGone', { a: missing.join(', ') })}>{t('w.difGoneS')} <PathLine text={t('hp.2p')} /></Note>
+  );
+}
+
+/** The widgets that forgot what the person had chosen in them, which only the person can choose again. */
+function Reset() {
   const { t } = useTexts();
   const items = useApp((state) => state.items);
-  const some = useApp(({ writing }) => Boolean(writing.proposal?.widgets.length));
-  const reset = useApp(({ writing }) => writing.result)?.aftermath.reset ?? [];
-  if (!reset.length) return some && <Note icon="squares-four">{t('w.widget')}</Note>;
+  const reset = useApp(aftermath)?.reset ?? [];
+  if (!reset.length) return null;
   const names = reset.map((id) => items[id]?.name ?? '').filter(Boolean);
   return (
     <Note icon="warning" tone="warn" title={t('w.resetT', { n: reset.length })}>
@@ -218,16 +228,17 @@ function Widgets() {
 }
 
 /** What the iPhone did by itself while it took the screens. */
-function Aftermath() {
+function ByItself() {
   const { t } = useTexts();
-  const adjusted = useApp(({ writing }) => writing.result)?.aftermath.adjusted ?? [];
+  const some = useApp(({ writing }) => Boolean(writing.proposal?.widgets.length));
+  const { adjusted = [], reset = [] } = useApp(aftermath) ?? {};
   return (
     <>
       <CameBack />
       {adjusted.length > 0 && (
         <Note icon="squares-four" title={t('w.adjT')}>{t('w.adjS', { a: adjusted.map((screen) => t('g.screen', { n: screen + 1 })).join(', ') })}</Note>
       )}
-      <Widgets />
+      {some && !reset.length ? <Note icon="squares-four">{t('w.widget')}</Note> : <Reset />}
     </>
   );
 }
@@ -252,14 +263,14 @@ function Done() {
   return (
     <Sheet label={t('nav.write')} title={t(copy ? 'cp.rDone' : 'w.doneT')} lead={t(copy ? 'cp.rDoneS' : 'w.doneS')} foot={<>{finish(t('w.finish'))}<Undo /></>}>
       <Progress at={STEPS.length} />
-      <Aftermath />
+      <ByItself />
       {!copy && <LookAtIt />}
     </Sheet>
   );
 }
 
 /** The iPhone took the screens and arranged some of it in its own way. */
-function Different({ result: { differences, aftermath: { missing, unexpected } } }: { result: Written }) {
+function Different({ differences, unexpected }: { differences: Change[]; unexpected: string[] }) {
   const { t } = useTexts();
   /** What the iPhone left out is not in the draft anymore, and then there is nothing to compare. */
   const again = useApp(({ home }) => home?.draft.changed ?? false);
@@ -274,12 +285,14 @@ function Different({ result: { differences, aftermath: { missing, unexpected } }
         </>
       )}
     >
-      <ul className="deltas">
-        {differences.length > 0 && <li><Icon name="swap" size={17} /><span>{t('w.difMoved', { n: differences.length })}</span></li>}
-        {missing.length > 0 && <li><Icon name="minus-circle" size={17} /><span>{t('w.difGone', { a: missing.join(', ') })}</span></li>}
-        {unexpected.length > 0 && <li><Icon name="plus" size={17} /><span>{t('w.difNew', { n: unexpected.length })}</span></li>}
-      </ul>
-      <Aftermath />
+      <Lost />
+      {differences.length + unexpected.length > 0 && (
+        <ul className="deltas">
+          {differences.length > 0 && <li><Icon name="swap" size={17} /><span>{t('w.difMoved', { n: differences.length })}</span></li>}
+          {unexpected.length > 0 && <li><Icon name="plus" size={17} /><span>{t('w.difNew', { n: unexpected.length })}</span></li>}
+        </ul>
+      )}
+      <ByItself />
     </Sheet>
   );
 }
@@ -342,6 +355,8 @@ function Work() {
   const at = step ? AT[step.type] : 0;
   const running = state === 'running';
   const looking = useApp(isLooking);
+  const { missing = [], unexpected = [] } = useApp(aftermath) ?? {};
+  const different = result ? result.outcome === 'different' : missing.length + unexpected.length > 0;
   const arriving = running ? at >= AT.writing : state === 'done' && (result?.outcome === 'done' || arrived === 'all');
   const { done, phone } = running ? AT_WORK : link.type === 'open' && problem?.code === 'device.locked' ? LOCKED : sceneOf(link);
   return (
@@ -355,7 +370,7 @@ function Work() {
         </Sheet>
       )}
       {state === 'failed' && <Failed ignored={false} />}
-      {state === 'done' && (result?.outcome === 'different' ? <Different result={result} /> : result?.outcome === 'ignored' ? <Failed ignored /> : <Done />)}
+      {state === 'done' && (different ? <Different differences={result?.differences ?? []} unexpected={unexpected} /> : result?.outcome === 'ignored' ? <Failed ignored /> : <Done />)}
     </>
   );
 }

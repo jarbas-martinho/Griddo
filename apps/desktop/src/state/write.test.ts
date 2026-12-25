@@ -178,14 +178,28 @@ describe('after the iPhone stopped answering with the screens on their way', () 
 
   test('tells that only part of them arrived', async () => {
     service.answers.propose = { ...proposal, fingerprint: 'yes-2' };
+    service.answers.refresh = homeOf({ aftermath: aftermathOf() });
     await retry();
     expect(service.requests('write')).toHaveLength(1);
     expect(get().writing).toMatchObject({ state: 'review', proposal: { fingerprint: 'yes-2' }, arrived: 'part' });
     expect(get().spoken).toBe(texts().t('w.sentPart'));
   });
 
+  test('goes by what the iPhone has, also when what is left to write is something else', async () => {
+    service.answers.propose = { ...proposal, fingerprint: 'yes-2' };
+    await retry();
+    expect(get().writing).toMatchObject({ state: 'review', arrived: 'none' });
+  });
+
+  test('does not say that they arrived when there is nothing to write for another reason', async () => {
+    service.answers.propose = fails('write.nothingChanged');
+    await retry();
+    expect(get().writing).toMatchObject({ state: 'done', arrived: null });
+  });
+
   test('tells that they arrived, and still knows the way back', async () => {
     service.answers.propose = fails('write.nothingChanged');
+    service.answers.refresh = homeOf({ aftermath: aftermathOf() });
     await retry();
     expect(get().writing).toMatchObject({ state: 'done', written: true, arrived: 'all', proposal, before: COPY.id });
   });
@@ -204,6 +218,7 @@ describe('after the iPhone stopped answering with the screens on their way', () 
     await settle();
     expect(get().writing).toMatchObject({ state: 'failed', problem: { code: 'write.unconfirmed' }, proposal, before: COPY.id });
     service.answers.propose = fails('write.nothingChanged');
+    service.answers.refresh = homeOf({ aftermath: aftermathOf() });
     await retry();
     expect(get().writing).toMatchObject({ state: 'done', written: true, arrived: 'all', proposal });
     expect(service.requests('write')).toHaveLength(1);
@@ -238,21 +253,20 @@ test('screens that the iPhone took too long to show were written too', async () 
   await propose();
   await write();
   service.answers.propose = fails('write.nothingChanged');
+  service.answers.refresh = homeOf({ aftermath: aftermathOf() });
   await retry();
   expect(get().writing).toMatchObject({ state: 'done', written: true, arrived: 'all' });
 });
 
-test('without an answer, the apps that came back are the ones that had to come', async () => {
-  const [wine] = homeOf({}, layoutOf(['wine'])).items;
-  if (!wine) throw new Error('there is no app');
-  service.answers.propose = { ...proposal, comingBack: [wine] };
+test('without an answer, the apps that came back are the ones that the next read shows', async () => {
   service.answers.write = fails('write.unconfirmed');
   await propose();
   await write();
-  expect(cameBack(get().writing)).toEqual([]);
+  expect(cameBack(get())).toEqual([]);
   service.answers.propose = fails('write.nothingChanged');
+  service.answers.refresh = homeOf({ aftermath: aftermathOf({ cameBack: ['wine'] }) });
   await retry();
-  expect(cameBack(get().writing)).toEqual(['wine']);
+  expect(cameBack(get())).toEqual(['wine']);
 });
 
 test('the apps that came back can go to a folder, which waits for another yes', async () => {

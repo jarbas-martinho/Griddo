@@ -1,5 +1,5 @@
 import { ask, type ServiceError } from '../service';
-import type { ProposalView, WriteStep } from '../service/types';
+import type { Aftermath, ProposalView, WriteStep } from '../service/types';
 import { resumeMeasuring } from './apps';
 import { edit, inTurn } from './draft';
 import { complain, say } from './messages';
@@ -88,7 +88,7 @@ export async function write(): Promise<void> {
  * what is left to write waits for another yes.
  */
 export async function retry(): Promise<void> {
-  const { proposal: approved, problem: before, result } = get().writing;
+  const { proposal: approved, problem: before } = get().writing;
   const unsure = before?.code === UNSURE;
   patch('writing', { state: 'running', step: { type: 'reading' }, problem: unsure ? before : null });
   try {
@@ -99,27 +99,32 @@ export async function retry(): Promise<void> {
     return;
   }
   const { proposal, problem } = await compare();
+  /** Something of what was sent is there, whatever is left to write. */
+  const came = Boolean(get().home?.aftermath);
   const same = proposal !== null && proposal.fingerprint === approved?.fingerprint;
   if (same && !unsure) {
     await send(proposal);
   } else if (proposal ?? problem) {
-    // After another change to the draft, what is left to write does not tell what arrived.
-    const arrived = !unsure || problem || !approved ? null : same ? 'none' : 'part';
+    // After another change to the draft, what is left to write is not what was sent.
+    const arrived = !unsure || problem || !approved ? null : came ? 'part' : 'none';
     patch('writing', { state: 'review', step: null, proposal, problem, result: null, arrived });
     if (arrived) say(texts().t(arrived === 'none' ? 'w.sentNone' : 'w.sentPart'));
   } else {
     // The iPhone may also take longer to show the new screens than Griddo waits for them.
-    patch('writing', { state: 'done', step: null, proposal: approved, problem: null, result: null, arrived: unsure || result ? 'all' : null, written: true });
+    patch('writing', { state: 'done', step: null, proposal: approved, problem: null, result: null, arrived: came ? 'all' : null, written: true });
   }
 }
 
-/** The apps that a write took out of the App Library: the ones that the iPhone told, or the ones that had to come. */
-export const cameBack = ({ result, arrived, proposal }: Writing): string[] =>
-  result?.aftermath.cameBack ?? (arrived === 'all' ? (proposal?.comingBack ?? []).map(({ id }) => id) : []);
+/** What the iPhone did by itself with the last screens that it got: told by the write, or by the next read when nobody saw its end. */
+export const aftermath = ({ writing: { result }, home }: State): Aftermath | null => result?.aftermath ?? home?.aftermath ?? null;
+
+const NONE: string[] = [];
+/** The apps that a write took out of the App Library. */
+export const cameBack = (state: State): string[] => aftermath(state)?.cameBack ?? NONE;
 
 /** Puts in a folder the apps that came back from the App Library. It is one more change, which needs its own yes. */
 export async function groupCameBack(): Promise<void> {
-  const items = cameBack(get().writing);
+  const items = cameBack(get());
   if (!items.length || !await edit({ type: 'createFolder', name: texts().t('w.backF'), items })) return;
   patch('writing', { grouped: true });
   await propose();

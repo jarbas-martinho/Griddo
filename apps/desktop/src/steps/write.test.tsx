@@ -363,8 +363,9 @@ describe('a write that did not go well', () => {
     await apply();
     expect(title()).toHaveTextContent('Gravado, com diferenças');
     expect(screen.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
-      '1 item ficou fora do lugar do desenho', 'Fora das telas agora: Weather', '1 item apareceu sem estar no desenho',
+      '1 item ficou fora do lugar do desenho', '1 item apareceu sem estar no desenho',
     ]);
+    expect(screen.getByText('Fora das telas agora: Weather')).toBeVisible();
     expect(screen.getByText('1 app voltou da Biblioteca')).toBeVisible();
     expect(screen.getByText(/Alguns widgets podem ficar em branco/)).toBeVisible();
     expect(button('Restaurar as telas de antes')).toBeVisible();
@@ -430,7 +431,7 @@ describe('a write that did not go well', () => {
 
   describe('and may have arrived', () => {
     async function unsure() {
-      service.answers.propose = proposalOf({ comingBack: [back('wine')], widgets: ['widget:1'] });
+      service.answers.propose = proposalOf({ widgets: ['mail'] });
       service.answers.write = fails('write.unconfirmed');
       await show();
       await apply();
@@ -462,11 +463,36 @@ describe('a write that did not go well', () => {
     test('is told as written when the screens are there', async () => {
       await unsure();
       service.answers.propose = fails('write.nothingChanged');
+      service.answers.refresh = homeOf({ aftermath: aftermathOf({ cameBack: ['maps'] }) });
       await lookAndCompare();
       expect(title()).toHaveTextContent('Gravado e conferido');
       expect(screen.getByText('1 app voltou da Biblioteca')).toBeVisible();
       expect(screen.getByText(/Alguns widgets podem ficar em branco/)).toBeVisible();
       expect(button('Restaurar as telas de antes')).toBeVisible();
+    });
+
+    test('names what is gone, which nothing that is left to write brings back', async () => {
+      await unsure();
+      service.answers.propose = fails('write.nothingChanged');
+      service.answers.refresh = homeOf({ aftermath: aftermathOf({ missing: ['Tempo'], reset: ['mail'], adjusted: [0] }) });
+      await lookAndCompare();
+      expect(title()).toHaveTextContent('Gravado, com diferenças');
+      expect(screen.getByText('Fora das telas agora: Tempo')).toBeVisible();
+      expect(screen.getByText(/só dá para colocar de novo no iPhone/)).toBeVisible();
+      expect(screen.getByText('1 widget voltou ao padrão')).toBeVisible();
+      expect(screen.getByText('O iPhone mudou o lugar de widgets')).toBeVisible();
+      expect(button('Concluir')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Ver as diferenças' })).toBeNull();
+    });
+
+    test('names it in the review too when there is still something to write', async () => {
+      await unsure();
+      service.answers.propose = proposalOf({ fingerprint: 'yes-2', widgets: ['mail'] });
+      service.answers.refresh = homeOf({ aftermath: aftermathOf({ missing: ['Tempo'], reset: ['mail'] }) });
+      await lookAndCompare();
+      expect(title()).toHaveTextContent('Confira antes de gravar');
+      expect(screen.getByText('Fora das telas agora: Tempo')).toBeVisible();
+      expect(screen.getByText('1 widget voltou ao padrão')).toBeVisible();
     });
 
     test('waits for another yes when the screens are not there', async () => {
@@ -484,6 +510,7 @@ describe('a write that did not go well', () => {
     test('says when only a part of the screens is there', async () => {
       await unsure();
       service.answers.propose = proposalOf({ fingerprint: 'yes-2' });
+      service.answers.refresh = homeOf({ aftermath: aftermathOf() });
       await lookAndCompare();
       expect(service.requests('write')).toHaveLength(1);
       expect(screen.getByText(/não estão como antes nem como você pediu/)).toBeVisible();

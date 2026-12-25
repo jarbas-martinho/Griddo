@@ -2,9 +2,9 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). O número é escrito uma vez, em `Cargo.toml`: a janela, os instaladores e a tela de ajustes mostram o mesmo valor. `node scripts/check-versions.mjs` confere se ele é o mais novo desta lista.
 
-## [0.1.0] - 2026-12-24
+## [0.1.0] - 2026-12-25
 
-Primeira versão. Ainda não há instalador publicado.
+Primeira versão, publicada como teste. Os instaladores estão na [página de versões](https://github.com/jarbas-martinho/Griddo/releases).
 
 ### O que ela faz
 

@@ -18,14 +18,14 @@
 
 [English](README.md) · **Português (Brasil)**
 
-[Recursos](#recursos) · [Experimentar](#experimentar-sem-iphone) · [O que já foi testado](#o-que-já-foi-testado) · [Privacidade](#privacidade) · [Contribuir](#contribuir)
+[Recursos](#recursos) · [Baixar](#baixar) · [Experimentar](#experimentar-sem-iphone) · [O que já foi testado](#o-que-já-foi-testado) · [Privacidade](#privacidade) · [Contribuir](#contribuir)
 
 <img src="docs/images/pt-BR/demo.webp" alt="O Griddo em uso com um iPhone inventado: um ícone é arrastado para outro lugar, uma sugestão junta os apps em pastas, as mudanças são revisadas e depois gravadas" width="880">
 
 </div>
 
 > [!NOTE]
-> O Griddo está em desenvolvimento e ainda não tem instalador para baixar. Você pode [experimentar no navegador](#experimentar-sem-iphone), com um iPhone inventado, ou [montar o programa](docs/DEPLOYMENT.md) e usar o seu.
+> O Griddo é uma versão de teste. Você pode [baixar](#baixar) e usar o seu iPhone, ou [experimentar no navegador](#experimentar-sem-iphone), com um iPhone inventado. Antes de começar, veja [o que já foi testado](#o-que-já-foi-testado).
 
 Mover dezenas de ícones com um dedo, uma tela por vez, é demorado. O Griddo põe todas as telas do iPhone lado a lado em um monitor grande. Arraste cada coisa para o lugar que quiser, ou peça uma sugestão e ajuste. Depois, revise o resultado e grave pelo cabo.
 
@@ -65,6 +65,18 @@ As telas de hoje e as novas, lado a lado, com a lista do que muda. O iPhone só 
   <img src="docs/images/pt-BR/review-light.webp" alt="A revisão, com as telas de hoje, como elas vão ficar e a lista do que muda" width="880">
 </picture>
 
+## Baixar
+
+Pegue o instalador na [página de versões](https://github.com/jarbas-martinho/Griddo/releases). **Antes, faça um backup completo do iPhone.**
+
+| Sistema | Arquivo | O que mais é preciso |
+|---|---|---|
+| Windows (x64) | `.exe` ou `.msi` | O app "Dispositivos Apple", da Microsoft Store, aberto ao menos uma vez |
+| Linux (x64) | `.deb`, `.rpm` ou `.AppImage` | `usbmuxd`, que o `.deb` e o `.rpm` já trazem |
+| macOS 13.3 ou mais novo | `.dmg`, um para Apple Silicon e outro para Intel | Nada |
+
+Os instaladores ainda não são assinados, então o Windows e o macOS avisam que a origem é desconhecida. Cada versão traz um `SHA256SUMS.txt` para conferir o arquivo. Os detalhes estão em [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Experimentar sem iPhone
 
 Você só precisa do [Docker](https://docs.docker.com/get-started/get-docker/):
@@ -77,7 +89,7 @@ docker compose up --build
 
 Abra http://127.0.0.1:5173. Os iPhones dali são inventados: pode mover, remover e quebrar à vontade.
 
-Para usar o seu iPhone, monte o programa seguindo [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). **Antes, faça um backup completo do iPhone.**
+Para montar o programa por conta própria, siga [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## O que já foi testado
 
@@ -91,7 +103,7 @@ O Griddo mexe em um aparelho real, por isso dizemos até onde cada parte foi pro
 | Remover apps e o primeiro "Confiar neste computador?" | Só no iPhone simulado |
 | Sugestão e leitura de prints por IA | ChatGPT (OpenAI), por uma pessoa com a própria chave. Os outros provedores, só com servidores que os imitam |
 
-O [planejamento](docs/ROADMAP.md) mostra o que falta para a primeira versão publicada.
+O [planejamento](docs/ROADMAP.md) mostra o que falta para ele deixar de ser uma versão de teste.
 
 ## Bom saber
 

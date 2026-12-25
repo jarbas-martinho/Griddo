@@ -18,14 +18,14 @@
 
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-[Features](#features) · [Try it](#try-it-without-an-iphone) · [What is tested](#what-is-tested) · [Privacy](#privacy) · [Contributing](#contributing)
+[Features](#features) · [Download](#download) · [Try it](#try-it-without-an-iphone) · [What is tested](#what-is-tested) · [Privacy](#privacy) · [Contributing](#contributing)
 
 <img src="docs/images/en-US/demo.webp" alt="Griddo in use with a made-up iPhone: an icon is dragged to another place, a suggestion groups the apps into folders, the changes are reviewed and then applied" width="880">
 
 </div>
 
 > [!NOTE]
-> Griddo is in development and has no installer to download yet. You can [try it in the browser](#try-it-without-an-iphone) with a made-up iPhone, or [build the app](docs/DEPLOYMENT.md) and use your own.
+> Griddo is a test version. You can [download it](#download) and use your own iPhone, or [try it in the browser](#try-it-without-an-iphone) with a made-up one. See [what is tested](#what-is-tested) before you start.
 
 Moving dozens of icons with one finger, one page at a time, is slow. Griddo puts every screen of your iPhone side by side on a big display. Drag things where you want them, or ask for a suggestion and adjust it. Then review the result and send it through the cable.
 
@@ -65,6 +65,18 @@ The current screens and the new ones, side by side, with a list of what moves. T
   <img src="docs/images/en-US/review-light.webp" alt="The review, with the screens as they are now, how they will look, and a list of what changes" width="880">
 </picture>
 
+## Download
+
+Get the installer from the [releases page](https://github.com/jarbas-martinho/Griddo/releases). **Make a full iPhone backup first.**
+
+| System | File | What else you need |
+|---|---|---|
+| Windows (x64) | `.exe` or `.msi` | The "Apple Devices" app from the Microsoft Store, opened at least once |
+| Linux (x64) | `.deb`, `.rpm` or `.AppImage` | `usbmuxd`, which the `.deb` and the `.rpm` bring with them |
+| macOS 13.3 or newer | `.dmg`, one for Apple Silicon and one for Intel | Nothing |
+
+The installers are not signed yet, so Windows and macOS warn that they come from an unknown publisher. Each version has a `SHA256SUMS.txt` to check the file against. The details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (in Portuguese).
+
 ## Try it without an iPhone
 
 All you need is [Docker](https://docs.docker.com/get-started/get-docker/):
@@ -77,7 +89,7 @@ docker compose up --build
 
 Open http://127.0.0.1:5173. The iPhones there are made up, so you can move, remove and break anything.
 
-To use your own iPhone, build the desktop app by following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (in Portuguese). **Make a full iPhone backup first.**
+To build the desktop app yourself, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (in Portuguese).
 
 ## What is tested
 
@@ -91,7 +103,7 @@ Griddo changes a real device, so we say exactly how far each part has been prove
 | Removing apps and the first "Trust This Computer?" | Simulated iPhone only |
 | AI suggestions and screenshot reading | ChatGPT (OpenAI), by a person with their own key. The other providers only against servers that imitate them |
 
-The [roadmap](docs/ROADMAP.md) (in Portuguese) lists what is missing before the first release.
+The [roadmap](docs/ROADMAP.md) (in Portuguese) lists what is missing before it stops being a test version.
 
 ## Good to know
 

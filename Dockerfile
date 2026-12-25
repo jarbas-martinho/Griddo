@@ -3,7 +3,7 @@
 # To develop and to check, never to install: the program needs the window and the USB cable.
 #
 #   docker compose up --build         the interface at http://127.0.0.1:5173 (see compose.yaml)
-#   docker build --target checks .    every check, in the same way as .github/workflows/ci.yml
+#   docker build --target checks .    the checks of .github/workflows/ci.yml that run on Linux
 #
 # The versions of Rust, Node and Playwright are the ones of .github and of apps/desktop.
 

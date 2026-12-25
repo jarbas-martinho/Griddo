@@ -193,6 +193,7 @@ As rotinas estão em `.github/workflows`.
 | `ci.yml`, `interface` | Pull request e `main` | As versões combinam, e a interface passa nos testes e é montada |
 | `ci.yml`, `browser` | Pull request e `main` | A interface funciona no Chromium e no WebKit, com o serviço de verdade e iPhones simulados |
 | `ci.yml`, `installers` | Pull request e `main` | Os instaladores são montados nos três sistemas, e o programa instalado abre em cada um, sem iPhone |
+| `docker.yml` | Toda segunda-feira, à mão, ou em um pull request que mude os arquivos do Docker | `docker compose up` abre a interface, que fala com o serviço, e as conferências passam dentro da imagem |
 | `release.yml` | Tag `v*` | A tag combina com a versão. Cria o rascunho com os instaladores |
 | `audit.yml` | Toda segunda-feira, ou à mão | Nenhuma dependência tem falha conhecida fora das [exceções](SECURITY.md#o-que-protege-o-programa) |
 

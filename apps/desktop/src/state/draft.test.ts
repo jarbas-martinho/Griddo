@@ -142,12 +142,31 @@ describe('moving', () => {
 });
 
 describe('folders', () => {
+  test('that are gone close, and the ones that stay do not', async () => {
+    patch('board', { folder: 'Play#1' });
+    await edit({ type: 'moveScreen', from: 0, to: 1 });
+    expect(get().board.folder).toBe('Play#1');
+
+    service.answers.edit = draftOf(layoutOf(['phone'], ['maps', 'mail', 'chess', 'cards'], ['bank']));
+    patch('board', { renaming: true });
+    await edit({ type: 'moveScreen', from: 0, to: 1 });
+    expect(get().board).toMatchObject({ folder: null, renaming: false });
+  });
+
   test('are made of what was picked, and open for their name to be written', async () => {
     const made = layoutOf(['phone'], [['Pasta nova', 'mail', 'maps'], ['Play', 'chess', 'cards']], ['bank']);
     service.answers.edit = draftOf(made);
     await makeFolder(['item:maps', 'item:mail']);
     expect(edits()).toEqual<Edit[]>([{ type: 'createFolder', name: 'Pasta nova', items: ['mail', 'maps'] }]);
     expect(get().board).toMatchObject({ folder: 'Pasta nova#1', renaming: true, picked: [] });
+  });
+
+  test('that are among what was picked keep their name and take the rest in', async () => {
+    await makeFolder(['item:bank', 'folder:Play#1', 'item:mail']);
+    expect(edits()).toEqual<Edit[]>([
+      { type: 'move', picked: [{ type: 'item', id: 'mail' }, { type: 'item', id: 'bank' }], to: { type: 'folder', folder: 'Play#1', page: 0, index: 9999 } },
+    ]);
+    expect(get().toast?.text).toBe('2 itens foram para Play');
   });
 
   test('are made when an app is dropped on another one, in the place of the one below', async () => {

@@ -24,9 +24,12 @@ export function showDraft(next: DraftView, motion?: Motion): void {
   if (now) capture(now.layout, motion);
   // Its "undo" would take back this change, and not the one that it tells about.
   closeToast();
+  const { folder } = get().board;
+  const stays = foldersOf(next.layout).some(({ id }) => id === folder);
   set((state) => ({
     home: { ...home, draft: next },
-    board: { ...state.board, picked: [], menu: null, drag: null },
+    // An open folder that is gone closes, or the screens would go on waiting behind it.
+    board: { ...state.board, picked: [], menu: null, drag: null, ...(!stays && { folder: null, renaming: false }) },
     writing: state.writing.state === 'review' ? { ...state.writing, proposal: null, problem: null } : state.writing,
   }));
 }
@@ -104,9 +107,17 @@ async function createFolder(items: string[], motion?: Motion): Promise<void> {
   if (made) patch('board', { folder: made.id, renaming: true });
 }
 
+/** Puts things together. A folder that is among them keeps its name and its place, and takes the others in. */
 export async function makeFolder(keys: string[]): Promise<void> {
   if (!canEdit(get())) return;
-  const items = itemsOf(draft(), inOrder(draft(), keys));
+  const wanted = inOrder(draft(), keys);
+  const folder = wanted.find((key) => picked(key).type === 'folder');
+  if (folder) {
+    patch('board', { focus: folder });
+    await dropOnto(wanted.filter((key) => key !== folder), folder);
+    return;
+  }
+  const items = itemsOf(draft(), wanted);
   if (items.length) await createFolder(items);
 }
 
@@ -208,8 +219,6 @@ export async function travel(type: 'undo' | 'redo' | 'reset', motion?: Motion): 
   try {
     const next = await inTurn(() => ask({ type }));
     showDraft(next, motion);
-    const { folder } = get().board;
-    if (folder && !foldersOf(next.layout).some(({ id }) => id === folder)) patch('board', { folder: null, renaming: false });
   } catch (problem) {
     complain(problem as ServiceError);
   }

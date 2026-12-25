@@ -24,8 +24,11 @@ interface Before {
 const OLD_MS = 250;
 
 let before: Before | null = null;
-/** Key of what the keyboard was on. What changes its screen is drawn again, and would lose the focus. */
-let held: string | null = null;
+/**
+ * Key of what the keyboard was on, and of what was inside when it was a folder, which may be taken apart. What changes
+ * its screen is drawn again, and would lose the focus.
+ */
+let held: string[] = [];
 const running = new Map<string, Animation>();
 
 const boxes = () => document.querySelectorAll<HTMLElement>('[data-flip]');
@@ -35,7 +38,8 @@ const center = (box: DOMRect) => ({ x: box.left + box.width / 2, y: box.top + bo
 
 /** Remembers where everything is, just before the screens change. */
 export function capture(layout: Layout, motion: Motion = {}): void {
-  held = document.activeElement?.closest<HTMLElement>('.board [data-item]')?.dataset.item ?? held;
+  const key = document.activeElement?.closest<HTMLElement>('.board [data-item]')?.dataset.item;
+  if (key) held = [key, ...foldersOf(layout).filter(({ id }) => folderKey(id) === key).flatMap(({ pages }) => pages.flat().map(itemKey))];
   if (still() || (before && performance.now() - before.at < OLD_MS)) return;
   before = { boxes: new Map(), homes: homesOf(layout), motion, at: performance.now() };
   for (const element of boxes()) {
@@ -46,12 +50,15 @@ export function capture(layout: Layout, motion: Motion = {}): void {
 }
 
 function giveFocusBack(): void {
-  if (held && document.activeElement === document.body) {
-    const element = document.querySelector<HTMLElement>(`.board [data-item="${CSS.escape(held)}"]`);
+  if (held.length && document.activeElement === document.body) {
+    // Nothing behind an open folder can have the keyboard, not even what just left it.
+    const folder = document.querySelector('.folder-view');
+    const find = (key: string) => (folder ?? document).querySelector<HTMLElement>(`.board [data-item="${CSS.escape(key)}"]`);
+    const element = held.map(find).find((found) => found !== null) ?? folder?.querySelector<HTMLElement>('.it');
     element?.focus({ preventScroll: true });
     element?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still() ? 'auto' : 'smooth' });
   }
-  held = null;
+  held = [];
 }
 
 /** Takes everything from where it was to where it is now, just after the screens changed. */

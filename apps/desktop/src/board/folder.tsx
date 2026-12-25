@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { AppIcon, CloudMark } from '../parts/app-icon';
 import { Button, IconButton } from '../parts/button';
 import { cx } from '../parts/cx';
@@ -7,6 +7,7 @@ import { canEdit, nudge, renameFolder, shown, ungroup } from '../state/draft';
 import { folderKey, foldersOf, itemKey } from '../state/layout';
 import { get, patch, useApp, useTexts } from '../state/store';
 import { pressOn } from './drag';
+import { still } from './flip';
 import { elementOf, focusToward } from './focus';
 import { ARROWS, openMenu, openMenuBeside, withCommand } from './item';
 
@@ -46,6 +47,43 @@ function FolderItem({ id, folder }: { id: string; folder: Folder }) {
       <AppIcon id={item?.icon ?? null} />
       <span className="lb">{item?.offloaded && <CloudMark />}{name}</span>
     </button>
+  );
+}
+
+/** What is inside a folder, one page beside the other. Only one is in sight, so the others have numbers below. */
+function FolderPages({ folder }: { folder: Folder }) {
+  const { t } = useTexts();
+  const row = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(0);
+  const { pages } = folder;
+  const look = () => {
+    const { scrollLeft = 0, scrollWidth = 0, clientWidth = 0 } = row.current ?? {};
+    const step = (scrollWidth - clientWidth) / Math.max(1, pages.length - 1);
+    setSeen(step > 0 ? Math.round(scrollLeft / step) : 0);
+  };
+  const show = (page: number) => {
+    row.current?.children[page]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: still() ? 'auto' : 'smooth' });
+  };
+  return (
+    <>
+      <div ref={row} className="folder-pages" onScroll={look}>
+        {pages.map((items, page) => (
+          <div key={page} className="folder-page">{items.map((item) => <FolderItem key={item} id={item} folder={folder} />)}</div>
+        ))}
+      </div>
+      {pages.length > 1 && (
+        <div className="folder-dots">
+          {pages.map((_, page) => (
+            <button
+              key={page} type="button" className={cx(page === seen && 'is-on')} aria-current={page === seen ? 'true' : undefined}
+              aria-label={t('scr.folderPg', { n: page + 1, t: pages.length })} onClick={() => { show(page); }}
+            >
+              {page + 1}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -110,11 +148,7 @@ export function FolderView() {
           ) : <h2>{name}</h2>}
           <IconButton icon="x" label={t('g.close')} onClick={closeFolder} />
         </div>
-        <div className="folder-pages">
-          {pages.map((items, page) => (
-            <div key={page} className="folder-page">{items.map((item) => <FolderItem key={item} id={item} folder={folder} />)}</div>
-          ))}
-        </div>
+        <FolderPages key={folder.id} folder={folder} />
         {editing && (
           <div className="folder-foot">
             <span>{t('scr.folderHint')}</span>

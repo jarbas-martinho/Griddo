@@ -997,6 +997,17 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
 }
 .folder-page .it { position: relative; }
 .folder-page .lb { font-size: 12.5px; }
+.folder-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.folder-dots button {
+  min-width: 28px;
+  height: 26px;
+  border-radius: 9px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variation-settings: var(--round);
+  color: #d5e2ff;
+}
+.folder-dots button:hover, .folder-dots .is-on { color: #fff; background: rgba(255, 255, 255, .16); }
 .folder-foot {
   display: flex;
   align-items: center;

@@ -411,6 +411,7 @@
   "scr.folderHint": "Drag outside to take an app out.",
   "scr.folderName": "Folder name",
   "scr.folderNew": "New folder",
+  "scr.folderPg": "Page {n} of {t}",
   "scr.full": "Doesn’t fit on this screen",
   "scr.fullDock": "Dock is full",
   "scr.m.clean": "Mark for removal",

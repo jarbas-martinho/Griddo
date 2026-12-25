@@ -75,6 +75,7 @@
   "clean.dC": "Entendi: os dados {n|deste app vão|destes # apps vão} ser apagados",
   "clean.dCloud": "{n|Um app está descarregado|# destes estão descarregados}: o app já saiu, mas os dados ainda estão no iPhone.",
   "clean.dGo": "Remover {n} {n|app|apps}",
+  "clean.dList": "Apps que vão sair",
   "clean.dProt": "{n|Um app é protegido e foi incluído|# destes são protegidos e foram incluídos} por você: {a}.",
   "clean.dS": "Isso apaga também os dados {n|dele|deles}. Não dá para desfazer.",
   "clean.dT": "Remover {n} {n|app|apps} do iPhone?",

@@ -143,7 +143,7 @@ test.describe('in the smallest window, a dialog fits with its buttons', () => {
   });
 });
 
-test('in the smallest window, the last question of a long cleanup shows its box and its buttons', async ({ desk, griddo, page }) => {
+test('in the smallest window, the last question of a long cleanup shows its warnings, its box and its buttons', async ({ desk, griddo, page }) => {
   await desk.neverUsed();
   const apps = await desk.call({ type: 'cleanup' });
   const n = apps.filter(({ suggestion }) => suggestion !== null).length + 1;
@@ -151,9 +151,22 @@ test('in the smallest window, the last question of a long cleanup shows its box 
   await makeSmallest(page);
   await griddo.go('clean');
   // With a protected app it has every warning, which is as long as it gets.
-  await griddo.button('clean.addA', { a: apps.find(({ protection }) => protection !== null)?.name ?? '' }).click();
+  const a = apps.find(({ protection }) => protection !== null)?.name ?? '';
+  await griddo.button('clean.addA', { a }).click();
   await griddo.button('clean.cta', { n }).click();
-  for (const part of [griddo.dialog.getByRole('checkbox'), griddo.button('g.cancel'), griddo.button('clean.dGo', { n })]) await expect(part).toBeInViewport({ ratio: 1 });
+  const { dialog } = griddo;
+  const warnings = [griddo.t('clean.dProt', { n: 1, a }), griddo.t('clean.nobackup')].map((words) => dialog.getByText(words));
+  const answers = [dialog.getByRole('checkbox'), griddo.button('g.cancel'), griddo.button('clean.dGo', { n })];
+  for (const part of [...warnings, ...answers]) await expect(part).toBeInViewport({ ratio: 1 });
+
+  // The names are more than fit, and who has no mouse reads them all too.
+  const names = dialog.getByRole('list', { name: griddo.t('clean.dList') });
+  await expect(names.getByRole('listitem')).toHaveCount(n);
+  await expect(names.getByRole('listitem').last()).not.toBeInViewport();
+  await griddo.press('Shift+Tab', 'Shift+Tab');
+  await expect(names).toBeFocused();
+  await griddo.press('End');
+  await expect(names.getByRole('listitem').last()).toBeInViewport({ ratio: 1 });
 });
 
 test('in the smallest window, the steps and the iPhone keep their names', async ({ griddo, page }) => {

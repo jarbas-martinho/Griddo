@@ -33,13 +33,14 @@ export function CleanDialog() {
       )}
     >
       <p className="lead">{t('clean.dS', { n })}</p>
-      <div className="dlg-apps">
-        {apps.map(({ bundleId, name, offloaded: away }) => <span key={bundleId}><AppIcon id={bundleId} />{name}{away && <CloudMark />}</span>)}
+      {/* Before the names, which may be many. After them, a small window would hide the warnings and still show the button. */}
+      {kept.length > 0 && <Note icon="shield-check" tone="danger">{t('clean.dProt', { n: kept.length, a: names(kept) })}</Note>}
+      {!complete && <Note icon="warning" tone="warn">{t('clean.nobackup')}</Note>}
+      <div className="dlg-apps" role="list" aria-label={t('clean.dList')} tabIndex={0}>
+        {apps.map(({ bundleId, name, offloaded: away }) => <span key={bundleId} role="listitem"><AppIcon id={bundleId} />{name}{away && <CloudMark />}</span>)}
       </div>
       {offloaded > 0 && <Note icon="cloud-arrow-down">{t('clean.dCloud', { n: offloaded })}</Note>}
       {seen.length > 0 && <Note icon="squares-four">{t('clean.dWd', { n: seen.length, a: names(seen) })}</Note>}
-      {kept.length > 0 && <Note icon="shield-check" tone="danger">{t('clean.dProt', { n: kept.length, a: names(kept) })}</Note>}
-      {!complete && <Note icon="warning" tone="warn">{t('clean.nobackup')}</Note>}
     </Dialog>
   );
 }

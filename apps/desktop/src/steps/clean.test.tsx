@@ -274,6 +274,11 @@ describe('the question', () => {
     expect(dialog.getByText(/Um app é protegido e foi incluído por você: Bank/)).toBeVisible();
     expect(dialog.getByText(/Um app está descarregado/)).toBeVisible();
     expect(dialog.getByText('Você ainda não confirmou que tem um backup completo.')).toBeVisible();
+    // The names come after both. When they are many, a small window hides what is below them.
+    const [, guarded, noBackup, names] = document.querySelector('.dialog-body')?.children ?? [];
+    expect(guarded).toHaveTextContent('Um app é protegido');
+    expect(noBackup).toHaveTextContent('Você ainda não confirmou');
+    expect(names).toBe(dialog.getByRole('list', { name: 'Apps que vão sair' }));
     act(() => { set({ fullBackup: true }); });
     expect(dialog.queryByText('Você ainda não confirmou que tem um backup completo.')).toBeNull();
   });

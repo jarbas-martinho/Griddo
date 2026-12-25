@@ -75,6 +75,7 @@
   "clean.dC": "I understand: the data in {n|this app|these # apps} will be erased",
   "clean.dCloud": "{n|One app is|# of these are} offloaded: the app is gone, but the data is still on the iPhone.",
   "clean.dGo": "Remove {n} {n|app|apps}",
+  "clean.dList": "Apps that will be removed",
   "clean.dProt": "{n|One app is protected and was|# of these are protected and were} included by you: {a}.",
   "clean.dS": "This also erases {n|its|their} data. It can’t be undone.",
   "clean.dT": "Remove {n} {n|app|apps} from the iPhone?",

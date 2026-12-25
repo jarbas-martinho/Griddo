@@ -374,6 +374,19 @@ describe('a write that did not go well', () => {
     expect(get().writing.state).toBe('review');
   });
 
+  test('but left nothing to write again does not send anybody to a review of nothing', async () => {
+    service.answers.write = writtenOf({ outcome: 'different', aftermath: aftermathOf({ missing: ['Weather'] }) });
+    await show();
+    await apply();
+    expect(title()).toHaveTextContent('Gravado, com diferenças');
+    expect(screen.getByText('Fora das telas agora: Weather')).toBeVisible();
+    expect(screen.getByText(/não há o que gravar de novo/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ver as diferenças' })).toBeNull();
+    expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual(['Concluir', 'Restaurar as telas de antes']);
+    await userEvent.click(button('Concluir'));
+    expect(get().step).toBe('screens');
+  });
+
   test('because the cable came loose reads the iPhone and goes on', async () => {
     service.answers.write = fails('device.disconnected');
     await show();

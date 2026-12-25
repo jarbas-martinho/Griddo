@@ -261,14 +261,16 @@ function Done() {
 /** The iPhone took the screens and arranged some of it in its own way. */
 function Different({ result: { differences, aftermath: { missing, unexpected } } }: { result: Written }) {
   const { t } = useTexts();
+  /** What the iPhone left out is not in the draft anymore, and then there is nothing to compare. */
+  const again = useApp(({ home }) => home?.draft.changed ?? false);
   return (
     <Sheet
-      label={t('nav.write')} title={t('w.difT')} lead={t('w.difS')}
+      label={t('nav.write')} title={t('w.difT')} lead={t(again ? 'w.difS' : 'w.difEnd')}
       foot={(
         <>
-          <Button kind="ink" size="lg" icon="arrows-left-right" onClick={() => { go('write'); }}>{t('w.difCta')}</Button>
+          {again ? <Button kind="ink" size="lg" icon="arrows-left-right" onClick={() => { go('write'); }}>{t('w.difCta')}</Button> : finish(t('w.finish'))}
           <Undo />
-          {finish(t('w.finish'), 'ghost')}
+          {again && finish(t('w.finish'), 'ghost')}
         </>
       )}
     >

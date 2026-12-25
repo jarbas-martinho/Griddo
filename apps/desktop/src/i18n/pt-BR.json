@@ -638,6 +638,7 @@
   "w.checks": "Conferido agora",
   "w.cta": "Gravar no iPhone",
   "w.difCta": "Ver as diferenças",
+  "w.difEnd": "O iPhone arrumou algumas coisas de outro jeito, e não há o que gravar de novo.",
   "w.difGone": "Fora das telas agora: {a}",
   "w.difMoved": "{n} {n|item ficou|itens ficaram} fora do lugar do desenho",
   "w.difNew": "{n} {n|item apareceu|itens apareceram} sem estar no desenho",

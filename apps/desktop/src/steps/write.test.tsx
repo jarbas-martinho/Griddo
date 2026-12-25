@@ -449,7 +449,7 @@ describe('a write that did not go well', () => {
       await lookAndCompare();
       expect(service.requests('write')).toHaveLength(1);
       expect(title()).toHaveTextContent('Confira antes de gravar');
-      expect(screen.getByText(/A mudança não chegou ao iPhone/)).toBeVisible();
+      expect(screen.getByText('As telas do iPhone ainda estão como antes. Confira e tente de novo.')).toBeVisible();
       service.answers.write = writtenOf();
       await apply();
       expect(service.requests('write')).toHaveLength(2);

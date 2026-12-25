@@ -90,7 +90,7 @@ describe('before a restore', () => {
     await userEvent.click(card(/Antes de gravar/));
     expect(list('Volta')).toEqual(['A ordem dos ícones, pastas e widgets em cada tela']);
     expect(list('Não volta')).toEqual([
-      '2 apps já removidos e os dados deles: Old game, Radio',
+      '2 apps que não estão neste iPhone, e os dados deles: Old game, Radio',
       'O lugar de um item que não está mais nas telas: Clima',
       'Um item que não está nesta cópia vai para o fim das telas: Bank',
       'A configuração dos widgets: cada um continua com a de hoje',
@@ -111,7 +111,7 @@ describe('before a restore', () => {
   test('names only some when there are many', async () => {
     service.answers.lookAtBackup = look({ gone: ['One', 'Two', 'Three', 'Four', 'Five'] });
     await show();
-    expect(list('Não volta')[0]).toBe('5 apps já removidos e os dados deles: One, Two, Three, Four…');
+    expect(list('Não volta')[0]).toBe('5 apps que não estão neste iPhone, e os dados deles: One, Two, Three, Four…');
   });
 
   test('says nothing about widgets when the copy has none', async () => {
@@ -141,7 +141,7 @@ describe('before a restore', () => {
     expect(screen.getByText('Os ícones do iPhone já estão na ordem desta cópia.')).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Volta' })).toBeNull();
     expect(list('Não volta')).toEqual([
-      '1 app já removido e os dados dele: Radio',
+      '1 app que não está neste iPhone, e os dados dele: Radio',
       'O lugar de 2 itens que não estão mais nas telas: Clima, Agenda',
     ]);
   });

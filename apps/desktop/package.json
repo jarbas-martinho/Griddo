@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:installed": "playwright test --config playwright.installed.config.ts",
     "tauri": "tauri"
   },
   "dependencies": {

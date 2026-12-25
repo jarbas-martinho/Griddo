@@ -93,10 +93,18 @@ jobs:
             screen=(dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1400x900x24")
           fi
           "${screen[@]}" node scripts/open-installed.mjs "target/$TARGET/release/bundle" opened
+      # The other systems have no way to let a test into the window of an installed program.
+      - name: Go through the demonstration in the window of the installed program
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        working-directory: apps/desktop
+        run: npm run e2e:installed
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: opened-${{ matrix.name }}
-          path: opened
+          path: |
+            opened
+            apps/desktop/test-results/installed
           if-no-files-found: ignore
           retention-days: 7

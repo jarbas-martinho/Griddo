@@ -14,6 +14,8 @@ const webkit = { name: 'webkit', use: devices['Desktop Safari'] };
 /** The whole app in a real browser, with a made-up iPhone. `npm run build` comes before. */
 export default defineConfig({
   testDir: 'e2e',
+  // These have a configuration of their own, playwright.installed.config.ts.
+  testIgnore: 'installed/**',
   outputDir: 'test-results',
   fullyParallel: true,
   workers: 3,

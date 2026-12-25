@@ -1,0 +1,85 @@
+import type { Language } from '../../src/service/types';
+import { Griddo } from '../support/griddo';
+import { expect, test } from './program';
+
+/** What the window shows, small. It goes to the log too, which is what can be read from anywhere. */
+async function picture({ page }: Griddo, name: string): Promise<void> {
+  const shot = await page.screenshot({ path: test.info().outputPath(`${name}.jpg`), type: 'jpeg', quality: 50, animations: 'disabled' });
+  console.log(`::group::${name}: the window, as a JPEG in base64\n${shot.toString('base64').replaceAll(/.{200}/g, '$&\n')}\n::endgroup::`);
+}
+
+/** Chooses a language, whatever the one that the last run left. */
+async function speak(griddo: Griddo, language: Language, name: string): Promise<void> {
+  await expect(griddo.page.getByRole('navigation')).toBeVisible();
+  griddo.language = await griddo.page.locator('html').getAttribute('lang') as Language;
+  await griddo.go('settings');
+  await griddo.page.getByRole('radio', { name }).click();
+  griddo.language = language;
+  await expect(griddo.step('settings')).toBeVisible();
+}
+
+test('the demonstration goes from the start to the screens restored', async ({ griddo, page }) => {
+  // It had opened before anyone was looking for problems.
+  await page.reload();
+  await speak(griddo, 'pt-BR', 'Português');
+
+  await test.step('the made-up iPhone is read and copied', async () => {
+    await griddo.go('connect');
+    await expect(griddo.button('connect.demo')).toBeVisible();
+    await picture(griddo, '1-start');
+    await griddo.button('connect.demo').click();
+    await expect(griddo.button('connect.leave')).toBeVisible();
+    await picture(griddo, '2-connected');
+    await griddo.button('connect.cta').click();
+    await griddo.titled('copy.done');
+    await picture(griddo, '3-copied');
+  });
+
+  await test.step('two apps are removed', async () => {
+    await griddo.button('copy.next').click();
+    await griddo.button('usage.byHand').click();
+    await griddo.button('usage.next').click();
+    await page.getByRole('checkbox', { name: griddo.t('clean.all'), exact: true }).uncheck();
+    for (const name of ['Booking', 'Shazam']) await page.getByRole('checkbox', { name, exact: true }).check();
+    await picture(griddo, '4-cleanup');
+
+    await griddo.button('clean.cta', { n: 2 }).click();
+    await griddo.dialog.getByRole('checkbox', { name: griddo.t('clean.dC', { n: 2 }) }).check();
+    await picture(griddo, '5-last-question');
+    await griddo.button('clean.dGo', { n: 2 }).click();
+    await griddo.titled('clean.doneT', { n: 2 });
+  });
+
+  await test.step('the screens are arranged, written and checked', async () => {
+    await griddo.button('clean.next').click();
+    await griddo.button('ai.go').click();
+    await griddo.titled('ai.pT');
+    await picture(griddo, '6-suggestion');
+    await griddo.button('ai.use').click();
+    await griddo.review();
+    await picture(griddo, '7-review');
+    await griddo.write();
+    await griddo.titled('w.doneT');
+    await picture(griddo, '8-written');
+  });
+
+  await test.step('the copy brings the old order back', async () => {
+    await griddo.go('copies');
+    await page.getByRole('radio', { name: griddo.t('cp.orig') }).click();
+    await griddo.button('cp.cta').click();
+    await griddo.titled('cp.check');
+    await griddo.button('cp.write').click();
+    await griddo.titled('cp.rDone');
+    await picture(griddo, '9-restored');
+  });
+});
+
+test('what was chosen is there when the program opens again', async ({ griddo, program }) => {
+  await speak(griddo, 'en-US', 'English');
+  await speak(griddo, 'pt-BR', 'Português');
+  await program.close();
+
+  const again = new Griddo(await program.open(), '');
+  again.language = 'pt-BR';
+  await expect(again.step('settings')).toBeVisible();
+});

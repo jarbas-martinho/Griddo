@@ -148,12 +148,12 @@ Os testes de `apps/desktop/e2e` percorrem a interface com o serviço de verdade 
 | `npm run e2e -- --project=webkit e2e/board.spec.ts` | Roda um arquivo, em um motor |
 | `npm run e2e -- -g "parte do nome"` | Roda os testes com essas palavras no nome |
 | `npx playwright show-report` | Abre o relatório da última execução |
-| `npm run e2e:installed` | Só no Windows: percorre a janela do programa que foi instalado pelo `.exe`, com a demonstração |
+| `npm run e2e:installed` | Só no Windows e no macOS: percorre a janela do programa que foi instalado pelo `.exe` ou pelo `.dmg`, com a demonstração |
 
 - **Antes, rode `npm run build`.** Os testes usam a interface montada em `dist`, não os arquivos de `src`.
 - **Eles precisam do Rust**, porque ligam o servidor de desenvolvimento sozinhos.
 - **Feche antes o `cargo run -p griddo-dev-server` e o Docker Compose**, que usam o mesmo endereço, ou escolha outro com `GRIDDO_DEV_ADDRESS`. Um servidor já ligado só serve se tiver sido aberto com `GRIDDO_DEV_SITE`.
-- **`npm run e2e:installed` não precisa de nada disso**, só do programa instalado e fechado. Ele muda o idioma nos ajustes desse programa e guarda cópias do iPhone de demonstração. Em um terminal de administrador, o WebView2 só deixa o teste entrar com o valor de registro que está em `installers.yml`.
+- **`npm run e2e:installed` não precisa de nada disso**, só do programa instalado e fechado. Ele muda o idioma nos ajustes desse programa e guarda cópias do iPhone de demonstração. Em um terminal de administrador do Windows, o WebView2 só deixa o teste entrar com o valor de registro que está em `installers.yml`. No macOS, o teste usa a janela como um leitor de tela: precisa das ferramentas de linha de comando do Xcode e que o Terminal possa controlar o computador, em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade.
 
 ### Licenças
 

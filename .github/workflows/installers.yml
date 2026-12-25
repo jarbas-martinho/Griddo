@@ -110,8 +110,10 @@ jobs:
           $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
           New-Item -Path $key -Force | Out-Null
           New-ItemProperty -Path $key -Name 'griddo.exe' -Value '--remote-debugging-port=9222' | Out-Null
+      # On macOS they see and use what a screen reader would (apps/desktop/e2e/installed/mac.ts), which
+      # these computers allow.
       - name: Go through the demonstration in the window of the installed program
-        if: runner.os == 'Windows'
+        if: runner.os != 'Linux'
         timeout-minutes: 10
         working-directory: apps/desktop
         run: npm run e2e:installed

@@ -232,18 +232,22 @@ fn rest(
     for topic in Topic::all() {
         let is_about = |item: &&&Item| subject(item) == topic.id();
         let items: Vec<&Item> = known.iter().filter(is_about).copied().collect();
-        let ids = || items.iter().map(|item| item.id().clone());
         let same_name = |folder: &Folder| {
             let mut names = topic.names();
             names.any(|name| is_same_name(name, &folder.name))
         };
         if let Some(folder) = folders.iter_mut().find(|folder| same_name(folder)) {
-            for id in ids() {
-                add(folder, id, grid);
+            for item in items {
+                if !add(folder, item, grid) {
+                    loose.push(item);
+                }
             }
         } else if items.len() < options.smallest_folder {
             loose.extend(items);
         } else {
+            let (items, others) = items.split_at(items.len().min(grid.folder_slots()));
+            loose.extend(others);
+            let ids: Vec<ItemId> = items.iter().map(|item| item.id().clone()).collect();
             let old = snapshot.layout().folders().find(|folder| same_name(folder));
             folders.push(Folder {
                 id: match old {
@@ -251,7 +255,7 @@ fn rest(
                     None => FolderId::new(format!("topic:{}", topic.id())),
                 },
                 name: topic.name(language).to_owned(),
-                pages: grid.folder_pages(&ids().collect::<Vec<_>>()),
+                pages: grid.folder_pages(&ids),
             });
         }
     }
@@ -262,11 +266,16 @@ fn rest(
     folders.chain(loose).collect()
 }
 
-fn add(folder: &mut Folder, id: ItemId, grid: &GridSpec) {
+/// Returns whether the folder had room.
+fn add(folder: &mut Folder, item: &Item, grid: &GridSpec) -> bool {
+    let id = item.id().clone();
+    let has_room = folder.pages.len() < usize::from(grid.folder_max_pages);
     match folder.pages.last_mut() {
         Some(page) if page.len() < grid.folder_page_slots() => page.push(id),
-        _ => folder.pages.push(vec![id]),
+        _ if has_room => folder.pages.push(vec![id]),
+        _ => return false,
     }
+    true
 }
 
 fn items_in_order(snapshot: &Snapshot) -> impl Iterator<Item = &Item> {

@@ -78,7 +78,7 @@ Só as partes do próprio Griddo escrevem mensagens comuns. As bibliotecas escre
 **Remoção.** Remover um app apaga os dados dele, e não há volta. Por isso:
 
 - só entram apps que a pessoa instalou, nunca os do iOS;
-- apps de banco, senha, documento, saúde, mensagem, foto, vídeo e nota nunca são sugeridos, e essa proteção não pode ser desligada. O Griddo os reconhece pelo identificador, pelo nome ou pelo gênero na App Store. Um app que ele não reconhece pode aparecer na lista, por isso a pessoa confere cada um. Ela também pode proteger outros nos ajustes, ou incluir um protegido por conta própria, depois de um aviso;
+- apps de banco, senha, documento, saúde, mensagem, foto, vídeo e nota nunca são sugeridos, e essa proteção não pode ser desligada. O Griddo os reconhece pelo identificador, pelo nome ou pelo gênero na App Store. Ficam de fora os jogos e alguns apps conhecidos que guardam o conteúdo na internet, como Instagram, YouTube e Facebook. Um app que ele não reconhece também pode aparecer na lista, por isso a pessoa confere cada um. Ela pode proteger outros nos ajustes, ou incluir um protegido por conta própria: a última pergunta, antes do sim, cita cada protegido pelo nome;
 - a lista aprovada vale uma vez, e uma cópia das telas é guardada antes;
 - os apps saem um por vez. Se o iPhone recusa um, os outros seguem. Qualquer outro erro para tudo;
 - no fim, a lista de apps é lida de novo. O que não pôde ser confirmado aparece como desconhecido.
@@ -108,7 +108,7 @@ A LGPD dá à pessoa o direito de ver, corrigir, levar e apagar os próprios dad
 
 Para apagar tudo:
 
-1. Em "Ajustes", use "Remover chave" em cada provedor. O botão remove a chave do endereço atual. Se você usou "Outro endereço" com mais de um, apague as outras no cofre de senhas:
+1. Em "Ajustes", na parte "Sugestão por IA", abra a janela da chave com "Trocar" ou "Adicionar chave". Escolha nela cada provedor que você usou e aperte "Remover chave". O botão remove a chave do endereço atual. Se você usou "Outro endereço" com mais de um, apague as outras no cofre de senhas:
    - **Windows:** o nome da entrada termina em `.Griddo`, como `ai:other@https://ia.example.com.Griddo`.
    - **macOS:** procure o serviço `Griddo`.
    - **Linux:** ela costuma aparecer como `keyring:ai:other@https://ia.example.com@Griddo`.

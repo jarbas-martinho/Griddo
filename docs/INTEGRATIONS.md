@@ -138,6 +138,6 @@ O GitHub Actions confere o código e monta os instaladores. O Dependabot propõe
 - **Servidor do projeto.** Não existe.
 - **Estatísticas de uso ou envio de erros.** Não há nenhum. O log fica no computador.
 - **Atualização automática.** Não há. Uma versão nova é baixada e instalada pela pessoa.
-- **App Store e conta Apple.** O Griddo só usa o que o iPhone informa pelo cabo.
+- **App Store e conta Apple.** O Griddo só usa o que o próprio iPhone informa, pelo cabo ou pelo Wi-Fi, quando o serviço USB do sistema o mostra assim.
 
 Uma ressalva: em um Windows sem o WebView2, o componente que desenha a janela, o instalador o baixa da Microsoft.

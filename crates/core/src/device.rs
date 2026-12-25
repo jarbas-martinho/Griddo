@@ -300,8 +300,9 @@ pub trait DeviceSession: fmt::Debug + Send + Sync {
 
     /// Replaces the dock and the screens.
     ///
-    /// Success only means that the iPhone took the request: it is known to ignore some of them
-    /// in silence, such as when the screen is locked. The core reads again to compare.
+    /// Success only means that the request left and that no refusal came back: the cable may have
+    /// come out right after, and the iPhone is known to ignore some requests in silence, such as
+    /// when the screen is locked. The core reads again to compare.
     ///
     /// Returns [`DeviceError::Locked`] without sending anything when the screen is locked.
     async fn write_icon_state(&self, write: ApprovedWrite) -> Result<(), DeviceError>;

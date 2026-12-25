@@ -15,7 +15,7 @@ Ainda não há uma versão publicada. Quando houver, os instaladores ficam na [p
 | Sistema | Instalador | O que mais é preciso |
 |---|---|---|
 | Windows (x64) | `.exe` ou `.msi` | App "Dispositivos Apple", da Microsoft Store, aberto ao menos uma vez |
-| Linux (x64) | `.deb`, `.rpm` ou `.AppImage` | `usbmuxd`. O `.deb` e o `.rpm` o trazem como dependência, o `.AppImage` não |
+| Linux (x64) | `.deb`, `.rpm` ou `.AppImage` | `usbmuxd`. O `.deb` e o `.rpm` o trazem como dependência, o `.AppImage` não. O `.AppImage` também precisa de permissão para executar (`chmod +x`) e do FUSE. Sem o FUSE, abra-o com `APPIMAGE_EXTRACT_AND_RUN=1` |
 | macOS 13.3 ou mais novo | `.dmg`, um para Apple Silicon e outro para Intel | Nada |
 
 O `.exe` instala só para a conta atual. O programa para Linux é montado no Ubuntu 22.04 e não abre em sistemas com uma `glibc` mais antiga que a dele.
@@ -62,7 +62,7 @@ A pasta de dados guarda os ajustes (`settings.json`) e as cópias das telas (`ba
 | Comando | O que faz |
 |---|---|
 | `docker compose up --build` | Abre a interface em `http://127.0.0.1:5173` |
-| `docker compose up --build --watch` | O mesmo, e refaz as imagens quando muda algo fora de `src` |
+| `docker compose up --build --watch` | O mesmo, e refaz as imagens quando muda o Rust, uma dependência ou a configuração do Vite |
 | `docker build --target checks .` | Faz as conferências que rodam no Linux, inclusive os testes no navegador |
 
 Uma mudança em `apps/desktop/src` aparece na hora. O programa que as pessoas instalam não roda no Docker, porque precisa da janela e do cabo.
@@ -74,7 +74,7 @@ Quem usa um registro próprio do npm acrescenta `--secret id=npmrc,src=CAMINHO_D
 Instale:
 
 - **Rust 1.97.0**, a versão da conferência automática. A mínima é a 1.94.1.
-- **Node 24**, a versão da conferência automática. A mínima é a 22.12.
+- **Node 24**, a versão da conferência automática. A mínima é a 22.22.2 ou, no Node 24, a 24.15.
 - **O que o Tauri pede em cada sistema**, na [lista oficial](https://v2.tauri.app/start/prerequisites/). No Ubuntu:
 
 ```text
@@ -109,7 +109,7 @@ Para abrir a janela de verdade, feche o programa instalado, porque só uma cópi
 | Comando | O que faz |
 |---|---|
 | `npm run tauri dev` | Abre a janela e recarrega a cada mudança. Feche antes o `npm run dev`, que ele liga sozinho |
-| `npm run tauri build` | Monta os instaladores do sistema atual, em `target/release/bundle` |
+| `npm run tauri build` | Monta os instaladores do sistema atual, em `target/release/bundle`, na raiz |
 
 ### Conferir antes de enviar
 
@@ -130,7 +130,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
-npx playwright install
+npx playwright install --with-deps
 npm run e2e
 ```
 
@@ -157,7 +157,7 @@ Os testes de `apps/desktop/e2e` percorrem a interface com o serviço de verdade 
 
 O programa leva dentro dele o trabalho de centenas de projetos, e a maioria pede que a licença acompanhe cada cópia. Ao montar o programa, `scripts/notices.mjs` junta os textos do que entra nele naquele sistema: as bibliotecas do Rust e da interface, a fonte e os ícones. Eles ficam em `dist/notices.txt`, que vai com a interface.
 
-Para ver de uma vez os textos de todos os sistemas, na raiz:
+Para ver de uma vez os textos de todos os sistemas, na raiz, depois do `npm ci` em `apps/desktop`:
 
 ```text
 node scripts/notices.mjs target/notices.txt
@@ -206,7 +206,7 @@ A versão é escrita só em `Cargo.toml`. A janela, os instaladores e a tela de 
 
 1. Mude `version` em `[workspace.package]`, no `Cargo.toml` da raiz.
 2. Rode `cargo update --workspace` para levar o número ao `Cargo.lock`. As rotinas usam `--locked` e falham se ele ficar para trás.
-3. Em [CHANGELOG.md](CHANGELOG.md), ponha a versão no alto, com a data, no formato que o arquivo já usa.
+3. Em [CHANGELOG.md](CHANGELOG.md), ponha a versão no alto, com a data, no formato que o arquivo já usa. Na primeira que for publicada, tire também os avisos de que ainda não há instalador, aqui, no [README](../README.md) e no próprio registro.
 4. Rode `node scripts/check-versions.mjs`.
 5. Leve a mudança a `main` e espere a conferência automática passar.
 6. Crie a tag e a envie, com o número novo no lugar do exemplo:

@@ -93,7 +93,7 @@ Com `makeRoom: false`, uma mudança que não cabe é recusada. Com `true`, o que
 | `away` | Nomes do resto que não está mais nas telas: um widget retirado, um site apagado, um app que ficou só na Biblioteca de Apps. Também um app do iOS, porque o iPhone não informa quais deles ainda tem |
 | `added` | Itens que a cópia não tem. Um widget fica na tela onde está hoje, e o resto vai para o fim |
 
-`BackupLook.same` diz se o iPhone já lista as telas como a cópia. A comparação é com a última leitura, não com o rascunho. Espaços vazios contam: quando um widget fica abaixo de um deles, gravar a cópia ainda muda a tela, e `same` é `false`.
+`BackupLook.same` diz se o iPhone já lista as telas como a cópia. A comparação é com a última leitura, não com o rascunho. Espaços vazios contam: quando o iPhone tem um deles acima de um widget e a cópia não, gravar a cópia ainda muda a tela, e `same` é `false`.
 
 O resultado de uma gravação vem em `outcome`:
 
@@ -120,7 +120,7 @@ O iPhone não informa ao computador quando um app foi usado. Por isso `uses` vem
 
 `measureData` é lento. Peça poucos apps por vez: a interface pede oito. Quem não tem medida fica fora da resposta.
 
-Um app protegido só entra na lista de `planRemoval` quando também está em `warned`. É assim que a interface afirma que a pessoa leu o motivo da proteção.
+Um app protegido só entra na lista de `planRemoval` quando também está em `warned`. É assim que quem chama afirma que a pessoa o incluiu por conta própria. A última pergunta, antes do sim, precisa citar cada um deles.
 
 `Removed.apps` diz o destino de cada app em `fate.type`: `removed`, `stillThere`, `notTried` ou `unknown`. O último quer dizer que a remoção pode ter chegado e não foi possível confirmar. Em `stillThere`, `fate.code` traz o código da recusa ou `null`. `stoppedBy` traz o código da falha que interrompeu o trabalho.
 
@@ -168,7 +168,7 @@ Gravar e remover exigem duas chamadas. A primeira (`propose` ou `planRemoval`) d
 
 Uma gravação recusada, como a que encontra a tela bloqueada, não derruba a proposta: o mesmo sim vale outra vez. Depois de um `refresh` é preciso chamar `propose` de novo. Se nada mudou, a `fingerprint` é a mesma, e a interface pode tentar outra vez uma gravação que não chegou a ser enviada, sem outra pergunta.
 
-Uma gravação ou uma remoção nunca é reenviada pelo serviço. Em `write.unconfirmed` o desenho pode já estar no iPhone, e a proposta cai: leia de novo, chame `propose` e mostre o que encontrou. Gravar outra vez pede um novo sim. O serviço não sabe se ele houve, então cabe a quem chama perguntar.
+Uma gravação ou uma remoção nunca é reenviada pelo serviço. Em `write.unconfirmed` o desenho pode já estar no iPhone, e a proposta cai: leia de novo e chame `propose`. Se ele falhar com `write.nothingChanged`, as telas já são as pedidas. Se devolver uma proposta, mostre o que ainda falta. Gravar outra vez pede um novo sim. O serviço não sabe se ele houve, então cabe a quem chama perguntar.
 
 ### Uma mudança por vez
 
@@ -185,7 +185,7 @@ A espera pela IA e a medição dos dados não travam o rascunho. Se a pessoa mud
 
 ### O que `connect` e `refresh` fazem com o rascunho
 
-Se as telas do iPhone não mudaram, o rascunho continua inteiro, com o histórico de desfazer. Se mudaram e o rascunho tinha mudanças, ele é refeito com os itens de agora: o que saiu do iPhone sai dele, um widget que chegou fica na tela em que a pessoa o pôs, e o resto do que chegou vai para o fim. Isso vira um único passo do histórico. Os últimos usos e os tamanhos medidos também continuam.
+Se as telas do iPhone não mudaram, o rascunho continua inteiro, com o histórico de desfazer. Se elas já são as que o rascunho pedia, como depois de uma gravação sem confirmação, ele recomeça delas, sem mudanças e sem histórico. Se mudaram de outro jeito e o rascunho tinha mudanças, ele é refeito com os itens de agora: o que saiu do iPhone sai dele, um widget que chegou fica na tela em que a pessoa o pôs, e o resto do que chegou vai para o fim. Isso vira um único passo do histórico. Os últimos usos e os tamanhos medidos também continuam.
 
 Abrir outro iPhone começa do zero e perde o rascunho do anterior. Se `connect` falhar, o iPhone que estava aberto continua aberto.
 
@@ -239,8 +239,8 @@ Uma falha guarda o código de onde nasceu. `write`, por exemplo, pode responder 
 
 | Código | Quando acontece |
 |---|---|
-| `core.unexpectedFormat` | As telas ou o arquivo não são uma barra seguida das telas |
-| `core.invalidPlist` | O arquivo não é uma lista de propriedades em XML ou é grande demais |
+| `core.unexpectedFormat` | O arquivo de uma cópia não é uma barra seguida das telas. Quando são as telas que o iPhone enviou, o código é `device.unexpectedReply` |
+| `core.invalidPlist` | O arquivo não é uma lista de propriedades em XML, é grande demais ou não tem nada nas telas |
 | `core.itemsDoNotMatch` | O desenho perderia, repetiria ou inventaria itens |
 | `core.noRoom` | Não há como encaixar tudo nos limites do iPhone |
 
@@ -339,7 +339,7 @@ A interface não chama o Tauri diretamente. `main.tsx` escolhe entre `src/servic
 
 ## Servidor de desenvolvimento
 
-`griddo-dev-server` responde aos mesmos pedidos por HTTP, para desenvolver e testar a interface em um navegador. Ele só conhece iPhones simulados e apaga tudo quando para. As chaves de IA ficam só na memória. Os pedidos à IA são de verdade: vão para o provedor escolhido.
+`griddo-dev-server` responde aos mesmos pedidos por HTTP, para desenvolver e testar a interface em um navegador. Ele só conhece iPhones simulados e apaga tudo quando para com Ctrl+C. As chaves de IA ficam só na memória. Os pedidos à IA são de verdade: vão para o provedor escolhido.
 
 ```bash
 cargo run -p griddo-dev-server

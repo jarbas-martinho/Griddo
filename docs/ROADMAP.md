@@ -32,7 +32,7 @@ O estado de cada parte em 25 de dezembro de 2026, o que falta para a primeira ve
 - **Pegar os prints pelo cabo**, sem passar os arquivos à mão.
 - **Comparar um print depois de gravar.** Hoje o programa mostra a primeira tela como o iPhone a desenha.
 - **Trazer de volta a escolha de um widget**, como a cidade da previsão do tempo, a partir de uma cópia.
-- **Criar widgets ao gravar.** O iPhone aceita, e isso já foi visto com um widget e com uma pilha. Falta o caminho na interface.
+- **Criar widgets ao gravar.** O iPhone aceita, e isso já foi visto com um widget e com uma pilha. Falta o caminho no núcleo, que hoje recusa um item que não estava nas telas, e na interface.
 - **Escolher a pasta das cópias.**
 - **Esquecer as chaves de IA de endereços antigos** em um só lugar. Hoje elas saem pelo cofre de senhas do sistema.
 - **Barra de título própria**, com o desenho do programa.
@@ -40,6 +40,6 @@ O estado de cada parte em 25 de dezembro de 2026, o que falta para a primeira ve
 ## Limites conhecidos
 
 - O iPhone não diz ao computador quando um app foi usado, e não mostra os espaços vazios entre os ícones.
-- Ao gravar, o iPhone põe no fim da última tela os apps que estavam só na Biblioteca de Apps. O programa avisa antes quais são.
+- Ao gravar, o iPhone põe no fim da última tela os apps que estavam só na Biblioteca de Apps. O programa avisa antes quais são, menos os do próprio iOS, que o computador não tem como saber.
 - Um widget pode voltar ao padrão ao gravar, sem a cidade ou a lista que a pessoa escolheu nele. O programa devolve a escolha junto com as telas, e desde então isso não foi mais visto em um iPhone real. Mesmo assim ele avisa antes e mostra depois se algum voltou.
 - A biblioteca que fala com o iPhone traz uma falha conhecida, ainda sem correção, e uma dependência sem manutenção. As duas estão explicadas em [SECURITY.md](SECURITY.md#o-que-protege-o-programa).

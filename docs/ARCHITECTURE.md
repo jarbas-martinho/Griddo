@@ -39,8 +39,8 @@ O que cada lado garante:
 
 1. **O transporte é fino.** `read_icon_state()` devolve a lista como veio do iPhone, em um `RawIconState`. Quem interpreta é o núcleo.
 2. **Só o núcleo libera uma mudança.** `write_icon_state()` recebe um `ApprovedWrite` e `remove_app()` recebe um `ApprovedRemoval`. Os dois tipos só podem ser criados dentro do núcleo e são consumidos no uso. Nos testes de quem implementa o contrato, o recurso `test-support` libera `for_tests()`.
-3. **Nada que muda o iPhone é repetido sozinho.** Se a conexão cair no meio, a implementação devolve o erro. O núcleo lê de novo para saber o que aconteceu.
-4. **`Ok` em uma gravação só diz que o iPhone recebeu o pedido.** O núcleo lê as telas outra vez e compara. Com a tela bloqueada, a implementação devolve `DeviceError::Locked` sem enviar nada.
+3. **Nada que muda o iPhone é repetido sozinho.** Se a conexão cair no meio, a implementação devolve o erro ou, quando a gravação já saiu, `Ok`. Nos dois casos o núcleo lê de novo para saber o que aconteceu.
+4. **`Ok` em uma gravação só diz que o pedido saiu e que nenhuma recusa voltou.** O núcleo lê as telas outra vez e compara. Com a tela bloqueada, a implementação devolve `DeviceError::Locked` sem enviar nada.
 5. **Procurar não incomoda.** `devices()` é chamado a cada poucos segundos: tem de ser rápido e não pode fazer o iPhone perguntar nada. Quem faz aparecer "Confiar neste computador?" é `connect()`, que devolve `NeedsTrust` enquanto a pessoa não responde.
 6. **Cada iPhone aparece uma vez.** Quando o mesmo aparelho responde por cabo e por Wi-Fi, vale o cabo.
 7. **Medir dados é lento.** `apps()` traz tudo menos o tamanho dos dados. `data_sizes()` mede poucos apps por vez, e a interface completa a lista aos poucos.
@@ -81,7 +81,7 @@ Uma pasta não é um item: ela é uma entrada do layout (`Entry::Folder`), com n
 
 O `Draft`, chamado de rascunho em [API.md](API.md), é o desenho em que a pessoa trabalha. Ele começa como o iPhone estava na leitura e guarda os passos para desfazer e refazer.
 
-Enquanto a pessoa arrasta, a interface pede `preview` e recebe como as telas ficariam. Ao soltar, ela pede `edit` com um `Edit`: mover itens ou pastas, criar, renomear ou desfazer uma pasta, ou mover uma tela. Pelo teclado, um `Edit` próprio (`nudge`) leva o item alguns lugares adiante, e é o Rust que acha o próximo lugar que muda a ordem. Uma mudança que não cabe é recusada e o desenho fica como estava. Se a pessoa escolher "Abrir espaço", o que sobra vai para a próxima tela com lugar.
+Enquanto a pessoa arrasta, a interface pede `preview` e recebe como as telas ficariam. Ao soltar, ela pede `edit` com um `Edit`: mover itens ou pastas, criar, renomear ou desfazer uma pasta, ou mover uma tela. Pelo teclado, um `Edit` próprio (`nudge`) leva o item alguns lugares adiante, e é o Rust que acha o próximo lugar que muda a ordem. Uma mudança que não cabe é recusada e o desenho fica como estava. Se a pessoa escolher "Abrir espaço", o que sobra vai para a próxima tela com lugar. Desfazer uma pasta abre espaço sem perguntar.
 
 Nada disso chega ao iPhone.
 
@@ -119,7 +119,7 @@ Quando o resultado não é `Done`, o desenho pedido continua aberto para a pesso
 
 A remoção segue a mesma ideia, com mais cuidado, porque os dados do app vão junto e não há volta. O código está em `crates/core/src/removal.rs`.
 
-1. `RemovalPlan::new()` confere cada app escolhido. Um app do iOS ou que não está instalado é recusado. Um app protegido (`protect.rs`) só passa se a pessoa o incluiu depois de ler o aviso.
+1. `RemovalPlan::new()` confere cada app escolhido. Um app do iOS ou que não está instalado é recusado. Um app protegido (`protect.rs`) só passa se também vier em `warned`, a lista dos que a pessoa incluiu por conta própria. A última pergunta, antes do sim, cita cada um deles pelo nome.
 2. O sim volta com o `fingerprint` da lista e vale uma vez.
 3. O núcleo guarda uma cópia das telas. Sem ela, nada é removido.
 4. Os apps saem um por vez, cada um com o seu `ApprovedRemoval`. Uma recusa do iPhone vale só para aquele app. Qualquer outro erro interrompe a lista, porque não se sabe o que o iPhone está fazendo.
@@ -135,7 +135,7 @@ O iPhone não aplica as telas ao pé da letra. O núcleo conhece esses casos par
 - **Apps que estavam só na Biblioteca de Apps voltam.** Toda gravação os põe no fim da última tela. `Snapshot::only_in_library()` diz antes quais são, e `came_back` diz depois quais voltaram. Apps do próprio iOS também podem voltar, sem que dê para saber quais.
 - **Widgets mudam de lugar.** Se os ícones ficaram na ordem pedida, a tela entra em `adjusted`, que não é uma diferença.
 - **Um widget pode voltar ao padrão** e esquecer o que a pessoa escolheu, como a cidade da previsão do tempo. `crates/device` devolve a escolha no campo onde o iPhone a procura, e desde então nenhuma gravação em um iPhone real a perdeu. Se ainda assim algum voltar ao padrão, ele entra em `reset`, para a pessoa escolher de novo.
-- **Identificadores são renovados.** Um item é reconhecido primeiro pelo identificador e depois pelo que ele é (`signature()`). O que pode ser trocado entre si, como dois widgets iguais, é ligado na ordem que foi pedida.
+- **Identificadores podem ser renovados.** No iPhone medido os dos widgets voltaram iguais, mas o núcleo não conta com isso. Um item é reconhecido primeiro pelo identificador e depois pelo que ele é (`signature()`). O que pode ser trocado entre si, como dois widgets iguais, é ligado na ordem que foi pedida.
 - **Pastas não têm identificador que dure.** De uma leitura para outra, a pasta é reconhecida pelo conteúdo e, na falta dele, pelo nome.
 - **Espaços vazios se fecham.** A leitura não mostra os buracos entre os ícones, então nem o desenho nem a cópia os guardam. O núcleo só percebe um buraco quando ele empurra um widget para baixo.
 
@@ -151,7 +151,7 @@ O formato e o lugar dos arquivos estão em [DATA_DICTIONARY.md](DATA_DICTIONARY.
 
 Uma sugestão entra no desenho como um passo, que dá para desfazer. Quem decide gravar é sempre a pessoa.
 
-**Por regras** (`crates/core/src/organize.rs`), sem internet. O que a pessoa abre todo dia fica à vista, e o resto vai para pastas por assunto. Os assuntos vêm de `crates/core/data/topics.json`. O `Style` escolhe entre rotina, assunto e poucas telas. Os widgets não saem do lugar: os ícones ocupam os lugares de ícones de cada tela, em volta deles. Quando sobram menos telas, os widgets das que saíram vão para a última, ou para uma nova se não couberem. Por isso repetir a organização não muda mais nada.
+**Por regras** (`crates/core/src/organize.rs`), sem internet. O que a pessoa abre todo dia fica à vista, e o resto vai para pastas por assunto. Os assuntos vêm de `crates/core/data/topics.json`. O `Style` escolhe entre rotina, assunto e poucas telas. Os widgets ficam na tela em que estão, e os ícones ocupam os lugares de ícones dela, em volta deles. Com menos ícones antes dele, um widget pode subir. Quando sobram menos telas, os widgets das que saíram vão para a última, ou para uma nova se não couberem. Por isso repetir a organização não muda mais nada.
 
 **Por IA** (`crates/ai/src/organize.rs`), com a chave da pessoa. Cada item recebe um número, e a IA responde com números: a barra, as telas em ordem e um resumo do que fez. Ela não recebe ferramentas nem fala com o iPhone, e nada do que vai identifica o aparelho.
 
@@ -180,7 +180,7 @@ A interface está em `apps/desktop/src`, em React e TypeScript.
 
 - **Estado.** Um estado em zustand (`state/store.ts`), com os ícones em outro à parte (`state/icons.ts`). As funções de `state/` fazem os pedidos e mudam o estado, e os componentes leem dele com `useApp`. As mudanças do desenho vão em fila, na ordem em que a pessoa as fez.
 - **Duas pontes.** `service/bridge.ts` define como se fala com o serviço. `service/tauri.ts` fala com a janela e `service/browser.ts` fala com o `dev-server`. O resto da interface não sabe qual está em uso.
-- **Nenhum cálculo de layout em TypeScript.** O Rust devolve o layout e a célula de cada item, e o CSS desenha. A interface só traduz a posição do ponteiro em um `Place` (`board/aim.ts`). Com a regra escrita duas vezes, o que se vê e o que se grava poderiam divergir.
+- **Nenhum cálculo de layout em TypeScript.** O Rust devolve o layout e a célula de cada item, e o CSS desenha. A interface traduz a posição do ponteiro em um `Place` (`board/aim.ts`) e, para pôr uma tela em ordem de uso, diz a ordem dos itens (`sortScreen`, em `state/draft.ts`). Onde cada um cabe é o Rust que decide. Com a regra escrita duas vezes, o que se vê e o que se grava poderiam divergir.
 - **Tipos gerados.** `src/bindings` sai dos tipos do Rust, pela biblioteca `ts-rs`. Ninguém edita essa pasta: `scripts/check-bindings.sh` a refaz e falha se ela estava velha.
 - **Textos.** `i18n/pt-BR.json` e `i18n/en-US.json` têm as mesmas chaves. Um `code` de falha vira a chave `fail.<code>`, e um teste confere se todo código do Rust tem texto.
 - **Estilos.** CSS comum em `styles/`: `tokens.css` tem cores, medidas e movimento, `app.css` tem a aparência das peças, `griddo.css` tem o que só o programa precisa e `font.css` tem a letra. Claro e escuro saem do mesmo token, com `light-dark()`.

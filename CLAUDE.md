@@ -23,19 +23,19 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo fmt --all --check                              # só confere
 bash scripts/check-bindings.sh                       # refaz src/bindings e falha se estava velho
 node scripts/check-versions.mjs                      # a versão é a mais nova do registro de mudanças
-node scripts/notices.mjs target/notices.txt          # as licenças das bibliotecas, como vão dentro do programa
+node scripts/notices.mjs target/notices.txt          # as licenças das bibliotecas, de todos os sistemas. Precisa do npm ci em apps/desktop
 docker compose up --build                            # interface em http://127.0.0.1:5173, sem Rust nem Node
 docker build --target checks .                       # as conferências da CI que rodam no Linux, sem os instaladores
 ```
 
-Em `apps/desktop` (Node 22.12 ou mais novo, `npm ci` antes):
+Em `apps/desktop` (Node 22.22.2 ou mais novo, `npm ci` antes):
 
 ```sh
 npm run typecheck
 npm run lint
 npm test                      # um arquivo: npm test -- src/state/draft.test.ts
 npm run build
-npm run e2e                   # testes no navegador, depois de npm run build e npx playwright install. Precisa do Rust e do griddo-dev-server fechado
+npm run e2e                   # testes no navegador, depois de npm run build e npx playwright install --with-deps. Precisa do Rust e do griddo-dev-server fechado
 ```
 
 Para trabalhar na interface com iPhones simulados, deixe `cargo run -p griddo-dev-server` aberto na raiz e `npm run dev` em `apps/desktop`. Abra http://127.0.0.1:5173.

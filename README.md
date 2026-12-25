@@ -2,7 +2,7 @@
 
 Organiza as telas do iPhone pelo computador, com o cabo USB. O Griddo lê as telas, guarda uma cópia, ajuda a tirar os apps sem uso, monta um desenho novo e só grava no iPhone depois do seu sim. É feito para Windows, Linux e macOS, em português e em inglês.
 
-> Versão 0.1.0, em desenvolvimento. Ainda não há instalador publicado.
+> Em desenvolvimento. Ainda não há instalador publicado. A versão e o que ela faz estão no [registro de mudanças](docs/CHANGELOG.md).
 
 *[In English](#in-english)*
 

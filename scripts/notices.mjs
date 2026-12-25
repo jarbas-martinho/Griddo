@@ -7,7 +7,7 @@
 // system and takes the file along with the interface. By hand, the text is for all the systems.
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
@@ -130,5 +130,6 @@ for (const part of parts) {
 
 const line = '='.repeat(80);
 const sections = [...groups.values()].map(({ text, names }) => `${line}\n${names.sort().join('\n')}\n\n${text}\n`);
+mkdirSync(dirname(resolve(file)), { recursive: true });
 writeFileSync(resolve(file), `Griddo is made with the work of many people. Each part keeps its own license.\n\n${sections.sort().join('\n')}`);
 console.log(`${parts.length} packages and ${groups.size} texts in ${file}.`);

@@ -285,6 +285,7 @@ h1:focus-visible, h2:focus-visible { outline: none; }
   font-size: 15px;
   width: 100%;
   white-space: normal;
+  text-wrap: balance;
 }
 .btn-sm { min-height: 32px; padding: 0 11px; border-radius: 10px; }
 .btn.wide { width: 100%; min-height: 42px; font-size: 14.5px; border-radius: 13px; }
@@ -556,7 +557,7 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   border-bottom: 1px solid var(--line);
 }
 .facts dt { color: var(--ink-2); }
-.facts dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.facts dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; text-wrap: balance; }
 .how { display: grid; gap: 4px; }
 .how dt { display: flex; align-items: center; gap: 8px; font-weight: 620; }
 .how dd { padding-left: 25px; margin-bottom: 10px; font-size: 13px; line-height: 1.6; color: var(--ink-2); }

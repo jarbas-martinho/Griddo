@@ -49,6 +49,14 @@ function wrongLooks(textKeys: string[]): string[] {
     }
   }
 
+  for (const box of document.querySelectorAll('.facts dd, .sp-foot button, .dialog-foot button')) {
+    range.selectNodeContents(box);
+    const lines = new Map<number, number>();
+    for (const { top, width } of range.getClientRects()) lines.set(Math.round(top), (lines.get(Math.round(top)) ?? 0) + width);
+    const widths = [...lines.entries()].sort(([one], [other]) => one - other).map(([, width]) => width);
+    if (widths.length > 1 && (widths.at(-1) ?? 0) < Math.max(...widths) / 3) say('a word or a unit left alone on its line', box);
+  }
+
   for (const box of document.querySelectorAll('.dialog, .menu, .toast, .selbar, .sp-foot button')) {
     const { left, right, top, bottom } = box.getBoundingClientRect();
     if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) say('out of the window', box);

@@ -37,13 +37,6 @@ function create(language: Language): Translator {
   const gigabytes = unit('gigabyte', 1);
   const megabytes = unit('megabyte', 0);
   const fewMegabytes = unit('megabyte', 1);
-  const size = (bytes: number) => {
-    if (bytes >= GIGABYTE) return gigabytes.format(bytes / 1e9);
-    if (bytes >= 1e7) return megabytes.format(bytes / 1e6);
-    if (bytes >= MEGABYTE) return fewMegabytes.format(bytes / 1e6);
-    // The system calls it "kB", and the iPhone writes "KB".
-    return `${Math.round(bytes / 1000).toLocaleString(language)} KB`;
-  };
   const names = new Intl.Collator(language, { numeric: true });
   const parts = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const time = new Intl.DateTimeFormat(language, { hour: language === 'pt-BR' ? '2-digit' : 'numeric', minute: '2-digit' });
@@ -52,8 +45,13 @@ function create(language: Language): Translator {
     language,
     t,
     number: (value) => value.toLocaleString(language),
-    // The number and its unit stay on the same line.
-    size: (bytes) => size(bytes).replace(' ', '\u00A0'),
+    size(bytes) {
+      if (bytes >= GIGABYTE) return gigabytes.format(bytes / 1e9);
+      if (bytes >= 1e7) return megabytes.format(bytes / 1e6);
+      if (bytes >= MEGABYTE) return fewMegabytes.format(bytes / 1e6);
+      // The system calls it "kB", and the iPhone writes "KB".
+      return `${Math.round(bytes / 1000).toLocaleString(language)} KB`;
+    },
     stamp(moment, now = new Date()) {
       const date = new Date(moment);
       const part = (type: string) => parts.formatToParts(date).find((found) => found.type === type)?.value ?? '';

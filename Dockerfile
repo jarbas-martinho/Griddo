@@ -95,6 +95,8 @@ COPY --from=check-interface --chown=pwuser:pwuser /griddo /griddo
 WORKDIR /griddo/apps/desktop
 USER pwuser
 ENV GRIDDO_DEV_SITE=/griddo/apps/desktop/dist
+# Only so that it waits: with Cargo at work on the same computer, a browser goes for many seconds without drawing.
+COPY --from=check-rust /home/griddo/passed /tmp/rust
 # There is no Cargo here, so the tests take the server that is already at its usual address, thanks
 # to reuseExistingServer in playwright.config.ts. Neither of them needs a network.
 RUN --network=none griddo-dev-server & npm run e2e

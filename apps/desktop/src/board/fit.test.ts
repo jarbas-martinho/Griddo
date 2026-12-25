@@ -24,6 +24,12 @@ describe('the size of the icons on the board', () => {
     expect(boardUnit({ width: 9000, height: 9000 }, GRID, 1.6)).toBe(78);
   });
 
+  it('has the usual size where the buttons that change it do not fit', () => {
+    const [wide, narrow] = [{ width: 721, height: 5000 }, { width: 720, height: 5000 }];
+    expect(boardUnit(wide, GRID, 0.7)).toBeLessThan(boardUnit(wide, GRID, 1));
+    expect(boardUnit(narrow, GRID, 0.7)).toBe(boardUnit(narrow, GRID, 1));
+  });
+
   it('counts the columns and the rows of this iPhone', () => {
     expect(boardUnit({ width: 400, height: 5000 }, { columns: 6, rows: 6 }, 1)).toBeLessThan(boardUnit({ width: 400, height: 5000 }, GRID, 1));
   });

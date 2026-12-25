@@ -389,3 +389,14 @@ test('the board grows and shrinks', async ({ griddo }) => {
   await expect.poll(width).toBeLessThan(usual);
 });
 
+test('a window without the buttons of the size has the usual size', async ({ griddo, page }) => {
+  const width = async () => (await griddo.screen(1).boundingBox())?.width ?? 0;
+  await makeSmallest(page);
+  await expect(griddo.button('scr.zoomOut')).toBeHidden();
+  const usual = await width();
+  await page.setViewportSize({ width: 1400, height: 832 });
+  for (let click = 0; click < 3; click += 1) await griddo.button('scr.zoomOut').click();
+  await makeSmallest(page);
+  await expect.poll(width).toBeCloseTo(usual, 0);
+});
+

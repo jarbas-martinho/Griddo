@@ -1939,6 +1939,7 @@ kbd {
 
 /* ---------- smaller windows ---------- */
 @container (max-width: 720px) {
+  /* The same width as in `fit.ts`. */
   .zoom { display: none; }
   .find input { width: 36px; padding-right: 0; transition: width var(--t-mid) var(--spring-soft); }
   .find input:not(:focus)::placeholder { color: transparent; }

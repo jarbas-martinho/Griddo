@@ -1,0 +1,39 @@
+name: Bug / Defeito
+description: Something did not work. / Algo não funcionou.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / O que aconteceu
+      description: And what you expected. / E o que você esperava.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat / Passos para repetir
+      description: With the made-up iPhone, if it also happens there. / Com o iPhone inventado, se também acontecer nele.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Where / Onde
+      options: [Browser demo / Demonstração no navegador, Windows, Linux, macOS]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Griddo version or commit / Versão ou commit do Griddo
+      description: The version is in Settings. / A versão está em Ajustes.
+    validations:
+      required: false
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Personal data / Dados pessoais
+      options:
+        - label: There is no data from a real iPhone here (screenshots, app lists, names, identifiers). / Não há dados de um iPhone real aqui (prints, listas de apps, nomes, identificadores).
+          required: true

@@ -217,7 +217,7 @@ A versão é escrita só em `Cargo.toml`. A janela, os instaladores e a tela de 
 
 1. Mude `version` em `[workspace.package]`, no `Cargo.toml` da raiz.
 2. Rode `cargo update --workspace` para levar o número ao `Cargo.lock`. As rotinas usam `--locked` e falham se ele ficar para trás.
-3. Em [CHANGELOG.md](CHANGELOG.md), ponha a versão no alto, com a data, no formato que o arquivo já usa. Na primeira que for publicada, tire também os avisos de que ainda não há instalador, aqui, no [README](../README.md) e no próprio registro.
+3. Em [CHANGELOG.md](CHANGELOG.md), ponha a versão no alto, com a data, no formato que o arquivo já usa. Na primeira que for publicada, tire também os avisos de que ainda não há instalador, aqui, no README, em [inglês](../README.md) e em [português](../README.pt-BR.md), e no próprio registro.
 4. Rode `node scripts/check-versions.mjs`.
 5. Leve a mudança a `main` e espere a conferência automática passar.
 6. Crie a tag e a envie, com o número novo no lugar do exemplo:

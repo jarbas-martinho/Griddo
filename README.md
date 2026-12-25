@@ -1,65 +1,145 @@
-# Griddo
+<div align="center">
 
-Organiza as telas do iPhone pelo computador, com o cabo USB. O Griddo lê as telas, guarda uma cópia, ajuda a tirar os apps sem uso, monta um desenho novo e só grava no iPhone depois do seu sim. É feito para Windows, Linux e macOS, em português e em inglês.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+  <img src="docs/images/logo-light.svg" alt="Griddo" width="264">
+</picture>
 
-> Em desenvolvimento. Ainda não há instalador publicado. A versão e o que ela faz estão no [registro de mudanças](docs/CHANGELOG.md).
+<br>
 
-*[In English](#in-english)*
+**Organize your iPhone Home Screen from your computer, over USB.<br>Free, open source, and nothing changes until you say yes.**
 
-![A etapa Telas, com duas telas de um iPhone inventado, a barra de baixo e as formas de pedir uma sugestão](docs/images/telas.webp)
+[![CI](https://github.com/jarbas-martinho/griddo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jarbas-martinho/griddo/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/license-MIT-0b7a75)](LICENSE)
+![Windows, Linux, macOS](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-555)
+[![Rust](https://img.shields.io/badge/Rust-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![Tauri 2](https://img.shields.io/badge/Tauri%202-24c8d8?logo=tauri&logoColor=white)](https://v2.tauri.app)
+[![PRs](https://img.shields.io/badge/PRs-welcome-f25c05)](CONTRIBUTING.md)
 
-## O que ele faz
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-1. **Conectar.** Encontra o iPhone no cabo e diz o que falta: plugar, desbloquear ou confiar no computador.
-2. **Copiar.** Guarda as telas em um arquivo antes de qualquer mudança, sem nunca escrever por cima de uma cópia antiga.
-3. **Entender o uso.** O iPhone não conta ao computador quando cada app foi aberto. O Griddo lê isso nos seus prints de "Armazenamento do iPhone", com IA, ou nas suas respostas, sem ela.
-4. **Limpar.** Mostra os apps parados, com tamanho e último uso. Apps que ele reconhece como de banco, senha, documento, saúde, mensagem, foto, vídeo ou nota não são sugeridos, e você pode proteger outros.
-5. **Organizar.** Arraste e solte entre telas, pastas e a barra de baixo. Ou peça uma sugestão: por regras, no próprio computador, ou por IA, com a sua chave.
-6. **Gravar.** Mostra tudo o que vai mudar, espera o seu sim, grava, lê de novo e compara.
-7. **Restaurar.** Traz uma cópia de volta, pelo mesmo caminho e com a mesma revisão.
+[Features](#features) · [Try it](#try-it-without-an-iphone) · [What is tested](#what-is-tested) · [Privacy](#privacy) · [Contributing](#contributing)
 
-## O que ele não faz
+<img src="docs/images/en-US/demo.webp" alt="Griddo in use with a made-up iPhone: an icon is dragged to another place, a suggestion groups the apps into folders, the changes are reviewed and then applied" width="880">
 
-- Não troca o papel de parede, não cria widgets, não muda ajustes do iPhone e não apaga dados de dentro dos apps. A ajuda do programa mostra como fazer cada um no iPhone.
-- Não traz um app de volta. Remover um app apaga também os dados dele, e isso não tem volta: a cópia guarda as telas, não os apps nem os dados deles. Antes de remover apps, faça um backup do iPhone.
+</div>
 
-## Os seus dados
+> [!NOTE]
+> Griddo is in development and has no installer to download yet. You can [try it in the browser](#try-it-without-an-iphone) with a made-up iPhone, or [build the app](docs/DEPLOYMENT.md) and use your own.
 
-Sem a IA, tudo o que o Griddo lê fica no seu computador. O projeto não tem servidor e não coleta nada. A IA é opcional: você escolhe o provedor e usa a sua chave. Quando você a usa, os nomes dos apps, a arrumação das telas e os prints que você escolher vão para esse provedor. Antes de pedir uma sugestão, dá para ler o texto inteiro que será enviado. Os detalhes estão em [docs/SECURITY.md](docs/SECURITY.md).
+Moving dozens of icons with one finger, one page at a time, is slow. Griddo puts every screen of your iPhone side by side on a big display. Drag things where you want them, or ask for a suggestion and adjust it. Then review the result and send it through the cable.
 
-## Experimentar sem iPhone
+## Features
 
-Com o Docker, sem instalar mais nada:
+- **All your screens at once.** Drag and drop between pages, folders and the Dock, with undo, redo and full keyboard control.
+- **Suggestions, with or without AI.** Three ready-made styles run by simple rules on your computer. Or use your own key for Claude, ChatGPT, Gemini, OpenRouter, a local model through Ollama, or any compatible service.
+- **Find what you no longer use.** See idle apps with their size and last use, and choose what goes.
+- **A snapshot before every change.** Griddo saves your layout to a file, never overwrites an old one, and can bring any of them back.
+- **Reviewed, applied, checked.** You see every change first. After applying, Griddo reads the iPhone again and compares.
+- **Made for everyone.** English and Brazilian Portuguese, light and dark, reduced motion, high contrast and labels for screen readers.
+
+### Get a layout in one click
+
+By routine, by topic, or with as few screens as possible. A suggestion is only a draft: keep it, change it or throw it away.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en-US/suggestion-dark.webp">
+  <img src="docs/images/en-US/suggestion-light.webp" alt="The suggested layout, with one screen of folders by topic and a summary of each screen at the side" width="880">
+</picture>
+
+### Clear out idle apps
+
+The iPhone does not tell the computer when an app was last opened. Griddo learns it from your iPhone Storage screenshots, read by the AI you choose, or from your own answers. Apps it recognizes as banking, passwords, documents, health, messages, photos, video or notes are never suggested, and you can protect others.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en-US/cleanup-dark.webp">
+  <img src="docs/images/en-US/cleanup-light.webp" alt="A list of idle apps with their size and last use, and how much space they would free up" width="880">
+</picture>
+
+### See everything before it happens
+
+The current screens and the new ones, side by side, with a list of what moves. The iPhone only changes after you press the button.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en-US/review-dark.webp">
+  <img src="docs/images/en-US/review-light.webp" alt="The review, with the screens as they are now, how they will look, and a list of what changes" width="880">
+</picture>
+
+## Try it without an iPhone
+
+All you need is [Docker](https://docs.docker.com/get-started/get-docker/):
 
 ```sh
+git clone https://github.com/jarbas-martinho/griddo.git
+cd griddo
 docker compose up --build
 ```
 
-Abra http://127.0.0.1:5173. Os iPhones são inventados e nada sai do lugar no seu.
+Open http://127.0.0.1:5173. The iPhones there are made up, so you can move, remove and break anything.
 
-Para abrir a janela de verdade, com o iPhone no cabo, veja [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+To use your own iPhone, build the desktop app by following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (in Portuguese). **Make a full iPhone backup first.**
 
-## O que já foi testado
+## What is tested
 
-| Parte | Onde |
+Griddo changes a real device, so we say exactly how far each part has been proven.
+
+| Part | Where it has been tested |
 |---|---|
-| Ler, gravar e restaurar as telas | iPhone com iOS 27.3, no Windows 11, sem a janela do programa |
-| A janela do programa | No Windows, no macOS e no Linux, do conectar ao restaurar, por um roteiro automático e com o iPhone simulado |
-| Remover apps e o primeiro "Confiar neste computador?" | Só no iPhone simulado |
-| Sugestão e leitura de prints por IA | Só com servidores que imitam os provedores |
+| Read, apply and restore the screens | A real iPhone with iOS 27.3, on Windows 11, with an earlier version of the code and without the app window |
+| The app window, from connecting to restoring | Windows, Linux and macOS, by an automated script with a simulated iPhone |
+| Removing apps, and the first "Trust This Computer?" | Simulated iPhone only |
+| AI suggestions and screenshot reading | Only against servers that imitate the providers |
 
-O que falta está em [docs/ROADMAP.md](docs/ROADMAP.md).
+The [roadmap](docs/ROADMAP.md) (in Portuguese) lists what is missing before the first release.
 
-## Para quem desenvolve
+## Good to know
 
-O programa é feito em Rust, com uma janela Tauri 2 e uma interface em React. Comece pelo [índice dos documentos](docs/README.md). As regras para mudar o código estão em [CLAUDE.md](CLAUDE.md), que vale para pessoas e para assistentes.
+- **Removing an app also erases its data, and that cannot be undone.** A snapshot keeps the layout, not the apps or their data.
+- When a layout is applied, iOS puts apps that were only in the App Library back on the last screen. Griddo tells you which ones to expect, except for some of Apple's own.
+- A widget may go back to its default settings. Griddo tries to keep them and warns you if one was reset.
+- Griddo does not change the wallpaper, create widgets or touch iPhone settings.
 
-## Licença
+## Privacy
 
-[MIT](LICENSE): qualquer pessoa pode usar, mudar e distribuir o Griddo, desde que mantenha o aviso de autoria e a licença. As bibliotecas, a fonte e os ícones que ele usa seguem as próprias licenças, que o programa mostra em **Ajustes > Licenças das bibliotecas**.
+There is no Griddo server and no analytics. What Griddo reads from your iPhone stays on your computer.
 
-## In English
+AI is optional and stays off until you set it up. When you use it, the names of your apps, the layout and any screenshots you pick go to the provider you chose. You can read the full text of a suggestion request before sending it. The details are in [docs/SECURITY.md](docs/SECURITY.md) (in Portuguese).
 
-Griddo organizes your iPhone home screens from a computer, over USB. It reads the screens, saves a copy, helps you find unused apps, builds a new layout (by hand, by simple rules or with your own AI key) and writes it only after you approve every change. It is built for Windows, Linux and macOS, in English and Brazilian Portuguese.
+## How it works
 
-It is under development and has no release yet. To try it with a made-up iPhone, run `docker compose up --build` and open http://127.0.0.1:5173. The documents are in Portuguese. Code, comments and commits are in English. The license is [MIT](LICENSE).
+```mermaid
+flowchart LR
+    ui[React interface] --> service[Rust service]
+    service --> core[Core: layout and safety rules]
+    service --> ai[AI, optional]
+    core --> device[iPhone over USB]
+    core --> simulator[Simulated iPhone]
+```
+
+Only the core can approve a change to the iPhone, and only after its checks and your yes. The simulator answers and fails like a real device, so almost everything can be developed and tested without one.
+
+Built with [Rust](https://www.rust-lang.org), [Tauri 2](https://v2.tauri.app), [React](https://react.dev) and [idevice](https://github.com/jkcoxson/idevice), the library that talks to the iPhone. Read more in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (in Portuguese).
+
+## Contributing
+
+Griddo gets better with every iPhone, system and language it meets. You do not need to know Rust to help:
+
+| You have | You can |
+|---|---|
+| Ten minutes | Try the demo and [tell us what confused you](https://github.com/jarbas-martinho/griddo/issues/new/choose) |
+| An iPhone and a cable | Run the [read-only test](CONTRIBUTING.md#test-with-your-iphone) and report your model and iOS version |
+| An AI key | Tell us how a suggestion went with your provider |
+| A screen reader, or Linux with Wayland | Go through the app and report what gets in the way |
+| React or Rust | Pick something from the [roadmap](docs/ROADMAP.md) and open a pull request |
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). Issues and pull requests are welcome in English or Portuguese. If you like the idea, a star helps other people find it.
+
+## Author
+
+Created and maintained by **Jarbas Martinho** ([@jarbas-martinho](https://github.com/jarbas-martinho)), with the help of [everyone who contributes](https://github.com/jarbas-martinho/griddo/graphs/contributors).
+
+## License
+
+[MIT](LICENSE). The libraries, the font and the icons keep their own licenses, listed in the app under **Settings**.
+
+Griddo is an independent project, not affiliated with or endorsed by Apple. iPhone, iOS and macOS are trademarks of Apple Inc.

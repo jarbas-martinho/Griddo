@@ -13,6 +13,7 @@ Comece pela [arquitetura](ARCHITECTURE.md) para entender o projeto, ou por [usar
 | [ROADMAP.md](ROADMAP.md) | O que está pronto, o que falta provar e o que vem depois |
 | [CHANGELOG.md](CHANGELOG.md) | O que mudou em cada versão |
 | [crates/device/README.md](../crates/device/README.md) | O que foi medido em um iPhone real |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | Como ajudar, com ou sem código (em inglês) |
 | [CLAUDE.md](../CLAUDE.md) | As regras e os comandos para mudar o código |
 
 Uma mudança só está pronta quando os documentos que ela afeta mudam junto.

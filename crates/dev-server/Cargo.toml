@@ -4,6 +4,7 @@ description = "The service of Griddo over HTTP with made-up iPhones, to develop 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 repository.workspace = true
 publish = false
 

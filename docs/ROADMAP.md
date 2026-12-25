@@ -17,12 +17,11 @@ O estado de cada parte em 25 de dezembro de 2026, o que falta para a primeira ve
 
 ## Antes da primeira versão publicada
 
-1. Escolher a licença.
-2. Conversar com cada provedor de IA usando uma chave de verdade.
-3. Remover um app em um iPhone de testes, com apps que ninguém usa.
-4. Fazer o primeiro "Confiar neste computador?" pelo próprio Griddo, em um iPhone que ainda não confia no computador.
-5. Usar o programa instalado em cada sistema, com um iPhone.
-6. Decidir se a primeira versão sai assinada. Sem assinatura, o Windows e o macOS avisam que a origem é desconhecida.
+1. Conversar com cada provedor de IA usando uma chave de verdade.
+2. Remover um app em um iPhone de testes, com apps que ninguém usa.
+3. Fazer o primeiro "Confiar neste computador?" pelo próprio Griddo, em um iPhone que ainda não confia no computador.
+4. Usar o programa instalado em cada sistema, com um iPhone.
+5. Decidir se a primeira versão sai assinada. Sem assinatura, o Windows e o macOS avisam que a origem é desconhecida.
 
 ## Depois
 

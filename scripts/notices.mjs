@@ -1,5 +1,5 @@
-// The licenses of the work of others that is inside the program, in one text. Most of them ask for
-// it to go along with every copy.
+// The license of Griddo and the ones of the work of others that is inside it, in one text. Most of
+// them ask for it to go along with every copy.
 //
 //   node scripts/notices.mjs <file>
 //
@@ -130,7 +130,9 @@ for (const part of parts) {
 
 /** As long as the line that fits in the box where the interface shows this. */
 const line = '='.repeat(72);
-const sections = [...groups.values()].map(({ text, names }) => `${line}\n${names.sort().join('\n')}\n\n${text}\n`);
+const section = (names, text) => `${line}\n${names.sort().join('\n')}\n\n${text}\n`;
+const ours = section(['Griddo, MIT\n  https://github.com/jarbas-martinho/Griddo'], read(root, 'LICENSE'));
+const sections = [ours, ...[...groups.values()].map(({ text, names }) => section(names, text)).sort()];
 mkdirSync(dirname(resolve(file)), { recursive: true });
-writeFileSync(resolve(file), `Griddo is made with the work of many people. Each part keeps its own license.\n\n${sections.sort().join('\n')}`);
+writeFileSync(resolve(file), `Griddo is made with the work of many people. Each part keeps its own license.\n\n${sections.join('\n')}`);
 console.log(`${parts.length} packages and ${groups.size} texts in ${file}.`);

@@ -54,10 +54,10 @@ O programa é feito em Rust, com uma janela Tauri 2 e uma interface em React. Co
 
 ## Licença
 
-Ainda está sendo escolhida. Até lá, o código pode ser lido, mas ninguém tem permissão para usá-lo ou distribuí-lo.
+[MIT](LICENSE): qualquer pessoa pode usar, mudar e distribuir o Griddo, desde que mantenha o aviso de autoria e a licença. As bibliotecas, a fonte e os ícones que ele usa seguem as próprias licenças, que o programa mostra em **Ajustes > Licenças das bibliotecas**.
 
 ## In English
 
 Griddo organizes your iPhone home screens from a computer, over USB. It reads the screens, saves a copy, helps you find unused apps, builds a new layout (by hand, by simple rules or with your own AI key) and writes it only after you approve every change. It is built for Windows, Linux and macOS, in English and Brazilian Portuguese.
 
-It is under development and has no release yet. To try it with a made-up iPhone, run `docker compose up --build` and open http://127.0.0.1:5173. The documents are in Portuguese. Code, comments and commits are in English.
+It is under development and has no release yet. To try it with a made-up iPhone, run `docker compose up --build` and open http://127.0.0.1:5173. The documents are in Portuguese. Code, comments and commits are in English. The license is [MIT](LICENSE).

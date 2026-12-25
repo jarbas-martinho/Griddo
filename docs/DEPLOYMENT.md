@@ -155,7 +155,9 @@ Os testes de `apps/desktop/e2e` percorrem a interface com o serviço de verdade 
 - **Feche antes o `cargo run -p griddo-dev-server` e o Docker Compose**, que usam o mesmo endereço, ou escolha outro com `GRIDDO_DEV_ADDRESS`. Um servidor já ligado só serve se tiver sido aberto com `GRIDDO_DEV_SITE`.
 - **`npm run e2e:installed` não precisa de nada disso**, só do programa instalado e fechado. Ele muda o idioma nos ajustes desse programa e guarda cópias do iPhone de demonstração. Em um terminal de administrador, o WebView2 só deixa o teste entrar com o valor de registro que está em `installers.yml`.
 
-### Licenças das bibliotecas
+### Licenças
+
+O Griddo é [MIT](../LICENSE). O texto vai no começo de `dist/notices.txt` e também nos pacotes `.deb` e `.rpm`, no lugar em que cada um guarda licenças. Os instaladores do Windows não pedem que a pessoa a aceite, porque a MIT não pede isso de quem só usa o programa.
 
 O programa leva dentro dele o trabalho de centenas de projetos, e a maioria pede que a licença acompanhe cada cópia. Ao montar o programa, `scripts/notices.mjs` junta os textos do que entra nele naquele sistema: as bibliotecas do Rust e da interface, a fonte e os ícones. Eles ficam em `dist/notices.txt`, que vai com a interface e aparece em **Ajustes > Licenças das bibliotecas**. Quem abre a interface sem montar o programa vê ali um aviso de que os textos não vieram.
 

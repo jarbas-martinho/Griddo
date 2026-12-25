@@ -42,6 +42,7 @@
     ],
     "publisher": "Griddo contributors",
     "copyright": "Copyright (c) 2026 Griddo contributors",
+    "license": "MIT",
     "category": "Utility",
     "shortDescription": "Organize the home screens of an iPhone over the USB cable",
     "longDescription": "Griddo reads the home screens of an iPhone over the USB cable, keeps a copy of them, helps to clean up the apps that are not used and arranges the rest by hand or by a suggestion. Nothing is written to the iPhone before the person approves it, and any copy can be brought back.",
@@ -61,11 +62,13 @@
       "deb": {
         "depends": ["usbmuxd"],
         "section": "utils",
-        "desktopTemplate": "linux/griddo.desktop"
+        "desktopTemplate": "linux/griddo.desktop",
+        "files": { "/usr/share/doc/griddo/copyright": "../../../LICENSE" }
       },
       "rpm": {
         "depends": ["usbmuxd"],
-        "desktopTemplate": "linux/griddo.desktop"
+        "desktopTemplate": "linux/griddo.desktop",
+        "files": { "/usr/share/licenses/griddo/LICENSE": "../../../LICENSE" }
       }
     },
     "macOS": {

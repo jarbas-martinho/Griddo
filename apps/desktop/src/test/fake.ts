@@ -1,7 +1,7 @@
 import { connectBridge, ServiceError } from '../service';
 import type { Bridge } from '../service/bridge';
 import type {
-  About, AiView, Cell, CleanupApp, DetectedDevice, DraftView, Entry, Home, ItemView, Layout, Replies, ScreensView, ServiceEvent, ServiceRequest, Settings,
+  About, Aftermath, AiView, Cell, CleanupApp, DetectedDevice, DraftView, Entry, Home, ItemView, Layout, Replies, ScreensView, ServiceEvent, ServiceRequest, Settings,
 } from '../service/types';
 import { open } from '../state/store';
 
@@ -70,9 +70,12 @@ export function homeOf(change: Partial<Home> = {}, layout = layoutOf(['phone'], 
   return {
     device: { id: 'A', connection: 'usb', name: 'iPhone A', productType: 'iPhone17,1', iosVersion: '27.3' },
     grid: ABOUT.grid,
-    items: ids.map(app), library: [], now: viewOf(layout), draft: draftOf(layout), copy: COPY, ...change,
+    items: ids.map(app), library: [], now: viewOf(layout), draft: draftOf(layout), copy: COPY, aftermath: null, ...change,
   };
 }
+
+/** What an iPhone did by itself with new screens: nothing, unless a test says so. */
+export const aftermathOf = (change: Partial<Aftermath> = {}): Aftermath => ({ missing: [], unexpected: [], cameBack: [], adjusted: [], reset: [], ...change });
 
 /** What is asked for behind the scenes whenever an iPhone opens. */
 const QUIET: Answers = {

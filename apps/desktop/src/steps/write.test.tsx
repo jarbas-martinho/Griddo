@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Change, ItemView, ProposalView, Written } from '../service/types';
-import { COPY, draftOf, failure, fails, FakeService, homeOf, iphone, layoutOf, settle, viewOf } from '../test/fake';
+import { aftermathOf, COPY, draftOf, failure, fails, FakeService, homeOf, iphone, layoutOf, settle, viewOf } from '../test/fake';
 import { restoreCopy } from '../state/copies';
 import { go } from '../state/navigation';
 import { arrive } from '../state/phone';
@@ -20,7 +20,7 @@ const proposalOf = (change: Partial<ProposalView> = {}): ProposalView => ({
   widgets: [], comingBack: [], after: viewOf(NEXT), ...change,
 });
 const writtenOf = (change: Partial<Written> = {}): Written => ({
-  outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], adjusted: [], reset: [], backup: { ...COPY, id: 'copy-9' }, home: homeOf({}, NEXT), ...change,
+  outcome: 'done', differences: [], aftermath: aftermathOf(), backup: { ...COPY, id: 'copy-9' }, home: homeOf({}, NEXT), ...change,
 });
 
 let service: FakeService;
@@ -281,7 +281,7 @@ describe('writing', () => {
   });
 
   test('tells on which screens the iPhone chose other places for the widgets', async () => {
-    service.answers.write = writtenOf({ adjusted: [0, 2] });
+    service.answers.write = writtenOf({ aftermath: aftermathOf({ adjusted: [0, 2] }) });
     await show();
     await apply();
     expect(title()).toHaveTextContent('Gravado e conferido');
@@ -293,7 +293,7 @@ describe('writing', () => {
     const weather: ItemView = { ...back('weather'), id: 'widget:weather', kind: 'widget', name: 'Tempo', size: 'small', span: { columns: 2, rows: 2 } };
     const home = homeOf({}, NEXT);
     service.answers.propose = proposalOf({ widgets: [weather.id] });
-    service.answers.write = writtenOf({ reset: [weather.id], home: { ...home, items: [...home.items, weather] } });
+    service.answers.write = writtenOf({ aftermath: aftermathOf({ reset: [weather.id] }), home: { ...home, items: [...home.items, weather] } });
     await show();
     await apply();
     expect(title()).toHaveTextContent('Gravado e conferido');
@@ -313,7 +313,7 @@ describe('writing', () => {
 
 describe('the apps that came back', () => {
   test('one can only be hidden on the iPhone', async () => {
-    service.answers.write = writtenOf({ cameBack: ['app:wine'] });
+    service.answers.write = writtenOf({ aftermath: aftermathOf({ cameBack: ['app:wine'] }) });
     await show();
     await apply();
     expect(screen.getByText('1 app voltou da Biblioteca')).toBeVisible();
@@ -322,7 +322,7 @@ describe('the apps that came back', () => {
   });
 
   test('many can go to a folder, which is one more change for the person to check', async () => {
-    service.answers.write = writtenOf({ cameBack: ['app:wine', 'app:shoes'] });
+    service.answers.write = writtenOf({ aftermath: aftermathOf({ cameBack: ['app:wine', 'app:shoes'] }) });
     await show();
     await apply();
     await userEvent.click(button('Juntar em uma pasta'));
@@ -352,7 +352,7 @@ describe('a write that did not go well', () => {
   test('because the iPhone did something else shows what is different', async () => {
     service.answers.propose = proposalOf({ widgets: ['widget:1'] });
     service.answers.write = writtenOf({
-      outcome: 'different', missing: ['Weather'], unexpected: ['app:x'], cameBack: ['app:wine'],
+      outcome: 'different', aftermath: aftermathOf({ missing: ['Weather'], unexpected: ['app:x'], cameBack: ['app:wine'] }),
       differences: [{ type: 'itemMoved', item: 'bank', from: { type: 'screen', screen: 0 }, to: { type: 'screen', screen: 1 } }],
       home: homeOf({ draft: draftOf(NEXT, { changed: true }) }),
     });

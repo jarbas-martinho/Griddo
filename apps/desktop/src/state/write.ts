@@ -107,7 +107,7 @@ export async function retry(): Promise<void> {
 
 /** The apps that a write took out of the App Library: the ones that the iPhone told, or the ones that had to come. */
 export const cameBack = ({ result, arrived, proposal }: Writing): string[] =>
-  result?.cameBack ?? (arrived === 'all' ? (proposal?.comingBack ?? []).map(({ id }) => id) : []);
+  result?.aftermath.cameBack ?? (arrived === 'all' ? (proposal?.comingBack ?? []).map(({ id }) => id) : []);
 
 /** Puts in a folder the apps that came back from the App Library. It is one more change, which needs its own yes. */
 export async function groupCameBack(): Promise<void> {

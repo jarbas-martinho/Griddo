@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { DraftView, ProposalView, Written } from '../service/types';
-import { COPY, draftOf, fails, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
+import { aftermathOf, COPY, draftOf, fails, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
 import { edit } from './draft';
 import { go } from './navigation';
 import { arrive } from './phone';
@@ -10,7 +10,7 @@ import { cameBack, groupCameBack, propose, retry, write } from './write';
 
 const proposal: ProposalView = { fingerprint: 'yes-1', changes: [{ type: 'reordered', at: { type: 'dock' } }], widgets: [], comingBack: [], after: viewOf(layoutOf([])) };
 const written = (change: Partial<Written> = {}): Written => ({
-  outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], adjusted: [], reset: [], backup: COPY, home: homeOf(), ...change,
+  outcome: 'done', differences: [], aftermath: aftermathOf(), backup: COPY, home: homeOf(), ...change,
 });
 let service: FakeService;
 
@@ -223,7 +223,7 @@ test('without an answer, the apps that came back are the ones that had to come',
 
 test('the apps that came back can go to a folder, which waits for another yes', async () => {
   const after = homeOf({}, layoutOf(['phone'], ['mail', 'radio', 'atlas']));
-  service.answers.write = written({ cameBack: ['radio', 'atlas'], home: after });
+  service.answers.write = written({ aftermath: aftermathOf({ cameBack: ['radio', 'atlas'] }), home: after });
   service.answers.edit = draftOf(layoutOf(['phone'], ['mail', ['Biblioteca', 'radio', 'atlas']]), { changed: true });
   await propose();
   await write();

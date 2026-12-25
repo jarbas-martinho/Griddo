@@ -28,6 +28,9 @@ pub struct Home {
     pub draft: DraftView,
     /// The copy with the screens as they are on the iPhone, unless it could not be saved.
     pub copy: Option<Backup>,
+    /// What the iPhone did by itself with the last screens that were sent, when nobody saw how that
+    /// ended. `None` too when it still has the ones from before.
+    pub aftermath: Option<Aftermath>,
 }
 
 /// An app, by the id that gives its icon and by the name to show.
@@ -140,8 +143,20 @@ pub enum WriteOutcome {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Written {
     pub outcome: WriteOutcome,
-    /// From what was asked for to what is there.
+    /// From what was asked for to what is there. Empty when nothing was done.
     pub differences: Vec<Change>,
+    pub aftermath: Aftermath,
+    /// The copy to go back to.
+    pub backup: Backup,
+    /// The iPhone as it is now. When it is not as asked, the draft is still there to try again.
+    pub home: Home,
+}
+
+/// What an iPhone does by itself when it gets new screens.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Aftermath {
     /// Names of what is no longer on the screens.
     pub missing: Vec<String>,
     /// What appeared without being asked for.
@@ -153,10 +168,6 @@ pub struct Written {
     pub adjusted: Vec<usize>,
     /// Widgets that lost what the person had chosen in them, such as a city.
     pub reset: Vec<ItemId>,
-    /// The copy to go back to.
-    pub backup: Backup,
-    /// The iPhone as it is now. When it is not as asked, the draft is still there to try again.
-    pub home: Home,
 }
 
 /// The copies of the screens of this iPhone, the newest first.

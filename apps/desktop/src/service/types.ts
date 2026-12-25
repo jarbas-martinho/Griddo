@@ -1,5 +1,6 @@
 /** The types of the Rust side, which writes them in `bindings`. */
 export type { About } from '../bindings/About';
+export type { Aftermath } from '../bindings/Aftermath';
 export type { AiPreview } from '../bindings/AiPreview';
 export type { AiSettings } from '../bindings/AiSettings';
 export type { AiSuggestion } from '../bindings/AiSuggestion';

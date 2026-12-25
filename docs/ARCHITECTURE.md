@@ -105,15 +105,17 @@ O sim da pessoa volta com o mesmo `fingerprint`. Com outro, `approve()` recusa. 
 
 Um erro de conexão no passo 5 não quer dizer que a gravação falhou, porque ela pode ter chegado. Nesse caso o núcleo segue para as leituras. Se nem elas forem possíveis, o resultado é `Unconfirmed`, que leva junto a cópia. A interface então só lê e compara: ou mostra que o desenho chegou, ou volta à revisão. Gravar de novo pede outro sim.
 
-O `WriteReport` traz o resultado, a cópia para onde voltar, a leitura final e o que o iPhone fez por conta própria:
+O `WriteReport` traz a leitura de antes, a cópia para onde voltar, a leitura final e o `Outcome`, que diz o que mudou e o que o iPhone fez por conta própria. Quem decide é `compare::answer()`:
 
-| `WriteResult` | Significado |
+| `outcome` | Significado |
 |---|---|
-| `Done` | As telas estão como pedido, salvo talvez o lugar de um widget entre os ícones |
-| `Ignored` | As telas lidas são as de antes da gravação |
-| `Different` | Algo entre os dois casos, com a lista de diferenças |
+| `None` | As telas lidas são as de antes da gravação |
+| `is_as_asked()` | As telas estão como pedido, salvo talvez o lugar de um widget entre os ícones |
+| Os outros | Algo entre os dois casos, com a lista de diferenças |
 
-Quando o resultado não é `Done`, o desenho pedido continua aberto para a pessoa comparar e tentar de novo.
+O que falta continua no desenho, para a pessoa comparar e tentar de novo.
+
+Quando ninguém viu o fim da gravação e o iPhone volta a ser lido, quem responde é `compare::arrived()`. Assim o que já chegou deixa de ser pedido, e o que o iPhone fez por conta própria não fica sem aviso (`crates/service/src/work.rs`). A diferença está no widget que continua no lugar de antes. Logo depois de gravar, foi o iPhone que o devolveu, e não adianta pedir de novo. Mais tarde, isso só vale se algo mais mostrar que a gravação chegou, como um ícone em outro lugar ou um app de volta da Biblioteca.
 
 ## Remoção de apps
 
@@ -135,7 +137,7 @@ O iPhone não aplica as telas ao pé da letra. O núcleo conhece esses casos par
 - **Apps que estavam só na Biblioteca de Apps voltam.** Toda gravação os põe no fim da última tela. `Snapshot::only_in_library()` diz antes quais são, e `came_back` diz depois quais voltaram. Apps do próprio iOS também podem voltar, sem que dê para saber quais.
 - **Widgets mudam de lugar.** Se os ícones ficaram na ordem pedida, a tela entra em `adjusted`, que não é uma diferença.
 - **Um widget pode voltar ao padrão** e esquecer o que a pessoa escolheu, como a cidade da previsão do tempo. `crates/device` devolve a escolha no campo onde o iPhone a procura, e desde então nenhuma gravação em um iPhone real a perdeu. Se ainda assim algum voltar ao padrão, ele entra em `reset`, para a pessoa escolher de novo.
-- **Identificadores podem ser renovados.** No iPhone medido os dos widgets voltaram iguais, mas o núcleo não conta com isso. Um item é reconhecido primeiro pelo identificador e depois pelo que ele é (`signature()`). O que pode ser trocado entre si, como dois widgets iguais, é ligado na ordem que foi pedida.
+- **Identificadores podem ser renovados.** No iPhone medido os dos widgets voltaram iguais, mas o núcleo não conta com isso. Um item é reconhecido primeiro pelo identificador e depois pelo que ele é (`signature()`). O que pode ser trocado entre si, como dois widgets iguais, é ligado pelo que a pessoa escolheu nele e pelo lugar em que cada um deve estar: o de antes ou, depois de uma gravação, o que foi pedido.
 - **Pastas não têm identificador que dure.** De uma leitura para outra, a pasta é reconhecida pelo conteúdo e, na falta dele, pelo nome.
 - **Espaços vazios se fecham.** A leitura não mostra os buracos entre os ícones, então nem o desenho nem a cópia os guardam. O núcleo só percebe um buraco quando ele empurra um widget para baixo.
 

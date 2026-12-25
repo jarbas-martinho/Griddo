@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { AiSuggestion, ProposalView } from '../service/types';
-import { AI, COPY, draftOf, fails, failure, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
+import { aftermathOf, AI, COPY, draftOf, fails, failure, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
 import { canEdit } from './draft';
 import { toast } from './messages';
 import { go } from './navigation';
@@ -228,9 +228,7 @@ describe('the AI', () => {
     });
 
     test('does not take away the result of the write', async () => {
-      service.answers.write = {
-        outcome: 'done', differences: [], missing: [], unexpected: [], cameBack: [], adjusted: [], reset: [], backup: COPY, home: homeOf(),
-      };
+      service.answers.write = { outcome: 'done', differences: [], aftermath: aftermathOf(), backup: COPY, home: homeOf() };
       await write();
       await answered();
       expect(get().writing).toMatchObject({ state: 'done', result: { outcome: 'done' } });

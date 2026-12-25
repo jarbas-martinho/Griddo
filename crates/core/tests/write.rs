@@ -9,7 +9,8 @@ use std::sync::Mutex;
 use common::{app, chosen, sample, stack, state, widget};
 use griddo_core::{
     backup::BackupStore,
-    compare::{Change, Spot},
+    carry::carry_over,
+    compare::{Change, Outcome, Spot},
     device::{DeviceId, DeviceSession},
     draft::Draft,
     edit::{Edit, Picked, Place},
@@ -18,7 +19,7 @@ use griddo_core::{
     layout::{Entry, FolderId},
     raw::RawIconState,
     snapshot::Snapshot,
-    write::{Patience, Proposal, WriteError, WriteReport, WriteResult, WriteStep, write},
+    write::{Patience, Proposal, WriteError, WriteReport, WriteStep, write},
 };
 use griddo_simulator::{Fault, SimulatedIphone};
 use plist::Value;
@@ -102,6 +103,12 @@ impl Day {
     }
 }
 
+/// Whether the iPhone shows what was asked for, or `None` when it did nothing.
+fn is_as_asked(report: &WriteReport) -> Option<bool> {
+    let outcome = report.outcome.as_ref();
+    outcome.map(Outcome::is_as_asked)
+}
+
 #[tokio::test]
 async fn writes_what_was_approved_after_making_a_copy() {
     let day = Day::new();
@@ -109,7 +116,7 @@ async fn writes_what_was_approved_after_making_a_copy() {
 
     let report = day.write(&proposal).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(is_as_asked(&report), Some(true));
     assert_eq!(report.after, day.iphone.screens());
     assert_eq!(day.saved_screens(&report), sample());
     let after = Snapshot::from_raw(&day.iphone.screens());
@@ -135,14 +142,14 @@ async fn going_back_to_the_copy_gives_the_same_screens() {
     let backup = Snapshot::from_raw(&day.saved_screens(&report));
     let now = Snapshot::from_raw(&day.iphone.screens());
     let grid = GridSpec::default();
-    let restored =
-        griddo_core::carry::carry_over(backup.layout(), &backup, &now, &grid, "Pasta").unwrap();
+    let layout = backup.layout();
+    let restored = carry_over(layout, &backup, layout, &now, &grid, "Pasta").unwrap();
     let mut draft = Draft::new(now, grid);
     draft.replace(&restored.layout).unwrap();
 
     let report = day.write(&Proposal::new(&draft).unwrap()).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(is_as_asked(&report), Some(true));
     assert!(day.is_untouched());
 }
 
@@ -165,7 +172,7 @@ async fn a_screen_with_widgets_is_done_when_it_looks_as_it_was_drawn() {
 
     let report = day.write(&Proposal::new(&draft).unwrap()).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(is_as_asked(&report), Some(true));
     let after = Snapshot::from_raw(&day.iphone.screens());
     assert_eq!(after.layout(), draft.layout());
 }
@@ -174,10 +181,7 @@ async fn a_screen_with_widgets_is_done_when_it_looks_as_it_was_drawn() {
 async fn closing_the_empty_places_may_be_all_there_is_to_write() {
     let mut page = ["a", "b", "c", "d"].map(|name| app(name, name)).to_vec();
     page.push(widget("wide", "a", "kind", "medium"));
-    for (fault, expected) in [
-        (None, WriteResult::Done),
-        (Some(Fault::IgnoresWrites), WriteResult::Ignored),
-    ] {
+    for (fault, expected) in [(None, Some(true)), (Some(Fault::IgnoresWrites), None)] {
         let mut day = Day::new();
         day.iphone = SimulatedIphone::with_screens(state(vec![vec![], page.clone()]));
         if let Some(fault) = fault {
@@ -197,9 +201,9 @@ async fn closing_the_empty_places_may_be_all_there_is_to_write() {
 
         let at = Spot::Screen { screen: 0 };
         assert_eq!(proposal.changes(), [Change::Reordered { at }]);
-        assert_eq!(report.result, expected);
+        assert_eq!(is_as_asked(&report), expected);
         let after = Snapshot::from_raw(&day.iphone.screens());
-        assert_eq!(*after.layout() == closed, expected == WriteResult::Done);
+        assert_eq!(*after.layout() == closed, expected.is_some());
     }
 }
 
@@ -257,11 +261,11 @@ async fn a_widget_that_the_iphone_puts_elsewhere_on_the_screen_is_told() {
 
     let report = day.write(&Proposal::new(&draft).unwrap()).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Done);
-    assert_eq!(report.adjusted, [0]);
+    assert_eq!(is_as_asked(&report), Some(true));
+    assert_eq!(report.outcome.unwrap().adjusted, [0]);
 
     let report = Day::new().write(&Day::new().proposal()).await.unwrap();
-    assert!(report.adjusted.is_empty());
+    assert!(report.outcome.unwrap().adjusted.is_empty());
 }
 
 #[tokio::test]
@@ -270,8 +274,8 @@ async fn waits_too_when_only_a_widget_moves() {
 
     let report = day.write(&proposal).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Done);
-    assert!(report.adjusted.is_empty());
+    assert_eq!(is_as_asked(&report), Some(true));
+    assert!(report.outcome.unwrap().adjusted.is_empty());
 }
 
 #[tokio::test]
@@ -280,8 +284,7 @@ async fn a_widget_that_stays_where_it_was_is_a_write_that_was_ignored() {
 
     let report = day.write(&proposal).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Ignored);
-    assert!(report.adjusted.is_empty());
+    assert_eq!(report.outcome, None);
 }
 
 /// A day that starts with two equal things on screens of their own, each with an app, and the
@@ -318,8 +321,8 @@ async fn one_of_two_equal_things_goes_to_its_place() {
 
         let report = day.write(&proposal).await.unwrap();
 
-        assert_eq!(report.result, WriteResult::Done);
-        assert_eq!(report.reset, []);
+        assert_eq!(is_as_asked(&report), Some(true));
+        assert_eq!(report.outcome.unwrap().reset, []);
     }
 }
 
@@ -328,8 +331,8 @@ async fn equal_widgets_that_changed_places_were_not_ignored() {
     let small = |id| widget(id, "a", "kind", "small");
     let screens = state(vec![vec![], vec![small("1")], vec![small("2")]]);
     for (fault, expected) in [
-        (Fault::RenewsWidgets, WriteResult::Done),
-        (Fault::IgnoresWrites, WriteResult::Ignored),
+        (Fault::RenewsWidgets, Some(true)),
+        (Fault::IgnoresWrites, None),
     ] {
         let mut day = Day::new();
         day.iphone = SimulatedIphone::with_screens(screens.clone());
@@ -339,7 +342,7 @@ async fn equal_widgets_that_changed_places_were_not_ignored() {
 
         let report = day.write(&Proposal::new(&draft).unwrap()).await.unwrap();
 
-        assert_eq!(report.result, expected);
+        assert_eq!(is_as_asked(&report), expected);
     }
 }
 
@@ -388,7 +391,7 @@ async fn an_icon_moved_on_the_iphone_meanwhile_does_not_get_in_the_way() {
 
     let report = day.write(&proposal).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(is_as_asked(&report), Some(true));
     assert_eq!(day.saved_screens(&report), moved);
 }
 
@@ -441,7 +444,7 @@ async fn notices_when_the_iphone_ignores_the_write() {
 
     let report = day.write(&day.proposal()).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Ignored);
+    assert_eq!(report.outcome, None);
     let checks = |step: &&WriteStep| matches!(step, WriteStep::Checking { .. });
     assert_eq!(day.steps.lock().unwrap().iter().filter(checks).count(), 4);
 }
@@ -452,7 +455,7 @@ async fn waits_for_an_iphone_that_takes_a_while() {
 
     let report = day.write(&day.proposal()).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(is_as_asked(&report), Some(true));
 }
 
 #[tokio::test]
@@ -470,9 +473,9 @@ async fn tells_which_apps_came_back_from_the_library() {
 
     let report = day.write(&day.proposal()).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(is_as_asked(&report), Some(true));
     let came_back = ["app:com.example.hidden", "app:com.apple.tips"].map(ItemId::new);
-    assert_eq!(report.came_back, came_back);
+    assert_eq!(report.outcome.unwrap().came_back, came_back);
     assert!(hidden(&report.after).is_empty());
 }
 
@@ -482,7 +485,7 @@ async fn new_widget_ids_are_not_a_difference() {
 
     let report = day.write(&day.proposal()).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(is_as_asked(&report), Some(true));
 }
 
 #[tokio::test]
@@ -504,9 +507,10 @@ async fn tells_which_widgets_went_back_to_their_default() {
     day.iphone.add_fault(Fault::ResetsWidgets);
     let reset = day.write(&swapped(&day)).await.unwrap();
 
-    assert_eq!(kept.reset, []);
-    assert_eq!(reset.result, WriteResult::Done);
-    assert_eq!(reset.reset, [ItemId::new("widget:weather")]);
+    assert_eq!(kept.outcome.unwrap().reset, []);
+    assert_eq!(is_as_asked(&reset), Some(true));
+    let reset = reset.outcome.unwrap().reset;
+    assert_eq!(reset, [ItemId::new("widget:weather")]);
 }
 
 #[tokio::test]
@@ -516,15 +520,15 @@ async fn says_what_the_iphone_did_differently() {
 
     let report = day.write(&day.proposal()).await.unwrap();
 
-    let WriteResult::Different(outcome) = report.result else {
-        panic!("{:?}", report.result);
-    };
+    assert_eq!(is_as_asked(&report), Some(false));
+    let outcome = report.outcome.unwrap();
     assert!(matches!(
         &outcome.differences[..],
         [Change::ItemMoved { item, .. }] if item.as_str() == "app:com.example.notes"
     ));
     assert!(outcome.missing.is_empty() && outcome.unexpected.is_empty());
-    assert_eq!(report.came_back, [ItemId::new("app:com.example.hidden")]);
+    let came_back = [ItemId::new("app:com.example.hidden")];
+    assert_eq!(outcome.came_back, came_back);
 }
 
 #[tokio::test]
@@ -533,7 +537,7 @@ async fn reads_again_when_the_answer_gets_lost() {
 
     let report = day.write(&day.proposal()).await.unwrap();
 
-    assert_eq!(report.result, WriteResult::Done);
+    assert_eq!(is_as_asked(&report), Some(true));
     assert_eq!(day.iphone.writes(), 1);
 }
 

@@ -13,14 +13,14 @@ use time::OffsetDateTime;
 use crate::{
     approval::ApprovedWrite,
     backup::{Backup, BackupError, BackupReason, BackupStore},
-    carry::{match_items, on_read},
+    carry::{new_ids, on_read},
     check::{Problem, problems},
-    compare::{Change, Outcome, changes, outcome},
+    compare::{Change, Outcome, answer, changes},
     device::{DeviceError, DeviceSession},
     draft::Draft,
     error::CoreError,
     grid::GridSpec,
-    item::{Item, ItemId, content_hash},
+    item::{Item, content_hash},
     layout::Layout,
     order::as_listed,
     raw::RawIconState,
@@ -128,26 +128,13 @@ pub enum WriteStep {
     },
 }
 
-/// What the iPhone shows after a write.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum WriteResult {
-    /// What was asked for, except maybe for the place of a widget among the icons.
-    Done,
-    /// The same as before. The iPhone does this without a word when its screen is locked.
-    Ignored,
-    /// Something in between.
-    Different(Outcome),
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct WriteReport {
-    pub result: WriteResult,
-    /// Apps that were only in the App Library and now have an icon on the last screen.
-    pub came_back: Vec<ItemId>,
-    /// Screens where the iPhone put widgets in other places, with everything else as asked.
-    pub adjusted: Vec<usize>,
-    /// Widgets that lost what the person had chosen in them, by their new ids.
-    pub reset: Vec<ItemId>,
+    /// What the iPhone did with the new screens. `None` when it did nothing, which happens without
+    /// a word when its screen is locked.
+    pub outcome: Option<Outcome>,
+    /// The screens right before, where the old ids of the outcome are.
+    pub before: Snapshot,
     /// The copy to go back to.
     pub backup: Backup,
     /// The screens as the iPhone shows them now.
@@ -235,23 +222,9 @@ pub async fn write(
         backup: Box::new(backup.clone()),
         error,
     })?;
-    let seen = Snapshot::from_raw(&after);
-    let result = outcome(&asked, &before, &seen);
-    let (came_back, reset) = (result.came_back.clone(), result.reset.clone());
-    let (result, adjusted) = if result.is_exact() {
-        (WriteResult::Done, Vec::new())
-    } else if seen.layout() == before.layout() {
-        (WriteResult::Ignored, Vec::new())
-    } else if result.is_as_asked() {
-        (WriteResult::Done, result.adjusted)
-    } else {
-        (WriteResult::Different(result), Vec::new())
-    };
     Ok(WriteReport {
-        result,
-        came_back,
-        adjusted,
-        reset,
+        outcome: answer(&asked, &before, &Snapshot::from_raw(&after)),
+        before,
         backup,
         after,
     })
@@ -259,7 +232,7 @@ pub async fn write(
 
 /// The approved layout, made of the items of a newer read.
 fn on_this_read(proposal: &Proposal, now: &Snapshot) -> Result<Layout, WriteError> {
-    let matches = match_items(&proposal.before, now);
+    let matches = new_ids(&proposal.before, proposal.before.layout(), now);
     let counts = [&proposal.before, now].map(|snapshot| snapshot.items().count());
     if counts != [matches.len(); 2] {
         return Err(WriteError::IphoneChanged);
@@ -311,9 +284,8 @@ async fn read_until_settled(
         let screens = iphone.read_icon_state().await?;
         let is_settled = last.as_ref() == Some(&screens);
         let is_done = || {
-            let seen = Snapshot::from_raw(&screens);
-            // With a change of nothing but the place of widgets, the old screens would pass too.
-            seen.layout() != before.layout() && outcome(asked, before, &seen).is_as_asked()
+            let found = answer(asked, before, &Snapshot::from_raw(&screens));
+            found.is_some_and(|found| found.is_as_asked())
         };
         if (is_settled && is_done()) || read >= patience.reads {
             return Ok(screens);

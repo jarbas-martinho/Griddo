@@ -6,7 +6,7 @@ mod common;
 
 use common::{app, chosen, chosen_as, folder, stack, state, widget};
 use griddo_core::{
-    compare::{Outcome, has_arrived, outcome},
+    compare::{Change, Outcome, Spot, answer, arrived, outcome},
     item::ItemId,
     snapshot::Snapshot,
 };
@@ -25,6 +25,11 @@ fn after(screens: Vec<Vec<Value>>) -> Outcome {
 fn ids(ids: &[&str]) -> Vec<ItemId> {
     let ids = ids.iter().map(|id| ItemId::new(format!("app:{id}")));
     ids.collect()
+}
+
+/// Whether everything is as asked, the place of each widget too.
+fn is_exact(outcome: &Outcome) -> bool {
+    outcome.is_as_asked() && outcome.adjusted.is_empty()
 }
 
 #[test]
@@ -87,12 +92,12 @@ fn page(things: &str) -> Vec<Value> {
 fn widgets_in_another_place_of_the_same_screen_are_told_apart() {
     let asked = |answer| seen(page("SaFMb"), page(answer));
 
-    assert!(asked("SaFMb").is_exact());
+    assert!(is_exact(&asked("SaFMb")));
 
     // An iPhone may even change the order of the widgets among themselves.
     for answer in ["SMaFb", "MaFSb"] {
         let moved = asked(answer);
-        assert!(moved.is_as_asked() && !moved.is_exact(), "{answer}");
+        assert!(moved.is_as_asked(), "{answer}");
         assert_eq!(moved.adjusted, [0], "{answer}");
     }
 
@@ -102,35 +107,62 @@ fn widgets_in_another_place_of_the_same_screen_are_told_apart() {
     assert!(different.adjusted.is_empty());
 }
 
-#[test]
-fn what_the_iphone_already_had_is_not_taken_for_what_was_asked_for() {
-    let read = |screens: &str| {
+/// What an iPhone that had the screens of `before` did with the ones that were `asked` for, when
+/// it is read right after and when it is read a while later.
+fn soon_and_later(before: &str, asked: &str, now: &str) -> [Option<Outcome>; 2] {
+    let [before, asked, now] = [before, asked, now].map(|screens| {
         let pages = screens.split(' ').map(page);
         Snapshot::from_raw(&state([vec![vec![]], pages.collect()].concat()))
-    };
-    let before = read("SaMb cd");
-    let arrived = |asked: &str, now| has_arrived(read(asked).layout(), &before, &read(now));
-
-    // A widget that only changes places among the same icons.
-    assert!(!arrived("aSMb cd", "SaMb cd"));
-    assert!(arrived("aSMb cd", "aSMb cd"));
-    // The iPhone put it in a third place, as it may do.
-    assert!(arrived("aSMb cd", "MaSb cd"));
-    // An app that goes to the other screen says it all, wherever the widgets are.
-    assert!(!arrived("SaM cdb", "SaMb cd"));
-    assert!(arrived("SaM cdb", "MaS cdb"));
+    });
+    [answer, arrived].map(|tell| tell(asked.layout(), &before, &now))
 }
 
 #[test]
-fn a_widget_moved_by_hand_on_another_screen_does_not_mean_that_the_change_arrived() {
-    let read = |first: &str, second: &str| {
-        Snapshot::from_raw(&state(vec![vec![], page(first), page(second)]))
+fn what_the_iphone_already_had_is_not_taken_for_what_was_asked_for() {
+    let is_as_asked = |asked, now| {
+        let [soon, later] = soon_and_later("SaMb cd", asked, now);
+        assert_eq!(soon, later);
+        soon.map(|found| found.is_as_asked())
     };
-    let before = read("Sab", "Mcd");
-    let asked = read("aSb", "Mcd");
 
-    assert!(!has_arrived(asked.layout(), &before, &read("Sab", "cMd")));
-    assert!(has_arrived(asked.layout(), &before, &read("aSb", "cMd")));
+    // A widget that only changes places among the same icons.
+    assert_eq!(is_as_asked("aSMb cd", "SaMb cd"), None);
+    assert_eq!(is_as_asked("aSMb cd", "aSMb cd"), Some(true));
+    // The iPhone put it in a third place, as it may do.
+    assert_eq!(is_as_asked("aSMb cd", "MaSb cd"), Some(true));
+    // An app that goes to the other screen says it all, wherever the widgets are.
+    assert_eq!(is_as_asked("SaM cdb", "SaMb cd"), None);
+    assert_eq!(is_as_asked("SaM cdb", "MaS cdb"), Some(true));
+    // Neither one nor the other.
+    assert_eq!(is_as_asked("SaM cdb", "SaM bcd"), Some(false));
+}
+
+#[test]
+fn a_widget_that_is_where_it_was_may_have_been_put_there_by_the_iphone() {
+    let told = |now| {
+        let found = soon_and_later("Sab Mcd", "aSb Mcd", now);
+        found.map(|found| found.unwrap().differences)
+    };
+    let at = Spot::Screen { screen: 0 };
+    let same_place = vec![Change::Reordered { at }];
+
+    // The other widget left its place or the screens. With time, that may be the work of someone.
+    for now in ["Sab cMd", "Sab cd"] {
+        assert_eq!(told(now), [vec![], same_place.clone()], "{now}");
+    }
+    // Only a write brings an app back from the App Library.
+    for now in ["Sab Mcdx", "aSb cMd", "aSb cd", "abS cd"] {
+        assert_eq!(told(now), [vec![], vec![]], "{now}");
+    }
+}
+
+#[test]
+fn a_widget_that_got_lost_does_not_hide_that_the_rest_arrived() {
+    for found in soon_and_later("Sab Mcd", "Sa Mcdb", "a Mcdb") {
+        let found = found.unwrap();
+        assert_eq!(found.missing, [ItemId::new("widget:small")]);
+        assert_eq!(found.differences, []);
+    }
 }
 
 #[test]
@@ -142,7 +174,7 @@ fn a_widget_that_lost_what_the_person_chose_in_it_is_told() {
 
     let outcome = seen(before.into(), vec![weather, chosen(clock), several]);
 
-    assert!(outcome.is_exact());
+    assert!(is_exact(&outcome));
     assert_eq!(outcome.reset, [ItemId::new("widget:weather")]);
 }
 
@@ -188,7 +220,7 @@ fn equal_widgets_that_forgot_what_was_chosen_are_told_by_their_place() {
 
     let outcome = seen_on_screens(pages, vec![new("new 1"), new("new 2"), new("new 3")]);
 
-    assert!(outcome.is_exact());
+    assert!(is_exact(&outcome));
     assert_eq!(outcome.reset, [ItemId::new("widget:new 2")]);
 }
 
@@ -206,7 +238,7 @@ fn repeated_ids_do_not_say_which_one_of_equal_things_moved() {
         let first = asked.pages[0].remove(0);
         asked.pages.push(vec![first]);
 
-        assert!(outcome(&asked, &before, &after).is_exact());
+        assert!(is_exact(&outcome(&asked, &before, &after)));
     }
 }
 

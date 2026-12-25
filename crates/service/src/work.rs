@@ -1,26 +1,26 @@
 //! The open iPhone and what the person is doing with it.
 
-use std::sync::Arc;
+use std::{mem, sync::Arc};
 
 use griddo_core::{
     CoreError,
     backup::{Backup, BackupReason, BackupStore},
-    carry::{Carried, carry_over, carry_written},
+    carry::{Carried, carry_over},
     cleanup::LastUses,
-    compare::has_arrived,
+    compare::{Outcome, arrived},
     device::{DataSizes, DeviceError, DeviceInfo, DeviceSession, InstalledApp},
     draft::Draft,
-    item::{Item, ItemKind},
+    item::{Item, ItemId},
     layout::Layout,
     raw::RawIconState,
     removal::RemovalPlan,
     snapshot::Snapshot,
     topics::Language,
-    write::Proposal,
+    write::{Proposal, WriteReport},
 };
 use time::OffsetDateTime;
 
-use crate::view::{AppName, DraftView, Home, ItemView, ScreensView};
+use crate::view::{Aftermath, AppName, DraftView, Home, ItemView, ScreensView};
 
 /// Everything about the open iPhone: the connection, what was read and what is being prepared.
 #[derive(Debug)]
@@ -36,8 +36,9 @@ pub(crate) struct Work {
     pub(crate) last_uses: LastUses,
     /// What was shown for approval. Any change to the draft takes it back.
     pub(crate) proposal: Option<Proposal>,
-    /// Whether the draft, as it is now, was sent to the iPhone and may still show up there.
-    pub(crate) sent: bool,
+    /// The last draft that was sent, unless it was seen on the iPhone when the write ended. It may
+    /// show up later, or be there already.
+    pub(crate) sent: Option<Draft>,
     pub(crate) plan: Option<RemovalPlan>,
 }
 
@@ -62,25 +63,29 @@ impl Work {
             data_sizes: DataSizes::new(),
             last_uses: LastUses::new(),
             proposal: None,
-            sent: false,
+            sent: None,
             plan: None,
         };
         work.make_copy(&screens, copies, reason, now);
         Ok(work)
     }
 
-    /// Takes in a newer read of the screens, with a draft that starts from them.
-    pub(crate) fn see(
+    /// Takes in the screens that were seen at the end of a write, and goes on asking for what is not
+    /// there.
+    pub(crate) fn see_written(
         &mut self,
-        screens: &RawIconState,
+        report: &WriteReport,
         copies: &BackupStore,
-        reason: BackupReason,
         now: OffsetDateTime,
-    ) {
-        self.draft = Draft::new(Snapshot::from_raw(screens), self.draft.grid().clone());
-        self.proposal = None;
-        self.sent = false;
-        self.make_copy(screens, copies, reason, now);
+        folder_name: &str,
+    ) -> Result<(), CoreError> {
+        let screens = &report.after;
+        self.make_copy(screens, copies, BackupReason::AfterWrite, now);
+        let draft = Draft::new(Snapshot::from_raw(screens), self.draft.grid().clone());
+        let sent = mem::replace(&mut self.draft, draft);
+        self.keep_draft(&sent, report.outcome.as_ref(), folder_name)?;
+        self.sent = self.draft.is_changed().then(|| self.draft.clone());
+        Ok(())
     }
 
     /// Looking at the screens does not depend on the copy. Writing and removing do, and both
@@ -101,68 +106,74 @@ impl Work {
 
     /// Brings to this read what the person did over an older one of the same iPhone.
     pub(crate) fn keep_from(&mut self, old: &Self, folder_name: &str) -> Result<(), CoreError> {
-        let (layout, from) = (old.draft.layout(), old.draft.snapshot());
-        if from == self.draft.snapshot() {
-            self.draft = old.draft.clone();
-            self.sent = old.sent;
-        } else if old.draft.is_changed()
-            // It may have been written before the cable was pulled, and then nothing is left to do.
-            && !(old.sent && has_arrived(layout, from, self.draft.snapshot()))
-        {
-            let layout = self.carry(layout, from, folder_name)?.layout;
-            if old.draft.closes_gaps() {
-                self.draft.ask_for(&layout)?;
-            } else {
-                self.draft.replace(&layout)?;
-            }
-            self.sent = old.sent;
-        }
         self.data_sizes.clone_from(&old.data_sizes);
         self.last_uses.clone_from(&old.last_uses);
-        Ok(())
+        self.sent.clone_from(&old.sent);
+        let arrived = self.arrived();
+        self.keep_draft(&old.draft, arrived.as_ref(), folder_name)
     }
 
-    /// A layout of another read, made of what the iPhone has now.
+    /// Goes on with an older draft over the screens of now, where the last one that was sent may
+    /// have `arrived`.
+    fn keep_draft(
+        &mut self,
+        old: &Draft,
+        arrived: Option<&Outcome>,
+        folder_name: &str,
+    ) -> Result<(), CoreError> {
+        let from = old.snapshot();
+        if from == self.draft.snapshot() {
+            self.draft = old.clone();
+            return Ok(());
+        }
+        // What was sent may be there by now, and then things are where they were asked to be.
+        let sent = self.sent.as_ref().filter(|sent| sent.snapshot() == from);
+        let arrived = sent.zip(arrived);
+        let is_there = arrived.is_some_and(|(sent, found)| {
+            sent.layout() == old.layout() && found.differences.is_empty()
+        });
+        if is_there || !old.is_changed() {
+            return Ok(());
+        }
+        let expected = arrived.map_or(from.layout(), |(sent, _)| sent.layout());
+        let carried = self.carry(old.layout(), from, expected, folder_name)?;
+        if old.closes_gaps() {
+            self.draft.ask_for(&carried.layout)
+        } else {
+            self.draft.replace(&carried.layout)
+        }
+    }
+
+    /// What the iPhone did with the last draft that was sent, as far as this read tells.
+    fn arrived(&self) -> Option<Outcome> {
+        let sent = self.sent.as_ref()?;
+        arrived(sent.layout(), sent.snapshot(), self.draft.snapshot())
+    }
+
+    /// A layout of another read, made of what the iPhone has now. The things of that read are
+    /// `expected` to be where this other layout has them.
     pub(crate) fn carry(
         &self,
         layout: &Layout,
         from: &Snapshot,
+        expected: &Layout,
         folder_name: &str,
     ) -> Result<Carried, CoreError> {
-        let draft = &self.draft;
-        carry_over(layout, from, draft.snapshot(), draft.grid(), folder_name)
+        let (now, grid) = (self.draft.snapshot(), self.draft.grid());
+        carry_over(layout, from, expected, now, grid, folder_name)
     }
 
-    /// Goes on asking for what was `asked` of the iPhone and is not all there.
-    pub(crate) fn keep_asking(
-        &mut self,
-        asked: &Layout,
-        before: &Snapshot,
-        folder_name: &str,
-    ) -> Result<(), CoreError> {
-        let draft = &self.draft;
-        let (now, grid) = (draft.snapshot(), draft.grid());
-        let layout = carry_written(asked, before, now, grid, folder_name)?.layout;
-        self.draft.ask_for(&layout)?;
-        self.sent = true;
-        Ok(())
-    }
-
-    /// Whether an app of an older read is not on the iPhone any more, and not only off its screens.
+    /// Whether an app is not on the iPhone any more, and not only off its screens.
     ///
     /// The iPhone does not tell which of its own apps it still has.
-    pub(crate) fn has_lost(&self, item: &Item) -> bool {
-        let is_lost = |bundle_id: &str| {
-            let mut apps = self.apps.iter();
-            !bundle_id.starts_with("com.apple.") && apps.all(|app| app.bundle_id != bundle_id)
-        };
-        item.kind() == ItemKind::App && item.bundle_id().is_some_and(is_lost)
+    pub(crate) fn is_gone(&self, bundle_id: &str) -> bool {
+        let mut apps = self.apps.iter();
+        !bundle_id.starts_with("com.apple.") && apps.all(|app| app.bundle_id != bundle_id)
     }
 
     /// Tells the new draft, and takes back what was shown for approval.
     pub(crate) fn after_a_change(&mut self) -> DraftView {
         self.proposal = None;
-        self.sent = false;
         self.draft_view()
     }
 
@@ -177,7 +188,47 @@ impl Work {
             now: self.screens(self.draft.original().clone()),
             draft: self.draft_view(),
             copy: self.copy.clone(),
+            aftermath: self.sent.as_ref().and_then(|sent| {
+                let found = self.arrived()?;
+                Some(self.aftermath(&found, sent.snapshot(), language))
+            }),
         }
+    }
+
+    /// What the iPhone did by itself with screens that were made of the read `before`.
+    pub(crate) fn aftermath(
+        &self,
+        found: &Outcome,
+        before: &Snapshot,
+        language: Language,
+    ) -> Aftermath {
+        // An app that was removed takes its widgets along, and that is no work of a write.
+        let was_removed = |id: &&ItemId| {
+            let owners = before.item(id).map(Item::owners).unwrap_or_default();
+            !owners.is_empty() && owners.iter().all(|owner| self.is_gone(owner))
+        };
+        let missing = found.missing.iter().filter(|id| !was_removed(id));
+        Aftermath {
+            missing: self.names_of(missing, before, language),
+            unexpected: found.unexpected.clone(),
+            came_back: found.came_back.clone(),
+            adjusted: found.adjusted.clone(),
+            reset: found.reset.clone(),
+        }
+    }
+
+    /// Names of what is not on the screens any more, taken from an older read.
+    pub(crate) fn names_of<'a>(
+        &self,
+        ids: impl IntoIterator<Item = &'a ItemId>,
+        read: &Snapshot,
+        language: Language,
+    ) -> Vec<String> {
+        let name = |id: &ItemId| match read.item(id) {
+            Some(item) => read.name_of(item, &self.apps, language),
+            None => id.to_string(),
+        };
+        ids.into_iter().map(name).collect()
     }
 
     pub(crate) fn draft_view(&self) -> DraftView {

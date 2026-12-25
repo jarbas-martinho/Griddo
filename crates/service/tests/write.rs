@@ -61,7 +61,8 @@ async fn the_screens_of_a_proposal_are_what_the_iphone_shows_in_the_end() {
 
     let known = |id: &ItemId| proposal.coming_back.iter().any(|app| app.id == *id);
     // An app of iOS comes back too, and nothing told about it before.
-    let surprises = written.came_back.into_iter().filter(|id| !known(id));
+    let came_back = written.aftermath.came_back.into_iter();
+    let surprises = came_back.filter(|id| !known(id));
     let surprises: Vec<Entry> = surprises.map(Entry::item).collect();
     assert_eq!(surprises.len(), 1);
     let mut now = written.home.now.layout;
@@ -124,9 +125,9 @@ async fn a_write_shows_what_the_iphone_has_now() {
     assert_eq!(copy.reason, BackupReason::AfterWrite);
     assert!(!home.draft.changed && !home.draft.can_undo);
     assert_eq!(screens_of(&home.draft.layout, WAZE), [4]);
-    assert_eq!(written.came_back.len(), 4);
+    assert_eq!(written.aftermath.came_back.len(), 4);
     let is_shown = |id: &ItemId| home.items.iter().any(|item| item.id == *id);
-    assert!(written.came_back.iter().all(is_shown));
+    assert!(written.aftermath.came_back.iter().all(is_shown));
     let mut steps = Vec::new();
     while let Ok(Event::Write { step }) = events.try_recv() {
         steps.push(step);
@@ -210,8 +211,10 @@ async fn a_write_without_an_answer_is_checked_and_never_sent_again() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_ignored_write_keeps_the_draft_to_try_again() {
+async fn an_ignored_write_keeps_the_draft_with_every_step() {
     let desk = desk_with_a_change().await;
+    let edit = place_on_the_first_screen(&app(MAPS), 0);
+    desk.service.edit(edit, false).await.unwrap();
     desk.iphone.add_fault(Fault::IgnoresWrites);
     let proposal = desk.service.propose().await.unwrap();
 
@@ -220,6 +223,10 @@ async fn an_ignored_write_keeps_the_draft_to_try_again() {
     assert_eq!(written.outcome, WriteOutcome::Ignored);
     assert!(written.home.draft.changed);
     assert_eq!(screens_of(&written.home.draft.layout, WAZE), [4]);
+    let undone = desk.service.undo().await.unwrap();
+    assert!(undone.changed && undone.can_undo);
+    let undone = desk.service.undo().await.unwrap();
+    assert!(!undone.changed && !undone.can_undo);
 }
 
 #[tokio::test(start_paused = true)]
@@ -232,7 +239,7 @@ async fn a_different_result_says_what_is_not_as_asked() {
 
     assert_eq!(written.outcome, WriteOutcome::Different);
     assert!(!written.differences.is_empty());
-    assert_eq!(written.missing, [] as [String; 0]);
+    assert_eq!(written.aftermath.missing, [] as [String; 0]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -253,12 +260,33 @@ async fn a_widget_that_the_iphone_puts_elsewhere_on_its_screen_is_told() {
     let written = desk.service.write(fingerprint).await.unwrap();
 
     assert_eq!(written.outcome, WriteOutcome::Done);
-    assert_eq!(written.adjusted, [0]);
+    assert_eq!(written.aftermath.adjusted, [0]);
     assert_eq!(written.differences, []);
-    assert_eq!(written.reset, []);
+    assert_eq!(written.aftermath.reset, []);
     assert!(!written.home.draft.changed);
     let widgets = &written.home.draft.layout.pages[0][..2];
     assert!(widgets.contains(&Entry::item(id)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_widget_that_the_iphone_puts_back_where_it_was_is_not_asked_for_again() {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let write = async |screen, name, index| {
+        let edit = place_on(screen, &widget_named(&home, name), index);
+        desk.service.edit(edit, false).await.unwrap();
+        let proposal = desk.service.propose().await.unwrap();
+        desk.service.write(proposal.fingerprint).await.unwrap()
+    };
+    write(0, "Tempo", 12).await;
+    desk.iphone.add_fault(Fault::PutsWidgetsFirst);
+
+    // The one of the other screen moves too, without being asked to.
+    let written = write(3, "Blocos 3D", 8).await;
+
+    assert_eq!(written.outcome, WriteOutcome::Done);
+    assert_eq!(written.aftermath.adjusted, [0, 3]);
+    assert!(!written.home.draft.changed);
 }
 
 #[tokio::test(start_paused = true)]
@@ -270,8 +298,42 @@ async fn a_widget_that_left_the_screens_is_told() {
     let written = desk.service.write(fingerprint).await.unwrap();
 
     assert_eq!(written.outcome, WriteOutcome::Different);
-    assert_eq!(written.missing, ["Tempo"]);
-    assert_eq!(written.reset, []);
+    assert_eq!(written.aftermath.missing, ["Tempo"]);
+    assert_eq!(written.aftermath.reset, []);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_lost_widget_leaves_nothing_to_ask_for() {
+    for nobody_saw in [false, true] {
+        let desk = Desk::new();
+        let home = desk.connect().await;
+        let mut items = home.items.iter();
+        let stack = items.find(|item| item.kind == ItemKind::WidgetStack);
+        let place = async |index| {
+            let edit = place_on_the_first_screen(&stack.unwrap().id, index);
+            desk.service.edit(edit, false).await.unwrap();
+        };
+        place(12).await;
+        let proposal = desk.service.propose().await.unwrap();
+        desk.service.write(proposal.fingerprint).await.unwrap();
+        place(6).await;
+        // It loses another widget, and puts this one in a third place.
+        desk.iphone.add_fault(Fault::LosesAWidget);
+        desk.iphone.add_fault(Fault::PutsWidgetsFirst);
+
+        let (home, missing) = if nobody_saw {
+            let home = home_after_a_pulled_cable(&desk, Fault::DropsAfterWrite).await;
+            let missing = home.aftermath.clone().unwrap().missing;
+            (home, missing)
+        } else {
+            let proposal = desk.service.propose().await.unwrap();
+            let written = desk.service.write(proposal.fingerprint).await.unwrap();
+            (written.home, written.aftermath.missing)
+        };
+
+        assert_eq!(missing, ["Tempo"], "{nobody_saw}");
+        assert!(!home.draft.changed, "{nobody_saw}");
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -283,9 +345,22 @@ async fn a_widget_that_lost_what_was_chosen_in_it_is_told() {
     let written = desk.service.write(fingerprint).await.unwrap();
 
     assert_eq!(written.outcome, WriteOutcome::Done);
+    let reset = &written.aftermath.reset;
     let mut items = written.home.items.iter();
-    let weather = items.find(|item| item.id == written.reset[0]).unwrap();
-    assert_eq!((weather.name.as_str(), written.reset.len()), ("Tempo", 1));
+    let weather = items.find(|item| item.id == reset[0]).unwrap();
+    assert_eq!((weather.name.as_str(), reset.len()), ("Tempo", 1));
+}
+
+/// Writes the draft with the cable being pulled, before or after the screens arrive, and then reads
+/// the iPhone again.
+async fn home_after_a_pulled_cable(desk: &Desk, fault: Fault) -> Home {
+    desk.iphone.add_fault(fault);
+    let proposal = desk.service.propose().await.unwrap();
+    let failure = desk.service.write(proposal.fingerprint).await.unwrap_err();
+    assert_eq!(failure.code, "write.unconfirmed");
+    desk.iphone.clear_faults();
+    desk.iphone.set_connected(true);
+    desk.service.refresh().await.unwrap()
 }
 
 #[tokio::test(start_paused = true)]
@@ -295,18 +370,58 @@ async fn after_a_pulled_cable_the_next_read_tells_whether_it_was_written() {
         (Fault::DropsBeforeWrite, false),
     ] {
         let desk = desk_with_a_change().await;
-        desk.iphone.add_fault(fault);
-        let proposal = desk.service.propose().await.unwrap();
 
-        let failure = desk.service.write(proposal.fingerprint).await.unwrap_err();
-        assert_eq!(failure.code, "write.unconfirmed");
-        desk.iphone.clear_faults();
-        desk.iphone.set_connected(true);
-        let home = desk.connect().await;
+        let home = home_after_a_pulled_cable(&desk, fault).await;
 
         assert_eq!(home.draft.changed, !arrived);
         assert_eq!(screens_of(&home.draft.layout, WAZE), [4]);
+        let came_back = home.aftermath.map(|aftermath| aftermath.came_back.len());
+        assert_eq!(came_back, arrived.then_some(4));
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_a_write_took_from_the_screens_is_told_even_when_nobody_saw_its_end() {
+    let desk = desk_with_a_change().await;
+    assert_eq!(desk.connect().await.aftermath, None);
+    desk.iphone.add_fault(Fault::LosesAWidget);
+
+    let home = home_after_a_pulled_cable(&desk, Fault::DropsAfterWrite).await;
+
+    assert!(!home.draft.changed);
+    assert_eq!(home.aftermath.unwrap().missing, ["Tempo"]);
+    // It is told until another write ends in front of the person.
+    let home = desk.connect().await;
+    assert_eq!(home.aftermath.as_ref().unwrap().missing, ["Tempo"]);
+    let edit = move_to_last_screen(&home, FLASHLIGHT);
+    desk.service.edit(edit, false).await.unwrap();
+    let proposal = desk.service.propose().await.unwrap();
+    let written = desk.service.write(proposal.fingerprint).await.unwrap();
+    assert_eq!(written.home.aftermath, None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_widget_that_forgot_its_city_in_a_write_that_nobody_saw_end_is_told_too() {
+    let desk = desk_with_a_change().await;
+    desk.iphone.add_fault(Fault::ResetsWidgets);
+
+    let home = home_after_a_pulled_cable(&desk, Fault::DropsAfterWrite).await;
+
+    let reset = home.aftermath.as_ref().unwrap().reset.clone();
+    assert_eq!(reset, [widget_named(&home, "Tempo")]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_app_that_was_removed_since_is_not_something_that_a_write_took() {
+    let desk = desk_with_a_change().await;
+    home_after_a_pulled_cable(&desk, Fault::DropsAfterWrite).await;
+    let plan = desk.service.plan_removal(vec![QR.into()], Vec::new()).await;
+    let fingerprint = plan.unwrap().fingerprint;
+
+    let removed = desk.service.remove(fingerprint).await.unwrap();
+
+    let aftermath = removed.home.unwrap().aftermath.unwrap();
+    assert_eq!(aftermath.missing, [] as [String; 0]);
 }
 
 /// An iPhone with two equal things, each on a screen of its own with an app, and one more app on a
@@ -379,17 +494,11 @@ async fn equal_things_that_arrived_before_the_cable_was_pulled_are_not_a_change(
         (widgets, true),
     ] {
         let desk = desk_with_the_first_of_two_equals_moved(twins).await;
-        desk.iphone.add_fault(Fault::DropsAfterWrite);
         if renews {
             desk.iphone.add_fault(Fault::RenewsWidgets);
         }
-        let proposal = desk.service.propose().await.unwrap();
-        let failure = desk.service.write(proposal.fingerprint).await.unwrap_err();
-        assert_eq!(failure.code, "write.unconfirmed");
-        desk.iphone.clear_faults();
-        desk.iphone.set_connected(true);
 
-        let home = desk.service.connect(equals_id()).await.unwrap();
+        let home = home_after_a_pulled_cable(&desk, Fault::DropsAfterWrite).await;
 
         assert!(!home.draft.changed);
         assert_eq!(home.draft.layout, home.now.layout);
@@ -412,6 +521,24 @@ async fn equal_widgets_that_arrived_do_not_change_places_when_something_else_did
     let to = Spot::Screen { screen: 2 };
     let item = app("c");
     assert_eq!(still_asked, [Change::ItemMoved { item, from, to }]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_same_is_true_when_nobody_saw_the_end_of_the_write() {
+    let widgets = [widget("1", "Rome"), widget("2", "Paris")];
+    for twins in [widgets, [icon("twin"), icon("twin")]] {
+        let desk = desk_with_the_first_of_two_equals_moved(twins).await;
+        desk.iphone.add_fault(Fault::RenewsWidgets);
+        desk.iphone.add_fault(Fault::MovesTheLastItem);
+        home_after_a_pulled_cable(&desk, Fault::DropsAfterWrite).await;
+
+        let still_asked = desk.service.propose().await.unwrap().changes;
+
+        let from = Spot::Screen { screen: 3 };
+        let to = Spot::Screen { screen: 2 };
+        let item = app("c");
+        assert_eq!(still_asked, [Change::ItemMoved { item, from, to }]);
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -545,46 +672,47 @@ async fn a_change_of_empty_places_is_kept_until_the_iphone_has_it() {
     ] {
         let (desk, copy) = desk_with_an_empty_row().await;
         desk.service.restore(copy).await.unwrap();
-        desk.iphone.add_fault(fault);
-        let proposal = desk.service.propose().await.unwrap();
-        desk.service.write(proposal.fingerprint).await.unwrap_err();
-        desk.iphone.clear_faults();
-        desk.iphone.set_connected(true);
+        home_after_a_pulled_cable(&desk, fault).await;
         desk.iphone.set_screens(with_an_update(&desk.iphone, "a"));
 
-        let home = desk.service.connect(equals_id()).await.unwrap();
+        let home = desk.service.refresh().await.unwrap();
 
         assert_eq!(home.draft.changed, !arrived);
         assert_eq!(desk.service.propose().await.is_ok(), !arrived);
     }
 }
 
-#[tokio::test]
-async fn a_change_that_is_taken_back_after_a_new_read_leaves_nothing_to_write() {
-    let (desk, _) = desk_with_an_empty_row().await;
-    let place = async |index| {
-        let picked = vec![Picked::Item { id: app("a") }];
-        let to = Place::Screen { screen: 0, index };
-        let edit = Edit::Move { picked, to };
-        desk.service.edit(edit, false).await.unwrap()
-    };
-    assert!(place(3).await.changed);
-    desk.iphone.set_screens(with_an_update(&desk.iphone, "b"));
-    assert!(desk.service.refresh().await.unwrap().draft.changed);
+#[tokio::test(start_paused = true)]
+async fn a_change_that_is_taken_back_leaves_nothing_to_write() {
+    for was_ignored in [false, true] {
+        let (desk, _) = desk_with_an_empty_row().await;
+        let place = async |index| {
+            let edit = place_on_the_first_screen(&app("a"), index);
+            desk.service.edit(edit, false).await.unwrap().changed
+        };
+        assert!(place(3).await);
+        let home = if was_ignored {
+            desk.iphone.add_fault(Fault::IgnoresWrites);
+            let proposal = desk.service.propose().await.unwrap();
+            let written = desk.service.write(proposal.fingerprint).await.unwrap();
+            assert_eq!(written.outcome, WriteOutcome::Ignored);
+            written.home
+        } else {
+            desk.iphone.set_screens(with_an_update(&desk.iphone, "b"));
+            desk.service.refresh().await.unwrap()
+        };
+        assert!(home.draft.changed);
 
-    // The empty places of the iPhone were never what the person was asking about.
-    assert!(!place(0).await.changed);
+        // The empty places of the iPhone were never what the person was asking about.
+        assert!(!place(0).await, "{was_ignored}");
+    }
 }
 
 #[tokio::test]
 async fn a_widget_that_changed_places_in_the_draft_is_kept_after_a_new_read() {
     let desk = Desk::new();
     let home = desk.connect().await;
-    let id = widget_named(&home, "Tempo");
-    let picked = vec![Picked::Item { id }];
-    let (screen, index) = (0, 12);
-    let to = Place::Screen { screen, index };
-    let edit = Edit::Move { picked, to };
+    let edit = place_on_the_first_screen(&widget_named(&home, "Tempo"), 12);
     let draft = desk.service.edit(edit, false).await.unwrap();
     assert!(draft.changed);
 
@@ -595,10 +723,13 @@ async fn a_widget_that_changed_places_in_the_draft_is_kept_after_a_new_read() {
     assert_eq!(home.draft.layout, draft.layout);
 }
 
-/// Takes a widget to another place of the first screen.
-fn place_widget(id: &ItemId, index: usize) -> Edit {
+fn place_on_the_first_screen(id: &ItemId, index: usize) -> Edit {
+    place_on(0, id, index)
+}
+
+fn place_on(screen: usize, id: &ItemId, index: usize) -> Edit {
     let picked = vec![Picked::Item { id: id.clone() }];
-    let to = Place::Screen { screen: 0, index };
+    let to = Place::Screen { screen, index };
     Edit::Move { picked, to }
 }
 
@@ -607,12 +738,14 @@ async fn a_draft_that_was_never_sent_is_kept_when_its_widget_is_moved_on_the_iph
     let desk = Desk::new();
     let home = desk.connect().await;
     let id = widget_named(&home, "Tempo");
-    let by_hand = desk.service.edit(place_widget(&id, 4), false).await;
+    let place = async |index| {
+        let edit = place_on_the_first_screen(&id, index);
+        desk.service.edit(edit, false).await.unwrap()
+    };
     let read = Snapshot::from_raw(&desk.iphone.screens());
-    let by_hand = read.compose(&by_hand.unwrap().layout).unwrap();
+    let by_hand = read.compose(&place(4).await.layout).unwrap();
     desk.service.undo().await.unwrap();
-    let draft = desk.service.edit(place_widget(&id, 12), false).await;
-    let draft = draft.unwrap();
+    let draft = place(12).await;
 
     desk.iphone.set_screens(by_hand);
     let home = desk.service.refresh().await.unwrap();
@@ -626,7 +759,7 @@ async fn a_draft_that_was_never_sent_is_kept_when_its_widget_is_moved_on_the_iph
 async fn nothing_is_left_to_ask_when_a_slow_iphone_puts_a_widget_elsewhere() {
     let desk = desk_with_a_change().await;
     let home = desk.service.refresh().await.unwrap();
-    let edit = place_widget(&widget_named(&home, "Tempo"), 12);
+    let edit = place_on_the_first_screen(&widget_named(&home, "Tempo"), 12);
     desk.service.edit(edit, false).await.unwrap();
     let proposal = desk.service.propose().await.unwrap();
     // More reads than the patience of a write.
@@ -654,7 +787,7 @@ async fn what_was_changed_after_a_write_that_nobody_saw_end_is_still_asked_for()
     desk.iphone.add_fault(Fault::DropsAfterWrite);
     let failure = desk.service.write(proposal.fingerprint).await.unwrap_err();
     assert_eq!(failure.code, "write.unconfirmed");
-    let edit = place_widget(&id, 12);
+    let edit = place_on_the_first_screen(&id, 12);
     assert!(desk.service.edit(edit, false).await.unwrap().changed);
 
     desk.iphone.clear_faults();

@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    compare::{CLUES, match_written},
+    compare::match_items,
     error::CoreError,
     grid::GridSpec,
-    item::{Item, ItemId},
+    item::ItemId,
     layout::{Entry, Folder, Layout},
     repair::repair,
     snapshot::Snapshot,
@@ -27,40 +27,18 @@ pub struct Carried {
 ///
 /// Apps that were removed and widgets that no longer exist are left out: Griddo never creates
 /// an item. The result always holds exactly the items of `to` and fits the grid.
+///
+/// Equal things are told apart by where the old ones are `expected` to be in the `to` read: where
+/// they were or, when a write may have arrived in between, where they were asked to be.
 pub fn carry_over(
     layout: &Layout,
     from: &Snapshot,
+    expected: &Layout,
     to: &Snapshot,
     grid: &GridSpec,
     folder_name: &str,
 ) -> Result<Carried, CoreError> {
-    carry_matches(layout, from, &match_items(from, to), to, grid, folder_name)
-}
-
-/// The same, for what was `asked` of the iPhone and is not all there in the read that came `after`.
-///
-/// Equal things are told apart by what was chosen in them and by where they were asked to be,
-/// because what did arrive is no longer where the older read had it.
-pub fn carry_written(
-    asked: &Layout,
-    before: &Snapshot,
-    after: &Snapshot,
-    grid: &GridSpec,
-    folder_name: &str,
-) -> Result<Carried, CoreError> {
-    let matches = match_written(after, before, asked).into_iter();
-    let matches = matches.map(|(now, old)| (old, now)).collect();
-    carry_matches(asked, before, &matches, after, grid, folder_name)
-}
-
-fn carry_matches(
-    layout: &Layout,
-    from: &Snapshot,
-    matches: &BTreeMap<ItemId, ItemId>,
-    to: &Snapshot,
-    grid: &GridSpec,
-    folder_name: &str,
-) -> Result<Carried, CoreError> {
+    let matches = new_ids(from, expected, to);
     let gone = from
         .layout()
         .item_ids()
@@ -74,7 +52,7 @@ fn carry_matches(
         .filter(|id| !known.contains(id))
         .cloned()
         .collect();
-    let layout = on_read(layout, matches, to);
+    let layout = on_read(layout, &matches, to);
     Ok(Carried {
         layout: repair(&layout, to, grid, folder_name)?,
         gone,
@@ -82,32 +60,14 @@ fn carry_matches(
     })
 }
 
-/// Pairs the items of two reads.
-///
-/// The id is the first clue. The iPhone may give a widget a new one, so what is left is paired
-/// by what it is and by what the person chose in it, in the order of the screens.
-pub fn match_items(from: &Snapshot, to: &Snapshot) -> BTreeMap<ItemId, ItemId> {
-    let mut matches: BTreeMap<ItemId, ItemId> = from
-        .items()
-        .map(|item| item.id())
-        .filter(|id| to.item(id).is_some())
-        .map(|id| (id.clone(), id.clone()))
-        .collect();
-    let is_free = |item: &&Item| !matches.contains_key(item.id());
-    let mut new: Vec<&Item> = in_order(to).filter(is_free).collect();
-    let mut old: Vec<&Item> = in_order(from).filter(is_free).collect();
-    for is_alike in CLUES {
-        old.retain(|old| {
-            let same = new
-                .iter()
-                .position(|now| now.signature() == old.signature() && is_alike(now, old));
-            if let Some(index) = same {
-                matches.insert(old.id().clone(), new.remove(index).id().clone());
-            }
-            same.is_none()
-        });
-    }
-    matches
+/// The ids that the things of the `from` read have in the `to` read, for those that are there.
+pub(crate) fn new_ids(
+    from: &Snapshot,
+    expected: &Layout,
+    to: &Snapshot,
+) -> BTreeMap<ItemId, ItemId> {
+    let matches = match_items(to, from, expected).into_iter();
+    matches.map(|(now, old)| (old, now)).collect()
 }
 
 /// The same layout with the ids that its items and folders have in another read.
@@ -171,9 +131,4 @@ pub(crate) fn with_ids(layout: &Layout, new_id: impl Fn(&ItemId) -> Option<ItemI
         pages: layout.pages.iter().map(list).collect(),
     };
     layout.normalized()
-}
-
-fn in_order(snapshot: &Snapshot) -> impl Iterator<Item = &Item> {
-    let ids = snapshot.layout().item_ids();
-    ids.filter_map(|id| snapshot.item(id))
 }

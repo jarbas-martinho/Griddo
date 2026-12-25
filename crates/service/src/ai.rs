@@ -147,7 +147,9 @@ impl Service {
         if work.device.id != device {
             return Err(ServiceError::Cancelled.into());
         }
-        let carried = work.carry(&suggestion.layout, draft.snapshot(), self.folder_name())?;
+        let read = draft.snapshot();
+        let layout = &suggestion.layout;
+        let carried = work.carry(layout, read, read.layout(), self.folder_name())?;
         work.draft.replace(&carried.layout)?;
         Ok(AiSuggestion {
             draft: work.after_a_change(),

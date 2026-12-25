@@ -26,8 +26,8 @@ fn entry(name: &str) -> Entry {
 }
 
 fn restore(backup: &Snapshot, now: &Snapshot) -> griddo_core::carry::Carried {
-    let grid = GridSpec::default();
-    carry_over(backup.layout(), backup, now, &grid, "Pasta").unwrap()
+    let (layout, grid) = (backup.layout(), GridSpec::default());
+    carry_over(layout, backup, layout, now, &grid, "Pasta").unwrap()
 }
 
 #[test]
@@ -109,6 +109,29 @@ fn equal_widgets_with_new_ids_are_told_apart_by_what_was_chosen_in_them() {
 }
 
 #[test]
+fn going_back_only_moves_the_one_of_two_equal_widgets_that_had_moved() {
+    let twin = |id| widget(id, "com.a", "clock", "small");
+    let backup = Snapshot::from_raw(&state(vec![
+        vec![],
+        vec![twin("old 1"), app("a", "A")],
+        vec![twin("old 2"), app("b", "B")],
+        vec![app("c", "C")],
+    ]));
+    let now = Snapshot::from_raw(&state(vec![
+        vec![],
+        vec![app("a", "A")],
+        vec![twin("new 2"), app("b", "B")],
+        vec![twin("new 1"), app("c", "C")],
+    ]));
+
+    let restored = restore(&backup, &now);
+
+    let first = &restored.layout.pages[0];
+    assert_eq!(*first, [entry("widget:new 1"), entry("app:a")]);
+    assert_eq!(restored.layout.pages[1], now.layout().pages[1]);
+}
+
+#[test]
 fn a_widget_put_on_the_iphone_meanwhile_stays_on_its_screen() {
     let apps = |letter: &str| -> Vec<Value> {
         let names = (0..4).map(|n| format!("{letter}{n}"));
@@ -121,7 +144,7 @@ fn a_widget_put_on_the_iphone_meanwhile_stays_on_its_screen() {
     draft.pages[1].reverse();
 
     let grid = GridSpec::default();
-    let carried = carry_over(&draft, &before, &now, &grid, "Pasta").unwrap();
+    let carried = carry_over(&draft, &before, before.layout(), &now, &grid, "Pasta").unwrap();
 
     assert!(carried.layout.pages[0].contains(&entry("widget:W")));
     assert_eq!(carried.added, [id("widget:W")]);
@@ -219,7 +242,7 @@ fn a_folder_created_in_griddo_is_recognized_after_the_write() {
     let after = Snapshot::from_raw(&before.compose(&asked).unwrap());
 
     let grid = GridSpec::default();
-    let carried = carry_over(&asked, &before, &after, &grid, "Pasta").unwrap();
+    let carried = carry_over(&asked, &before, &asked, &after, &grid, "Pasta").unwrap();
 
     assert_eq!(carried.layout, *after.layout());
 }

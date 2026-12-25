@@ -49,7 +49,7 @@ Os campos de cada tipo estão em `apps/desktop/src/bindings`, com comentários. 
 | `firstScreen` | | `string \| null` | Retrato da primeira tela como o iPhone a desenha agora |
 | `condition` | | `Condition` | Bateria, espaço total e espaço vazio neste momento |
 
-`Home` é tudo o que a interface precisa para começar: o aparelho, os limites da grade, os itens, os apps que estão só na Biblioteca de Apps, as telas de agora, o rascunho e a cópia. `copy` vem `null` quando a cópia não pôde ser guardada.
+`Home` é tudo o que a interface precisa para começar: o aparelho, os limites da grade, os itens, os apps que estão só na Biblioteca de Apps, as telas de agora, o rascunho e a cópia. `copy` vem `null` quando a cópia não pôde ser guardada. `aftermath` só vem quando ninguém viu o fim de uma gravação e a leitura mostra que as telas não são mais as de antes. O conteúdo é o [de `Written`](#gravação-e-cópias).
 
 ### Rascunho
 
@@ -95,15 +95,23 @@ Com `makeRoom: false`, uma mudança que não cabe é recusada. Com `true`, o que
 
 `BackupLook.same` diz se o iPhone já lista as telas como a cópia. A comparação é com a última leitura, não com o rascunho. Espaços vazios contam: quando o iPhone tem um deles acima de um widget e a cópia não, gravar a cópia ainda muda a tela, e `same` é `false`.
 
-O resultado de uma gravação vem em `outcome`:
+O resultado de uma gravação vem em `Written.outcome`:
 
 | Valor | Significado |
 |---|---|
-| `done` | As telas são as pedidas. Um widget pode estar em outro lugar da mesma tela, e então a tela vem em `adjusted` |
+| `done` | As telas são as pedidas. Um widget pode estar em outro lugar da mesma tela |
 | `ignored` | As telas lidas depois são as de antes. Há relatos disso com a tela do iPhone bloqueada |
-| `different` | As telas mudaram, mas não são as pedidas. `differences`, `missing` e `unexpected` dizem no quê |
+| `different` | As telas mudaram, mas não são as pedidas. `differences`, `aftermath.missing` e `aftermath.unexpected` dizem no quê |
 
-`cameBack` traz os apps que saíram da Biblioteca de Apps para a última tela. `reset` traz os widgets que perderam o que a pessoa tinha escolhido neles. Os dois podem vir com qualquer resultado e não são falhas da gravação.
+`aftermath` diz o que o iPhone fez por conta própria. Os três últimos campos podem vir também com `done` e não são falhas da gravação:
+
+| Campo | O que tem |
+|---|---|
+| `missing` | Nomes do que não está mais nas telas, sem contar os apps que saíram do iPhone. O Griddo não cria itens, então só a pessoa pode pôr de volta um widget que sumiu |
+| `unexpected` | Itens que apareceram sem ninguém pedir |
+| `cameBack` | Apps que saíram da Biblioteca de Apps para a última tela |
+| `adjusted` | Telas em que o iPhone pôs um widget em outro lugar, contadas a partir de zero |
+| `reset` | Widgets que perderam o que a pessoa tinha escolhido neles |
 
 ### Limpeza
 
@@ -168,7 +176,7 @@ Gravar e remover exigem duas chamadas. A primeira (`propose` ou `planRemoval`) d
 
 Uma gravação recusada, como a que encontra a tela bloqueada, não derruba a proposta: o mesmo sim vale outra vez. Depois de um `refresh` é preciso chamar `propose` de novo. Se nada mudou, a `fingerprint` é a mesma, e a interface pode tentar outra vez uma gravação que não chegou a ser enviada, sem outra pergunta.
 
-Uma gravação ou uma remoção nunca é reenviada pelo serviço. Em `write.unconfirmed` o desenho pode já estar no iPhone, e a proposta cai: leia de novo e chame `propose`. Se ele falhar com `write.nothingChanged`, as telas já são as pedidas. Se devolver uma proposta, mostre o que ainda falta. Gravar outra vez pede um novo sim. O serviço não sabe se ele houve, então cabe a quem chama perguntar.
+Uma gravação ou uma remoção nunca é reenviada pelo serviço. Em `write.unconfirmed` o desenho pode já estar no iPhone, e a proposta cai: leia de novo e chame `propose`. Se ele falhar com `write.nothingChanged`, não há mais o que gravar. Se devolver uma proposta, mostre o que ainda falta. Nos dois casos, `Home.aftermath` diz o que o iPhone fez por conta própria, e vem `null` quando as telas ainda são as de antes. Gravar outra vez pede um novo sim. O serviço não sabe se ele houve, então cabe a quem chama perguntar.
 
 ### Uma mudança por vez
 
@@ -183,9 +191,9 @@ A espera pela IA e a medição dos dados não travam o rascunho. Se a pessoa mud
 
 `stopRemoval` vale desde que a lista foi preparada, mesmo que chegue antes de a remoção começar. O app do momento vai até o fim, porque interromper no meio deixaria o iPhone em um estado desconhecido.
 
-### O que `connect` e `refresh` fazem com o rascunho
+### O que uma leitura nova faz com o rascunho
 
-Se as telas do iPhone não mudaram, o rascunho continua inteiro, com o histórico de desfazer. Se ele já tinha sido mandado e elas agora são as que ele pedia, como depois de uma gravação sem confirmação, ele recomeça delas, sem mudanças e sem histórico. Nos outros casos, se o rascunho tinha mudanças, ele é refeito com os itens de agora: o que saiu do iPhone sai dele, um widget que chegou fica na tela em que a pessoa o pôs, e o resto do que chegou vai para o fim. Isso vira um único passo do histórico. Os últimos usos e os tamanhos medidos também continuam.
+A regra é uma só para `connect`, `refresh` e a leitura que fecha uma gravação. Se as telas do iPhone não mudaram, como em uma gravação ignorada, o rascunho continua inteiro, com o histórico de desfazer. Se ele já tinha sido mandado e elas agora são as que ele pedia, ele recomeça delas, sem mudanças e sem histórico. Nos outros casos, se o rascunho tinha mudanças, ele é refeito com os itens de agora: o que saiu do iPhone sai dele, um widget que chegou fica na tela em que a pessoa o pôs, e o resto do que chegou vai para o fim. Isso vira um único passo do histórico. Os últimos usos e os tamanhos medidos também continuam.
 
 Abrir outro iPhone começa do zero e perde o rascunho do anterior. Se `connect` falhar, o iPhone que estava aberto continua aberto.
 

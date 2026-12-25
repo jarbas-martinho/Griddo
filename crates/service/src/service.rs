@@ -18,14 +18,14 @@ use griddo_core::{
     device::{Condition, DataSizes, DetectedDevice, DeviceGateway, DeviceId, DeviceSession},
     edit::Edit,
     grid::GridSpec,
-    item::ItemId,
+    item::{Item, ItemId},
     layout::Layout,
     organize::{self, OrganizeOptions, Wishes},
     protect::Protections,
     removal::{self, RemovalError, RemovalPlan, RemovalStep},
     snapshot::Snapshot,
     topics::{Language, Topic},
-    write::{self, Proposal, WriteError, WriteResult},
+    write::{self, Proposal, WriteError},
 };
 use griddo_device::UsbGateway;
 use griddo_simulator::SimulatedIphone;
@@ -358,35 +358,25 @@ impl Service {
         let report =
             write::write(&*iphone, &self.copies, approved, patience, now(), &progress).await;
         drop(change);
-        if matches!(report, Err(WriteError::Unconfirmed { .. })) {
+        if matches!(report, Ok(_) | Err(WriteError::Unconfirmed { .. })) {
             // It may be done already, so the same yes is not good for a second time.
             work.proposal = None;
-            work.sent = true;
+            work.sent = Some(work.draft.clone());
         }
         let report = report?;
 
-        let before = work.draft.snapshot().clone();
-        work.see(&report.after, &self.copies, BackupReason::AfterWrite, now());
-        if report.result != WriteResult::Done {
-            work.keep_asking(proposal.layout(), &before, self.folder_name())?;
-        }
-        let (outcome, details) = match report.result {
-            WriteResult::Done => (WriteOutcome::Done, None),
-            WriteResult::Ignored => (WriteOutcome::Ignored, None),
-            WriteResult::Different(details) => (WriteOutcome::Different, Some(details)),
+        work.see_written(&report, &self.copies, now(), self.folder_name())?;
+        let outcome = match &report.outcome {
+            None => WriteOutcome::Ignored,
+            Some(found) if found.is_as_asked() => WriteOutcome::Done,
+            Some(_) => WriteOutcome::Different,
         };
-        let (differences, missing, unexpected) = details
-            .map(|details| (details.differences, details.missing, details.unexpected))
-            .unwrap_or_default();
+        let found = report.outcome.unwrap_or_default();
         let language = self.language();
         Ok(Written {
             outcome,
-            differences,
-            missing: names_of(&missing, &before, &work, language),
-            unexpected,
-            came_back: report.came_back,
-            adjusted: report.adjusted,
-            reset: report.reset,
+            aftermath: work.aftermath(&found, &report.before, language),
+            differences: found.differences,
             backup: report.backup,
             home: work.home(language),
         })
@@ -445,10 +435,13 @@ impl Service {
 
     fn bring_back(&self, work: &Work, id: &BackupId) -> Result<BroughtBack, Failure> {
         let copy = Snapshot::from_raw(&self.copies.read(&work.device.id, id)?);
-        let carried = work.carry(copy.layout(), &copy, self.folder_name())?;
-        let is_lost = |id: &ItemId| copy.item(id).is_some_and(|item| work.has_lost(item));
-        let (gone, away): (Vec<_>, Vec<_>) = carried.gone.into_iter().partition(is_lost);
-        let names = |ids: Vec<ItemId>| names_of(&ids, &copy, work, self.language());
+        let carried = work.carry(copy.layout(), &copy, copy.layout(), self.folder_name())?;
+        let is_gone = |id: &ItemId| {
+            let app = copy.item(id).and_then(Item::bundle_id);
+            app.is_some_and(|bundle_id| work.is_gone(bundle_id))
+        };
+        let (gone, away): (Vec<_>, Vec<_>) = carried.gone.into_iter().partition(is_gone);
+        let names = |ids: Vec<ItemId>| work.names_of(&ids, &copy, self.language());
         Ok(BroughtBack {
             layout: carried.layout,
             gone: names(gone),
@@ -632,14 +625,4 @@ impl Drop for Change<'_> {
 /// The time of the computer, or the universal one when the system does not tell its zone.
 pub(crate) fn now() -> OffsetDateTime {
     OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc())
-}
-
-/// Names of what is not on the screens any more, taken from an older read.
-fn names_of(ids: &[ItemId], read: &Snapshot, work: &Work, language: Language) -> Vec<String> {
-    ids.iter()
-        .map(|id| match read.item(id) {
-            Some(item) => read.name_of(item, &work.apps, language),
-            None => id.to_string(),
-        })
-        .collect()
 }

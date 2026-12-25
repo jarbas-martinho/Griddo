@@ -205,7 +205,7 @@ function Widgets() {
   const { t } = useTexts();
   const items = useApp((state) => state.items);
   const some = useApp(({ writing }) => Boolean(writing.proposal?.widgets.length));
-  const reset = useApp(({ writing }) => writing.result)?.reset ?? [];
+  const reset = useApp(({ writing }) => writing.result)?.aftermath.reset ?? [];
   if (!reset.length) return some && <Note icon="squares-four">{t('w.widget')}</Note>;
   const names = reset.map((id) => items[id]?.name ?? '').filter(Boolean);
   return (
@@ -218,7 +218,7 @@ function Widgets() {
 /** What the iPhone did by itself while it took the screens. */
 function Aftermath() {
   const { t } = useTexts();
-  const adjusted = useApp(({ writing }) => writing.result)?.adjusted ?? [];
+  const adjusted = useApp(({ writing }) => writing.result)?.aftermath.adjusted ?? [];
   return (
     <>
       <CameBack />
@@ -257,7 +257,7 @@ function Done() {
 }
 
 /** The iPhone took the screens and arranged some of it in its own way. */
-function Different({ result: { differences, missing, unexpected } }: { result: Written }) {
+function Different({ result: { differences, aftermath: { missing, unexpected } } }: { result: Written }) {
   const { t } = useTexts();
   return (
     <Sheet

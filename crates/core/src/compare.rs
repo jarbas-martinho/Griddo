@@ -131,7 +131,7 @@ pub fn changes(before: &Layout, after: &Layout) -> Vec<Change> {
 }
 
 /// Whether the iPhone did what it was asked to.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
     /// Differences from what was asked for to what is there.
     pub differences: Vec<Change>,
@@ -160,11 +160,6 @@ impl Outcome {
     pub fn is_as_asked(&self) -> bool {
         self.differences.is_empty() && self.missing.is_empty() && self.unexpected.is_empty()
     }
-
-    /// The same, with every widget in its place too.
-    pub fn is_exact(&self) -> bool {
-        self.is_as_asked() && self.adjusted.is_empty()
-    }
 }
 
 /// Compares the layout that was sent, made of the items of `before`, with a later read.
@@ -172,7 +167,7 @@ impl Outcome {
 /// The iPhone may renew the ids of widgets, and it does not keep the ids of folders, so those
 /// do not count as a difference.
 pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
-    let matches = match_written(after, before, asked);
+    let matches = match_items(after, before, asked);
     let known: BTreeSet<&ItemId> = matches.values().collect();
     let came_back = new_apps_at_the_end(after, |id| !matches.contains_key(id));
     let is_unexpected = |id: &ItemId| !matches.contains_key(id) && !came_back.contains(id);
@@ -223,51 +218,70 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
     }
 }
 
-/// Whether the screens that were asked for are there `now`, when nobody saw how the write ended.
+/// What the iPhone did with the screens that it has just been sent, or `None` when it still has the
+/// ones of `before`.
 ///
-/// The iPhone may choose other places for the widgets, so the screens of `before` can look as asked
-/// too. They are only taken for an answer when some widget is not where it was.
-pub fn has_arrived(asked: &Layout, before: &Snapshot, now: &Snapshot) -> bool {
-    let asked = outcome(asked, before, now);
-    let nothing = outcome(before.layout(), before, now);
-    let is_as_before = |screen: &usize| !nothing.adjusted.contains(screen);
-    let was_ignored = nothing.is_as_asked() && asked.adjusted.iter().any(is_as_before);
-    asked.is_as_asked() && !was_ignored
+/// Whatever changed in so little time is its work, so a widget that is where it was before was put
+/// back there.
+pub fn answer(asked: &Layout, before: &Snapshot, now: &Snapshot) -> Option<Outcome> {
+    let found = outcome(asked, before, now);
+    let is_exact = found.is_as_asked() && found.adjusted.is_empty();
+    let is_untouched = outcome(before.layout(), before, now) == Outcome::default();
+    (is_exact || !is_untouched).then_some(found)
+}
+
+/// The same for screens that were sent a while ago, since when the person may have changed some.
+///
+/// A widget that is where it was before then counts as a difference, unless something else shows
+/// that the screens arrived: an icon in another place, or an app back from the App Library.
+pub fn arrived(asked: &Layout, before: &Snapshot, now: &Snapshot) -> Option<Outcome> {
+    let mut found = answer(asked, before, now)?;
+    let kept = outcome(before.layout(), before, now);
+    if kept.differences.is_empty() && kept.came_back.is_empty() {
+        let is_as_before = |screen: &mut usize| !kept.adjusted.contains(screen);
+        let left = found.adjusted.extract_if(.., is_as_before);
+        let left = left.map(|screen| Change::Reordered {
+            at: Spot::Screen { screen },
+        });
+        found.differences.extend(left);
+    }
+    Some(found)
 }
 
 /// What tells equal widgets apart when their ids are new, the surest first.
-pub(crate) const CLUES: [fn(&Item, &Item) -> bool; 3] = [
+const CLUES: [fn(&Item, &Item) -> bool; 3] = [
     |now, old| now.has_choice() && now.choice() == old.choice(),
     |now, old| now.has_choice() && old.has_choice(),
     |_, _| true,
 ];
 
-/// Pairs what is there after a write with what was there before it.
+/// Pairs what is there `now` with what an older read had, where each old thing is `expected` to be
+/// in that layout: the one of the older read or, after a write, the one that was asked for.
 ///
 /// The id is only a clue when nothing else had the same one, since the numbers that tell equal ids
 /// apart follow the order of the screens. The rest is paired by what it is and by what the person
-/// chose in it, looking first where each thing was asked to be.
-pub(crate) fn match_written(
-    after: &Snapshot,
-    before: &Snapshot,
-    asked: &Layout,
+/// chose in it, looking first in the expected place.
+pub(crate) fn match_items(
+    now: &Snapshot,
+    old: &Snapshot,
+    expected: &Layout,
 ) -> BTreeMap<ItemId, ItemId> {
-    let repeated: BTreeSet<ItemId> = [after, before].into_iter().flat_map(repeated_ids).collect();
+    let repeated: BTreeSet<ItemId> = [now, old].into_iter().flat_map(repeated_ids).collect();
     let is_known = |item: &&Item| {
-        let mut reads = [after, before].into_iter();
+        let mut reads = [now, old].into_iter();
         reads.all(|read| read.item(item.id()).is_some()) && !repeated.contains(&item.own_id())
     };
-    let known = after.items().filter(is_known).map(Item::id);
+    let known = now.items().filter(is_known).map(Item::id);
     let mut matches: BTreeMap<ItemId, ItemId> = known.map(|id| (id.clone(), id.clone())).collect();
-    let [places, asked_places] =
-        [after.layout(), asked].map(|layout| Placed::new(&folders_by_name(layout)).spots);
+    let [places, expected_places] =
+        [now.layout(), expected].map(|layout| Placed::new(&folders_by_name(layout)).spots);
     let is_in_place = |now: &Item, old: &Item| {
         let place = places.get(&Key::Item(now.id().clone()));
-        place == asked_places.get(&Key::Item(old.id().clone()))
+        place == expected_places.get(&Key::Item(old.id().clone()))
     };
-    let new = after.layout().item_ids().filter_map(|id| after.item(id));
+    let new = now.layout().item_ids().filter_map(|id| now.item(id));
     let mut new: Vec<&Item> = new.filter(|item| !is_known(item)).collect();
-    let free = asked.item_ids().filter_map(|id| before.item(id));
+    let free = expected.item_ids().filter_map(|id| old.item(id));
     let mut free: Vec<&Item> = free.filter(|item| !is_known(item)).collect();
     for is_alike in CLUES {
         for anywhere in [false, true] {

@@ -12,7 +12,7 @@ use crate::{
     assistant::{
         AiError, Answer, ApiKey, Assistant, ModelChoice, Picture, Question, Tokens, listing,
     },
-    provider::needs_no_proxy,
+    provider::{AiSettings, Effort, needs_no_proxy},
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -23,6 +23,58 @@ pub(crate) struct Compatible {
     address: String,
     key: Option<ApiKey>,
     model: Option<String>,
+    effort: Effort,
+    max_tokens: u32,
+}
+
+/// What goes with the question, and not every provider, or model, takes.
+#[derive(Clone, Copy, Debug)]
+enum Extra {
+    /// The shape of the answer. Without it, the instructions tell the shape.
+    Format,
+    Effort,
+    /// The room for the answer, with what the model thinks.
+    Limit,
+}
+
+impl Extra {
+    const ALL: [Self; 3] = [Self::Format, Self::Effort, Self::Limit];
+
+    /// Whether a refusal is about it. Each provider has its own words, here in small letters.
+    fn is_in(self, refusal: &str) -> bool {
+        let clues: &[&str] = match self {
+            Self::Format => &["response_format", "response format"],
+            Self::Effort => &["reasoning", "thinking"],
+            Self::Limit => &[
+                "max_completion_tokens",
+                "max_tokens",
+                "completion tokens",
+                "in the completion",
+                "tokens per minute",
+            ],
+        };
+        clues.iter().any(|clue| refusal.contains(clue))
+    }
+}
+
+/// A reply that is not an answer.
+struct Refusal {
+    error: AiError,
+    /// All that the provider said, in small letters. It may name what it does not take only here.
+    words: String,
+}
+
+impl From<AiError> for Refusal {
+    fn from(error: AiError) -> Self {
+        let words = String::new();
+        Self { error, words }
+    }
+}
+
+impl From<Refusal> for AiError {
+    fn from(refusal: Refusal) -> Self {
+        refusal.error
+    }
 }
 
 #[derive(Deserialize)]
@@ -67,6 +119,7 @@ impl Compatible {
         address: String,
         key: Option<ApiKey>,
         model: Option<String>,
+        settings: &AiSettings,
         timeout: Duration,
     ) -> Result<Self, AiError> {
         // A redirect could take the names of the apps to a place that nobody chose.
@@ -82,10 +135,12 @@ impl Compatible {
             address,
             key,
             model,
+            effort: settings.effort,
+            max_tokens: settings.max_output_tokens,
         })
     }
 
-    async fn send<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T, AiError> {
+    async fn send<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T, Refusal> {
         let request = match &self.key {
             Some(key) => request.bearer_auth(key.reveal()),
             None => request,
@@ -94,15 +149,63 @@ impl Compatible {
         let status = reply.status();
         let body = reply.text().await.map_err(|error| error_of(&error))?;
         if status.is_success() {
-            serde_json::from_str(&body).map_err(|_| AiError::BadAnswer)
-        } else {
-            Err(AiError::from_status(status.as_u16(), &message_of(&body)))
+            return serde_json::from_str(&body).map_err(|_| AiError::BadAnswer.into());
+        }
+        Err(Refusal {
+            error: AiError::from_status(status.as_u16(), &message_of(&body)),
+            words: body.to_lowercase(),
+        })
+    }
+
+    /// Asks with all the extras, and again without the ones that the provider says no to.
+    async fn complete(&self, model: &str, question: &Question) -> Result<Completion, AiError> {
+        let url = format!("{}/chat/completions", self.address);
+        let mut extras = Extra::ALL.to_vec();
+        loop {
+            let body = self.body(model, question, &extras);
+            let refusal = match self.send(self.client.post(&url).json(&body)).await {
+                Ok(completion) => return Ok(completion),
+                Err(refusal) => refusal,
+            };
+            let sent = extras.len();
+            if matches!(refusal.error, AiError::Failed(_) | AiError::TooLong) {
+                extras.retain(|extra| !extra.is_in(&refusal.words));
+            }
+            if extras.len() == sent {
+                return Err(refusal.into());
+            }
         }
     }
 
-    async fn complete(&self, body: &Value) -> Result<Completion, AiError> {
-        let url = format!("{}/chat/completions", self.address);
-        self.send(self.client.post(url).json(body)).await
+    fn body(&self, model: &str, question: &Question, extras: &[Extra]) -> Value {
+        let mut content: Vec<Value> = question.pictures.iter().map(picture).collect();
+        content.push(json!({ "type": "text", "text": question.text }));
+        let mut body = json!({
+            "model": model,
+            "messages": [
+                { "role": "system", "content": question.instructions },
+                { "role": "user", "content": content },
+            ],
+        });
+        for extra in extras {
+            match extra {
+                Extra::Format => {
+                    body["response_format"] = json!({
+                        "type": "json_schema",
+                        "json_schema": { "name": "answer", "strict": true, "schema": question.schema },
+                    });
+                }
+                Extra::Effort => body["reasoning_effort"] = json!(self.effort),
+                Extra::Limit => body["max_completion_tokens"] = json!(self.max_tokens),
+            }
+        }
+        if body.get("response_format").is_none() {
+            body["messages"][0]["content"] = json!(format!(
+                "{}\nAnswer only with JSON that follows this schema:\n{}\n",
+                question.instructions, question.schema
+            ));
+        }
+        body
     }
 }
 
@@ -110,33 +213,7 @@ impl Compatible {
 impl Assistant for Compatible {
     async fn ask(&self, question: &Question) -> Result<Answer, AiError> {
         let model = self.model.as_deref().ok_or(AiError::NoModel)?;
-        let mut content: Vec<Value> = question.pictures.iter().map(picture).collect();
-        content.push(json!({ "type": "text", "text": question.text }));
-        let body = |instructions: &str| {
-            json!({
-                "model": model,
-                "messages": [
-                    { "role": "system", "content": instructions },
-                    { "role": "user", "content": content },
-                ],
-            })
-        };
-        let mut strict = body(&question.instructions);
-        strict["response_format"] = json!({
-            "type": "json_schema",
-            "json_schema": { "name": "answer", "strict": true, "schema": question.schema },
-        });
-        let completion = match self.complete(&strict).await {
-            Err(AiError::Failed(message)) if message.contains("response_format") => {
-                let instructions = format!(
-                    "{}\nAnswer only with JSON that follows this schema:\n{}\n",
-                    question.instructions, question.schema
-                );
-                self.complete(&body(&instructions)).await?
-            }
-            other => other?,
-        };
-
+        let completion = self.complete(model, question).await?;
         let choice = completion.choices.into_iter().next();
         let choice = choice.ok_or(AiError::BadAnswer)?;
         match choice.finish_reason.as_deref() {
@@ -158,7 +235,7 @@ impl Assistant for Compatible {
     async fn models(&self) -> Result<Vec<ModelChoice>, AiError> {
         let url = format!("{}/models", self.address);
         let models = self.send::<Models>(self.client.get(url)).await;
-        let models = models.map_err(listing)?;
+        let models = models.map_err(|refusal| listing(refusal.into()))?;
         let models = models.data.into_iter();
         let models = models.map(|model| ModelChoice {
             name: model.name.unwrap_or_else(|| model.id.clone()),

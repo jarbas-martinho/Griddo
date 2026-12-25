@@ -176,7 +176,10 @@ pub fn connect(settings: &AiSettings, key: Option<&ApiKey>) -> Result<Box<dyn As
             let client = Claude::client(key, &address, limit)?;
             Box::new(Claude::new(client, model, settings))
         }
-        Protocol::OpenAi => Box::new(Compatible::new(address, key.cloned(), model, limit)?),
+        Protocol::OpenAi => {
+            let key = key.cloned();
+            Box::new(Compatible::new(address, key, model, settings, limit)?)
+        }
     };
     Ok(Box::new(Patient { assistant, limit }))
 }

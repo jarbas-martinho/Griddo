@@ -58,6 +58,8 @@ async fn sends_the_question_in_the_common_format() {
                     { "type": "text", "text": "Items" },
                 ] },
             ],
+            "reasoning_effort": "high",
+            "max_completion_tokens": 16000,
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {
@@ -70,25 +72,138 @@ async fn sends_the_question_in_the_common_format() {
     );
 }
 
-#[tokio::test]
-async fn asks_again_when_the_provider_does_not_know_the_format() {
+const NO_ROOM: &str = "This model's maximum context length is 8192 tokens. However, you requested \
+    17000 tokens (1000 in the messages, 16000 in the completion).";
+const TOO_FAST: &str = "Request too large on tokens per minute (TPM): Limit 8000, Requested 17000.";
+
+/// What goes with the question, and not every provider takes.
+const EXTRAS: [&str; 3] = [
+    "response_format",
+    "reasoning_effort",
+    "max_completion_tokens",
+];
+
+/// A server that refuses each of these fields in its own words, one at a time.
+async fn refusing(refusals: &[(&'static str, u16, Value)]) -> MockServer {
     let server = MockServer::start().await;
-    let respond = |request: &Request| {
+    let refusals = refusals.to_vec();
+    let respond = move |request: &Request| {
         let body: Value = request.body_json().unwrap();
-        if body.get("response_format").is_some() {
-            let error = json!({ "error": { "message": "unknown field response_format" } });
-            return ResponseTemplate::new(400).set_body_json(error);
+        let refused = refusals
+            .iter()
+            .find(|(field, ..)| body.get(field).is_some());
+        match refused {
+            Some((_, status, error)) => ResponseTemplate::new(*status).set_body_json(error),
+            None => ResponseTemplate::new(200).set_body_json(reply("{}", "stop")),
         }
-        let system = body["messages"][0]["content"].as_str().unwrap();
-        assert!(system.contains(r#"{"type":"object"}"#));
-        ResponseTemplate::new(200).set_body_json(reply("{}", "stop"))
     };
     let mock = Mock::given(method("POST")).respond_with(respond);
     mock.mount(&server).await;
+    server
+}
+
+/// The extras that each request had.
+async fn extras_of(server: &MockServer) -> Vec<Vec<&'static str>> {
+    let requests = server.received_requests().await.unwrap();
+    let bodies = requests.iter().map(|request| request.body_json().unwrap());
+    bodies
+        .map(|body: Value| {
+            let sent = EXTRAS.into_iter();
+            sent.filter(|field| body.get(field).is_some()).collect()
+        })
+        .collect()
+}
+
+/// Everything went the first time, and all but one the second.
+async fn left_only(server: &MockServer, field: &str) {
+    let others = EXTRAS.into_iter().filter(|extra| *extra != field);
+    let expected = [EXTRAS.to_vec(), others.collect()];
+    assert_eq!(extras_of(server).await, expected);
+}
+
+#[tokio::test]
+async fn asks_again_without_what_the_provider_refuses() {
+    let [format, effort, limit] = EXTRAS;
+    for (field, status, words) in [
+        (format, 400, "unknown field response_format"),
+        (format, 400, "No response format `json_schema` here"),
+        (effort, 400, "Unsupported value: 'reasoning_effort'"),
+        (effort, 400, "Thinking is not supported by this model"),
+        (limit, 400, "Unrecognized: max_completion_tokens"),
+        (limit, 400, "max_tokens is too large: 16000"),
+        // The question fits. Only the room asked for the answer does not.
+        (limit, 400, NO_ROOM),
+        (limit, 413, TOO_FAST),
+    ] {
+        let refusal = json!({ "error": { "message": words } });
+        let server = refusing(&[(field, status, refusal)]).await;
+
+        let answer = assistant("other", &server.uri()).ask(&question()).await;
+
+        assert_eq!(answer.unwrap().text, "{}", "{words}");
+        left_only(&server, field).await;
+    }
+}
+
+#[tokio::test]
+async fn finds_the_refused_field_in_a_list_of_places() {
+    for field in EXTRAS {
+        let place = json!({ "type": "extra_forbidden", "loc": ["body", field] });
+        let server = refusing(&[(field, 422, json!({ "detail": [place] }))]).await;
+
+        let answer = assistant("other", &server.uri()).ask(&question()).await;
+
+        assert_eq!(answer.unwrap().text, "{}", "{field}");
+        left_only(&server, field).await;
+    }
+}
+
+#[tokio::test]
+async fn gives_up_one_field_at_a_time() {
+    let refusals = EXTRAS.map(|field| (field, 400, json!({ "error": format!("no {field}") })));
+    let server = refusing(&refusals).await;
 
     let answer = assistant("other", &server.uri()).ask(&question()).await;
 
     assert_eq!(answer.unwrap().text, "{}");
+    let expected = [&EXTRAS[..], &EXTRAS[1..], &EXTRAS[2..], &[]];
+    assert_eq!(extras_of(&server).await, expected);
+}
+
+#[tokio::test]
+async fn puts_the_format_in_the_instructions_when_the_provider_does_not_take_it() {
+    let refusal = json!({ "error": "unknown field response_format" });
+    let server = refusing(&[(EXTRAS[0], 400, refusal)]).await;
+
+    let answer = assistant("other", &server.uri()).ask(&question()).await;
+
+    assert!(answer.is_ok());
+    let requests = server.received_requests().await.unwrap();
+    let system = |request: &Request| {
+        let body: Value = request.body_json().unwrap();
+        body["messages"][0]["content"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(system(&requests[0]), "Do it.");
+    assert!(system(&requests[1]).contains(r#"{"type":"object"}"#));
+}
+
+#[tokio::test]
+async fn does_not_ask_for_ever() {
+    for (status, text, times) in [
+        // It still complains about what did not go any more.
+        (400, EXTRAS.join(" "), 2),
+        // The reason is another one, whatever the words.
+        (429, "Too many reasoning tokens".to_owned(), 1),
+        (401, "No key for max_tokens".to_owned(), 1),
+        (500, "The model stopped".to_owned(), 1),
+    ] {
+        let server = answering(status, json!({ "error": text })).await;
+
+        let answer = assistant("other", &server.uri()).ask(&question()).await;
+
+        assert!(answer.is_err());
+        assert_eq!(extras_of(&server).await.len(), times, "{text}");
+    }
 }
 
 #[tokio::test]

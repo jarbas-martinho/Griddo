@@ -2,7 +2,7 @@ import type { PointerEvent as PointerDown } from 'react';
 import { ask, type ServiceError } from '../service';
 import type { Entry, Place } from '../service/types';
 import { canEdit, dropOnto, move, moveTo, shown } from '../state/draft';
-import { END, find, inOrder, picked } from '../state/layout';
+import { END, find, folderKey, inOrder, picked } from '../state/layout';
 import { closeToast } from '../state/messages';
 import { get, patch, type State, type Target } from '../state/store';
 import { aimAtDock, aimAtFolder, aimAtScreen, clamp } from './aim';
@@ -50,6 +50,8 @@ export function pressOn(event: PointerDown<HTMLElement>, key: string): void {
   addEventListener('pointercancel', cancel);
   addEventListener('keydown', onKey, true);
   addEventListener('touchmove', onTouch, { passive: false });
+  // The wheel puts something else under a pointer that did not move.
+  addEventListener('scroll', aim, true);
 }
 
 function release(): void {
@@ -61,6 +63,7 @@ function release(): void {
   removeEventListener('pointercancel', cancel);
   removeEventListener('keydown', onKey, true);
   removeEventListener('touchmove', onTouch);
+  removeEventListener('scroll', aim, true);
   document.documentElement.classList.remove('is-dragging');
   press = null;
   carry = null;
@@ -88,7 +91,8 @@ function begin(): void {
   document.documentElement.classList.add('is-dragging');
   closeToast();
   const unit = Number.parseFloat(getComputedStyle(element).getPropertyValue('--u')) || 0;
-  patch('board', { drag: { keys, target: null, preview: null, unit, width: box.width, height: box.height }, menu: null, find: '' });
+  // A press does not take the keyboard along in every system, and Escape would send it back to where it was before.
+  patch('board', { drag: { keys, target: null, preview: null, unit, width: box.width, height: box.height }, focus: key, menu: null, find: '' });
   follow();
 }
 
@@ -141,9 +145,11 @@ function onTouch(event: TouchEvent): void {
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || !carry) return;
+  if (!carry) return;
+  // Undoing or moving something else would change the screens under what is in the hand.
   event.preventDefault();
   event.stopPropagation();
+  if (event.key !== 'Escape') return;
   cancel();
   swallowReleaseClick();
 }
@@ -185,8 +191,8 @@ function underPointer({ keys, foldable }: Carry): Target | null {
       }
       return { type: 'inside', folder, page: Math.max(0, pages.length - 1), index: END };
     }
-    // Leaving the folder shows the screens below it.
-    patch('board', { folder: null, renaming: false });
+    // Leaving the folder shows the screens below it, and the keyboard stays with it if the person gives up.
+    patch('board', { folder: null, renaming: false, focus: folderKey(folder) });
     return null;
   }
 

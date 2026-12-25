@@ -51,6 +51,49 @@ test('Escape in the middle of a drag leaves everything as it was', async ({ grid
   await expect(griddo.button('g.undo')).toBeDisabled();
 });
 
+test('Escape with an app that left its folder stays where the person was', async ({ griddo, page }) => {
+  await griddo.lookAt(3);
+  const folder = griddo.folder('Jogos');
+  await folder.click();
+  await griddo.take(griddo.inside('Palavras Cruzadas'));
+  await griddo.carryTo(griddo.app('Word'));
+  await expect(griddo.dialog).toBeHidden();
+  await griddo.press('Escape');
+  await expect(griddo.ghost).not.toBeAttached();
+  await page.mouse.up();
+
+  await expect(folder).toBeFocused();
+  await griddo.still(folder);
+  await expect(folder).toBeInViewport();
+});
+
+test('with an app in the hand, no key changes the screens', async ({ griddo }) => {
+  await griddo.lookAt(4);
+  await griddo.take(griddo.app('Duolingo'));
+  await griddo.carryTo(griddo.app('Agenda'), 'before');
+  await griddo.letGo();
+  const one = moved(SCREEN_4, 'Duolingo', 1);
+  await expect(griddo.names(4)).toHaveText(one);
+
+  await griddo.take(griddo.app('Airbnb'));
+  await griddo.press('Control+z');
+  await expect(griddo.ghost).toBeAttached();
+  await griddo.carryTo(griddo.app('Meet'), 'before');
+  await expect(griddo.names(4)).toHaveText(moved(one, 'Airbnb', 3));
+  await griddo.letGo();
+  await expect(griddo.names(4)).toHaveText(moved(one, 'Airbnb', 3));
+});
+
+test('an app goes to what is under it after the wheel moved the screens', async ({ griddo, page }) => {
+  const names = await griddo.names(1).allTextContents();
+  await griddo.take(griddo.app('Mail'));
+  await page.mouse.wheel(900, 0);
+  await expect(griddo.screen(1)).not.toBeInViewport();
+  await griddo.still(griddo.screen(4));
+  await griddo.letGo();
+  await expect(griddo.names(1)).toHaveText(names.filter((name) => name !== 'Mail'));
+});
+
 test('letting go after Escape picks nothing, and the next click does', async ({ griddo, page }) => {
   const picked = page.getByRole('toolbar', { name: griddo.t('scr.sel', { n: 1 }) });
   await griddo.lookAt(4);

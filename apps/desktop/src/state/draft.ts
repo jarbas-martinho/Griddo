@@ -1,7 +1,7 @@
 import { capture, type Motion } from '../board/flip';
 import { ask, type ServiceError } from '../service';
 import type { DraftView, Edit, Layout, Place, ScreensView } from '../service/types';
-import { allItems, END, find, foldersOf, inOrder, itemKey, itemsOf, keyOf, picked } from './layout';
+import { allItems, END, find, foldersOf, inOrder, itemKey, itemsOf, keyOf, movedAlong, picked } from './layout';
 import { closeToast, complain, say, toast } from './messages';
 import { get, patch, set, type State, texts } from './store';
 import { oneByOne } from './turns';
@@ -37,6 +37,10 @@ export function showDraft(next: DraftView, motion?: Motion): void {
 /** One change after the other, in the order in which the person made them. */
 export const inTurn = oneByOne();
 
+/** Whether a change made a step to undo. The same order is one too, when it closes an empty space of the iPhone. */
+export const isStep = (before: DraftView | undefined, after: DraftView): boolean =>
+  before?.changed !== after.changed || JSON.stringify(before.layout) !== JSON.stringify(after.layout);
+
 const NO_ROOM = ['edit.screenTooFull', 'edit.screenDoesNotFit'];
 
 export interface EditOptions {
@@ -53,9 +57,13 @@ export async function edit(change: Edit, said: Said = '', { makeRoom = false, mo
   if (!get().home) return null;
   try {
     const next = await inTurn(() => ask({ type: 'edit', edit: change, makeRoom }));
+    // Without a step of its own, its "undo" would take back an earlier change.
+    const step = isStep(get().home?.draft, next);
+    const n = makeRoom ? movedAlong(draft(), next.layout, change) : 0;
     showDraft(next, motion);
-    const text = typeof said === 'string' ? said : said(next);
-    if (text) toast(text, { label: texts().t('g.undo'), run: () => void undo() });
+    const what = typeof said === 'string' ? said : step && said(next);
+    const text = [what, n > 0 && texts().t('scr.t.madeRoom', { n })].filter(Boolean).join('. ');
+    if (text) toast(text, step ? { label: texts().t('g.undo'), run: () => void undo() } : null);
     return next;
   } catch (error) {
     const problem = error as ServiceError;
@@ -86,7 +94,9 @@ export function move(keys: string[], to: Place, motion?: Motion): Promise<DraftV
     const found = find(draft(), key);
     return found?.folder === null && found.place === place;
   });
-  const said = place === null || (same && to.type !== 'newScreen') ? '' : wentTo(keys, placeName(place));
+  // Known only after the change, because a screen that is left empty disappears and the next ones take its number.
+  const said = ({ layout }: DraftView) =>
+    place === null || (same && to.type !== 'newScreen') ? '' : wentTo(keys, placeName(find(layout, keys[0] ?? '')?.place ?? place));
   return edit({ type: 'move', picked: keys.map(picked), to }, said, { motion });
 }
 

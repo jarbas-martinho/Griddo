@@ -762,6 +762,8 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   font-variation-settings: var(--round);
   white-space: nowrap;
 }
+/* Inside the dock it would be under what is being carried. */
+.dock .sheet-full { top: -8px; translate: -50% -100%; }
 .sheet-empty {
   position: absolute;
   inset: 0;
@@ -1859,6 +1861,15 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
 .toast button:not(.icon-btn):hover { background: light-dark(rgba(255, 255, 255, .12), rgba(0, 0, 0, .08)); }
 .toast .icon-btn { color: inherit; width: 30px; height: 30px; }
 .toast .icon-btn:hover { background: light-dark(rgba(255, 255, 255, .12), rgba(0, 0, 0, .08)) !important; }
+/* On the board it never stands on a button: it goes over the dock, over the bar of what is picked and below an open folder. */
+@media (min-width: 781px) {
+  .app:has(.board) .toast {
+    bottom: calc(var(--board-u) * 1.8 + 26px);
+    max-width: min(580px, calc(100vw - var(--side-w) - var(--panel-w) - var(--gap) - 32px));
+  }
+  .app:has(.selbar) .toast { bottom: calc(var(--board-u) * 1.8 + 88px); }
+  .app:has(.folder-layer) .toast { bottom: 20px; }
+}
 
 /* ---------- settings and help ---------- */
 .settings { max-width: 760px; margin: 0 auto; padding: 30px 36px 34px; }

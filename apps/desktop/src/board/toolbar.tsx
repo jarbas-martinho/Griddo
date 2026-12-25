@@ -77,6 +77,18 @@ function Pager({ screens, scroller }: { screens: number; scroller: RefObject<HTM
   );
 }
 
+/** Takes the board to the first thing that was found, when none of them is all in sight: a part may be behind the sheet. */
+function showFound(): void {
+  const around = document.querySelector('.board .pages')?.getBoundingClientRect();
+  const hits = [...document.querySelectorAll('.board .it.is-hit')];
+  if (!around) return;
+  const seen = hits.some((hit) => {
+    const { left, right, top, bottom } = hit.getBoundingClientRect();
+    return hit.closest('.dock') !== null || (left >= around.left && right <= around.right && top >= around.top && bottom <= around.bottom);
+  });
+  if (!seen) hits[0]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: still() ? 'auto' : 'smooth' });
+}
+
 function Find() {
   const { t } = useTexts();
   const words = useApp(({ board }) => board.find);
@@ -84,6 +96,7 @@ function Find() {
     const layout = shown(state)?.layout;
     return layout ? [...layout.dock, ...layout.pages.flat()].filter((entry) => isFound(entry, state.items, words)).length : 0;
   });
+  useEffect(() => { if (words.trim()) showFound(); }, [words]);
   return (
     <label className="find">
       <Icon name="magnifying-glass" size={16} />

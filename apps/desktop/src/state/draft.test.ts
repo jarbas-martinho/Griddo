@@ -41,15 +41,37 @@ describe('a change', () => {
     expect(get().toast).toBeNull();
   });
 
+  test('that changes nothing has nothing to undo, or it would take back an earlier one', async () => {
+    const { draft } = homeOf();
+    service.answers.edit = draft;
+    await edit({ type: 'moveScreen', from: 0, to: 1 }, 'Screen moved');
+    expect(get().toast).toMatchObject({ text: 'Screen moved', action: null });
+    // Where something went is only told when it went somewhere.
+    await edit({ type: 'moveScreen', from: 0, to: 1 }, () => 'Mail went to screen 2');
+    expect(get().toast).toBeNull();
+    // The same order is a change when it closes an empty space of the iPhone.
+    service.answers.edit = { ...draft, changed: true, canUndo: true };
+    await edit({ type: 'moveScreen', from: 0, to: 1 }, () => 'Mail went to screen 2');
+    expect(get().toast).toMatchObject({ text: 'Mail went to screen 2', action: { label: 'Desfazer' } });
+  });
+
   test('that does not fit offers to make room', async () => {
     service.answers.edit = ({ makeRoom }) => (makeRoom ? draftOf(after) : fails('edit.screenTooFull')());
     await moveTo(['item:mail'], 1);
     expect(get().home?.draft.layout).not.toEqual(after);
-    expect(get().toast).toMatchObject({ text: 'Esta tela está cheia.', action: { label: 'Abrir espaço' } });
+    expect(get().toast).toMatchObject({ text: 'Não cabe nesta tela.', action: { label: 'Abrir espaço' } });
 
     get().toast?.action?.run();
     await settle();
     expect(get().home?.draft.layout).toEqual(after);
+  });
+
+  test('that makes room tells how many of the others had to leave the screen, also when it is asked for later', async () => {
+    service.answers.edit = ({ makeRoom }) => (makeRoom ? draftOf(layoutOf(['phone'], ['maps', ['Play', 'chess', 'cards']], ['mail'], ['bank'])) : fails('edit.screenTooFull')());
+    await moveTo(['item:mail'], 1);
+    get().toast?.action?.run();
+    await settle();
+    expect(get().toast?.text).toBe('Mail foi para a tela 2. 1 item passou para outra tela.');
   });
 
   test('that is not possible says why, and there is nothing to do about it', async () => {
@@ -71,12 +93,21 @@ describe('a change', () => {
 
 describe('moving', () => {
   test('to the end of another screen says what went where', async () => {
+    service.answers.edit = draftOf(layoutOf(['phone'], ['maps', ['Play', 'chess', 'cards']], ['bank', 'mail']));
     await moveTo(['item:mail'], 1);
     expect(edits()).toEqual<Edit[]>([{ type: 'move', picked: [{ type: 'item', id: 'mail' }], to: { type: 'screen', screen: 1, index: 9999 } }]);
     expect(get().toast?.text).toBe('Mail foi para a tela 2');
   });
 
+  test('says the number that the screen has now, when the one that was left empty is gone', async () => {
+    arrive(homeOf({}, layoutOf(['phone'], ['mail'], ['bank'])));
+    service.answers.edit = draftOf(layoutOf(['phone'], ['bank', 'mail']));
+    await moveTo(['item:mail'], 1);
+    expect(get().toast?.text).toBe('Mail foi para a tela 1');
+  });
+
   test('to a new screen puts it after the others', async () => {
+    service.answers.edit = draftOf(layoutOf(['phone'], ['maps'], ['bank'], ['mail', ['Play', 'chess', 'cards']]));
     await moveTo(['item:mail', 'folder:Play#1'], 'new');
     expect(edits()).toEqual<Edit[]>([
       { type: 'move', picked: [{ type: 'item', id: 'mail' }, { type: 'folder', id: 'Play#1' }], to: { type: 'newScreen', before: 2 } },

@@ -1,6 +1,6 @@
 import { ask, type ServiceError } from '../service';
 import type { Backup, BackupLook } from '../service/types';
-import { showDraft } from './draft';
+import { isStep, showDraft } from './draft';
 import { asSource, contentOf } from './files';
 import { complain, toast } from './messages';
 import { go } from './navigation';
@@ -83,7 +83,7 @@ async function toDraft(id: string): Promise<Pick<Writing, 'undoable' | 'replaces
     const { draft } = await ask({ type: 'restore', id });
     patch('suggestion', { state: 'idle', before: null });
     showDraft(draft, { big: true });
-    const undoable = JSON.stringify(before?.layout) !== JSON.stringify(draft.layout);
+    const undoable = isStep(before, draft);
     return { undoable, replaces: undoable && (before?.changed ?? false) };
   } catch (problem) {
     complain(problem as ServiceError);

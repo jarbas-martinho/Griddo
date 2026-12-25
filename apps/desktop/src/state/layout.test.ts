@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
+import type { Edit } from '../service/types';
 import { layoutOf } from '../test/fake';
-import { find, foldersOf, inOrder, itemsOf, keyOf, picked } from './layout';
+import { find, foldersOf, inOrder, itemsOf, keyOf, movedAlong, picked } from './layout';
 
 const layout = layoutOf(['phone'], ['mail', 'maps', ['Play', 'chess', 'cards']], ['bank']);
 
@@ -33,4 +34,29 @@ test('the items of something are the ones inside it', () => {
 
 test('picked things follow the order of the screens, whatever the order of the clicks', () => {
   expect(inOrder(layout, ['item:bank', 'item:cards', 'item:phone', 'item:mail'])).toEqual(['item:phone', 'item:mail', 'item:cards', 'item:bank']);
+});
+
+describe('what had to go to another screen for a change to fit', () => {
+  const move = (id: string, screen: number): Edit => ({ type: 'move', picked: [{ type: 'item', id }], to: { type: 'screen', screen, index: 0 } });
+
+  test('is counted without what the person moved, also out of a folder', () => {
+    expect(movedAlong(layout, layoutOf(['phone'], ['maps', ['Play', 'chess', 'cards']], ['mail', 'bank']), move('mail', 1))).toBe(0);
+    expect(movedAlong(layout, layoutOf(['phone'], ['maps', ['Play', 'chess', 'cards']], ['mail'], ['bank']), move('mail', 1))).toBe(1);
+    expect(movedAlong(layout, layoutOf(['phone'], ['mail', 'maps', ['Play', 'cards']], ['chess', 'bank']), move('chess', 1))).toBe(0);
+  });
+
+  test('does not count the screens that only changed their number', () => {
+    const three = layoutOf([], ['mail'], ['maps'], ['bank', 'notes']);
+    expect(movedAlong(three, layoutOf([], ['mail', 'maps'], ['bank', 'notes']), move('mail', 1))).toBe(0);
+    expect(movedAlong(three, layoutOf([], ['mail'], ['bank', 'notes', 'maps']), move('mail', 1))).toBe(1);
+  });
+
+  test('counts what was inside a folder that was taken apart', () => {
+    expect(movedAlong(layout, layoutOf(['phone'], ['mail', 'maps', 'chess'], ['bank', 'cards']), { type: 'dissolveFolder', folder: 'Play#1' })).toBe(1);
+  });
+
+  test('leaves out what the keyboard took to the next screen', () => {
+    const nudge = { type: 'nudge', picked: { type: 'item', id: 'maps' }, by: 1 } as const;
+    expect(movedAlong(layout, layoutOf(['phone'], ['mail', ['Play', 'chess', 'cards']], ['maps'], ['bank']), nudge)).toBe(1);
+  });
 });

@@ -194,6 +194,8 @@ function underPointer({ keys, foldable }: Carry): Target | null {
     const box = dock?.querySelector('.grid')?.getBoundingClientRect();
     return box ? aimAtDock(screens.layout, spotOn(box, grid.dockCapacity, 1).x, keys) : null;
   }
+  // The screens go on behind the sheet of the step, and nobody lets something go on what is not seen.
+  if (!over(document.querySelector('.board .pages'), 0)) return null;
   if (over(document.querySelector('[data-new-screen]'), MARGIN.newScreen)) return { type: 'new' };
   for (const element of document.querySelectorAll<HTMLElement>('.board .sheet[data-place]')) {
     const box = over(element, MARGIN.screen) && element.querySelector('.grid')?.getBoundingClientRect();

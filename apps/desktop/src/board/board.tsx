@@ -2,6 +2,7 @@ import { type MouseEvent, useLayoutEffect, useRef } from 'react';
 import { Button, IconButton } from '../parts/button';
 import { cx } from '../parts/cx';
 import { Icon } from '../parts/icon';
+import type { TextKey } from '../i18n';
 import type { ScreensView } from '../service/types';
 import { canEdit, makeFolder, moveTo, shown } from '../state/draft';
 import { keyOf } from '../state/layout';
@@ -19,6 +20,17 @@ import { Toolbar } from './toolbar';
 /** Under this size the names would not be readable, and only the icons show. */
 const NAMED = 37;
 
+/** What a place says while something that it cannot take is over it. */
+const REFUSALS: Partial<Record<string, TextKey>> = {
+  'edit.unknownSize': 'scr.leftAlone', 'edit.dockTooFull': 'scr.fullDock', 'edit.widgetOutsideScreen': 'scr.noDockW',
+};
+
+/** Why a place would not take what is over it now. */
+function useRefusal(place: number | 'dock'): TextKey | null {
+  const why = useApp(({ board: { drag } }) => (drag?.target?.type === 'full' && drag.target.place === place ? drag.target.why : null));
+  return why === null ? null : (REFUSALS[why] ?? 'scr.full');
+}
+
 interface ScreenProps {
   screens: ScreensView;
   screen: number;
@@ -29,7 +41,7 @@ interface ScreenProps {
 
 function Screen({ screens: { layout, cells }, screen, stop, editing }: ScreenProps) {
   const { t } = useTexts();
-  const full = useApp(({ board: { drag } }) => drag?.target?.type === 'full' && drag.target.place === screen);
+  const refusal = useRefusal(screen);
   const room = useApp(({ home }) => (home ? home.grid.columns * home.grid.rows : 0));
   const entries = layout.pages[screen] ?? [];
   const places = cells[screen] ?? [];
@@ -49,7 +61,7 @@ function Screen({ screens: { layout, cells }, screen, stop, editing }: ScreenPro
         <span title={t('g.spacesLong', { a: used, b: room })}>{t('g.spaces', { a: used, b: room })}</span>
         {editing && <IconButton icon="dots-three" label={t('scr.pmenu', { n: screen + 1 })} onClick={openOptions} />}
       </header>
-      <div className={cx('sheet', full && 'is-full')} data-place={screen}>
+      <div className={cx('sheet', refusal && 'is-full')} data-place={screen}>
         <div className="grid">
           {entries.map((entry, index) => {
             const cell = places[index];
@@ -58,7 +70,7 @@ function Screen({ screens: { layout, cells }, screen, stop, editing }: ScreenPro
           })}
           {entries.length === 0 && <p className="sheet-empty">{t('scr.empty')}</p>}
         </div>
-        {full && <p className="sheet-full">{t('scr.full')}</p>}
+        {refusal && <p className="sheet-full">{t(refusal)}</p>}
       </div>
       {undrawn > 0 && <p className="sheet-undrawn">{t('scr.undrawn', { n: undrawn })}</p>}
     </section>
@@ -87,19 +99,20 @@ function NewScreen() {
 
 function Dock({ screens: { layout }, stop }: { screens: ScreensView; stop: string | null }) {
   const { t } = useTexts();
-  const full = useApp(({ board: { drag } }) => drag?.target?.type === 'full' && drag.target.place === 'dock');
+  const refusal = useRefusal('dock');
   const room = useApp(({ home }) => home?.grid.dockCapacity ?? 0);
   return (
     <div className="dock-row">
       <div className="dock-at">
         <p className="dock-lb"><b>{t('g.dock')}</b>{t('g.spaces', { a: layout.dock.length, b: room })}</p>
-        <div className={cx('dock glass-dock', full && 'is-full')} role="group" aria-label={t('g.dock')}>
+        <div className={cx('dock glass-dock', refusal && 'is-full')} role="group" aria-label={t('g.dock')}>
           <div className="grid">
             {layout.dock.map((entry, index) => {
               const key = keyOf(entry);
               return <BoardItem key={key} entry={entry} cell={dockCell(index)} place="dock" stop={key === stop} />;
             })}
           </div>
+          {refusal && <p className="sheet-full">{t(refusal)}</p>}
         </div>
       </div>
     </div>
@@ -138,11 +151,18 @@ export function Board() {
 
   useLayoutEffect(() => { if (screens) play(screens.layout); }, [screens]);
 
+  const unit = grid && box.width > 0 ? boardUnit(box, grid, zoom) : 0;
+  // The message at the foot of the window is not inside the board, and has to stay over the dock and the bar.
+  useLayoutEffect(() => {
+    const { style } = document.documentElement;
+    if (unit) style.setProperty('--board-u', `${unit.toFixed(2)}px`);
+    return () => { style.removeProperty('--board-u'); };
+  }, [unit]);
+
   if (!screens || !grid) return null;
   const { layout } = screens;
   const keys = [...layout.pages.flat(), ...layout.dock].map(keyOf);
   const stop = keys.find((key) => key === focus) ?? keys[0] ?? null;
-  const unit = boardUnit(box, grid, zoom);
   const clear = (event: MouseEvent) => {
     if (event.target instanceof Element && event.target.closest('button')) return;
     if (get().board.picked.length) patch('board', { picked: [] });

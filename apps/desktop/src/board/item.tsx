@@ -5,6 +5,7 @@ import { Icon } from '../parts/icon';
 import type { Cell, Entry } from '../service/types';
 import { canEdit, nudge } from '../state/draft';
 import { keyOf, picked } from '../state/layout';
+import { closeToast } from '../state/messages';
 import { isFound } from '../state/search';
 import { get, patch, type State, useApp, useTexts } from '../state/store';
 import { pressOn } from './drag';
@@ -16,6 +17,12 @@ export const ARROWS: Partial<Record<string, readonly [number, number]>> = {
 };
 
 export const withCommand = (event: { ctrlKey: boolean; metaKey: boolean }): boolean => event.ctrlKey || event.metaKey;
+
+/** Picks things. The message about what was done before gives its place to the bar of what is picked. */
+function pick(keys: (picked: string[]) => string[]): void {
+  closeToast();
+  patch('board', ({ picked: now }) => ({ picked: keys(now) }));
+}
 
 const toggled = (keys: string[], key: string) => (keys.includes(key) ? keys.filter((one) => one !== key) : [...keys, key]);
 
@@ -38,11 +45,11 @@ function onClick(event: MouseEvent, key: string): void {
   if (!canEdit(get())) {
     if (type === 'folder') openFolder(id);
   } else if (withCommand(event) || event.shiftKey) {
-    patch('board', (board) => ({ picked: toggled(board.picked, key) }));
+    pick((now) => toggled(now, key));
   } else if (type === 'folder') {
     openFolder(id);
   } else {
-    patch('board', (board) => ({ picked: board.picked.length === 1 && board.picked[0] === key ? [] : [key] }));
+    pick((now) => (now.length === 1 && now[0] === key ? [] : [key]));
   }
 }
 
@@ -55,7 +62,7 @@ function onKeyDown(event: KeyboardEvent<HTMLElement>, key: string): void {
     else focusToward(event.currentTarget, arrow, '.board');
   } else if (event.key === ' ') {
     event.preventDefault();
-    if (canEdit(get())) patch('board', (board) => ({ picked: toggled(board.picked, key) }));
+    if (canEdit(get())) pick((now) => toggled(now, key));
   } else if (event.key === 'Enter' && type === 'folder') {
     event.preventDefault();
     openFolder(id);

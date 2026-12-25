@@ -1,4 +1,4 @@
-import type { Entry, Folder, Layout, Picked } from '../service/types';
+import type { Edit, Entry, Folder, Layout, Picked } from '../service/types';
 
 /** Past the end of any list, which the Rust side reads as the end. */
 export const END = 9999;
@@ -48,6 +48,24 @@ export const itemsOf = (layout: Layout, keys: readonly string[]): string[] =>
 
 /** Every item, in the order in which a person reads the screens. */
 export const allItems = (layout: Layout): string[] => lists(layout).flatMap(([, entries]) => entries.flatMap(inside));
+
+/**
+ * How many things had to go to another screen for a change to fit. Of the ones that the person moved, only those that are
+ * not together with the first one count.
+ */
+export function movedAlong(before: Layout, after: Layout, change: Edit): number {
+  const moved = (change.type === 'move' ? change.picked : change.type === 'nudge' ? [change.picked] : []).map(({ type, id }) => `${type}:${id}`);
+  const to = change.type === 'move' && change.to.type === 'screen' ? change.to.screen : null;
+  const stays = (entry: Entry) => !moved.includes(keyOf(entry)) && !inside(entry).every((id) => moved.includes(itemKey(id)));
+  // A screen that the change leaves empty disappears, and the next ones take its number.
+  const left = before.pages.map((entries) => entries.filter(stays)).filter((entries, screen) => entries.length > 0 || screen === to);
+  const homes = new Map<string, Found['place'] | undefined>(
+    left.flatMap((entries, screen) => entries.flatMap((entry) => [keyOf(entry), ...inside(entry).map(itemKey)].map((key) => [key, screen] as const))),
+  );
+  const [first = ''] = moved;
+  for (const key of moved) homes.set(key, find(after, first)?.place);
+  return after.pages.flatMap((entries, screen) => entries.filter((entry) => (homes.get(keyOf(entry)) ?? screen) !== screen)).length;
+}
 
 /** The same keys in the order in which a person reads the screens. */
 export function inOrder(layout: Layout, keys: readonly string[]): string[] {

@@ -1,20 +1,12 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { ServiceError } from '../service';
+import { read, usedNames } from '../test/written';
 import enUS from './en-US.json';
 import { preferredLanguage, translator } from './index';
 import ptBR from './pt-BR.json';
 
 const pt = translator('pt-BR');
 const en = translator('en-US');
-const root = join(import.meta.dirname, '../../../..');
-
-/** Every file of a folder and of the ones inside it that ends in one of these. */
-const read = (folder: string, endings: RegExp) =>
-  readdirSync(join(root, folder), { recursive: true, encoding: 'utf8' })
-    .filter((path) => endings.test(path) && !/(^|[\\/])(target|node_modules|bindings|tests)[\\/]/.test(path))
-    .map((path) => readFileSync(join(root, folder, path), 'utf8'));
 
 describe('the texts', () => {
   test('are the same in both languages', () => {
@@ -26,6 +18,11 @@ describe('the texts', () => {
     for (const [key, text] of Object.entries(ptBR)) {
       expect(values(enUS[key as keyof typeof enUS]), key).toEqual(values(text));
     }
+  });
+
+  test('are all used', () => {
+    const isUsed = usedNames();
+    expect(Object.keys(ptBR).filter((key) => !isUsed(key))).toEqual([]);
   });
 
   test('exist for every failure of the Rust side', () => {

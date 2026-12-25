@@ -54,7 +54,7 @@ function Screens({ screens, arriving }: { screens: ScreensView; arriving: boolea
       </div>
       {count > 1 && TURNS.map(({ by, name, icon }) => (
         <button
-          key={name} type="button" className={`ph-nav is-${name}`} aria-label={t(`phone.${name}`)} title={t(`phone.${name}`)}
+          key={name} type="button" className={`ph-nav ph-${name}`} aria-label={t(`phone.${name}`)} title={t(`phone.${name}`)}
           disabled={page + by < 0 || page + by >= count} onClick={() => { turn(by); }}
         >
           <Icon name={icon} size={16} />

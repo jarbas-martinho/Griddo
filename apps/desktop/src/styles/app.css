@@ -14,7 +14,6 @@ i { font-style: normal; }
 code { font: inherit; }
 svg, img { display: block; flex: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.sprite { position: absolute; }
 .grow { flex: 1; }
 .app {
   position: fixed;
@@ -593,7 +592,6 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   vertical-align: -.2em;
   color: inherit;
 }
-.print-row .cloud { display: inline-block; margin-left: 4px; vertical-align: -2px; }
 .lb {
   display: block;
   /* Two long names side by side: with more than this they would run into each other. */
@@ -1184,8 +1182,8 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   opacity: 0;
   transition: opacity var(--t-mid);
 }
-.ph-nav.is-prev { left: 0; }
-.ph-nav.is-next { right: 0; }
+.ph-nav.ph-prev { left: 0; }
+.ph-nav.ph-next { right: 0; }
 .ph-nav svg { box-sizing: content-box; padding: 7px; border-radius: 50%; background: rgba(4, 14, 50, .56); }
 .phone:hover .ph-nav:not(:disabled), .ph-nav:focus-visible { opacity: 1; }
 .ph-nav:focus-visible { outline: none; }
@@ -1314,7 +1312,6 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   background: linear-gradient(#2a5fd0, #1a3f9e);
   padding: calc(var(--u) * .2) calc(var(--u) * .2) calc(var(--u) * .06);
 }
-.prow .is-wait { background: none; box-shadow: inset 0 0 0 1.5px var(--line-2); }
 .prow .is-in .it { animation: land .42s var(--spring) both; }
 @keyframes land { from { scale: .5; opacity: 0; } }
 .prow .is-in {
@@ -1438,10 +1435,8 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   corner-shape: squircle;
   background: var(--panel);
   box-shadow: var(--shadow-1);
-  transition: opacity var(--t-mid);
   text-align: left;
 }
-.print.is-wait { opacity: .5; }
 .print.is-now { outline: 3px solid var(--focus); outline-offset: 1px; }
 .print-top { display: grid; justify-items: center; gap: 6px; padding-bottom: 6px; }
 .print-top i { width: 40px; height: 9px; border-radius: 5px; background: var(--ink); opacity: .85; }
@@ -1459,19 +1454,6 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
 .print-row b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .print-row > i, .print-row > span { font-size: 10.5px; color: var(--ink-2); white-space: nowrap; }
 .print-row > span { grid-column: 2 / 4; }
-.print-ok {
-  position: absolute;
-  right: -5px;
-  top: -5px;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--ok);
-  color: light-dark(#fff, #0c1a1c);
-  animation: pop var(--t-mid) var(--spring) both;
-}
 .miss-top { display: grid; gap: 3px; padding: 4px 2px 9px; }
 .miss-top b { font-size: 14px; font-weight: 640; font-variation-settings: var(--round); }
 .miss-top span { font-size: var(--fs-xs); line-height: 1.4; color: var(--ink-2); }
@@ -1896,7 +1878,6 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
 .set-row.is-stack { display: grid; gap: 12px; }
 .set-ctl { flex: none; }
 .is-stack .set-ctl { flex: 1; }
-.ics { --u: 28px; display: flex; gap: 6px; color: var(--ink-2); }
 .about {
   display: flex;
   align-items: center;

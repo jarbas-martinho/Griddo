@@ -14,6 +14,9 @@ const CUT = ['device.disconnected', UNSURE];
 /** Whether the screens may be on the iPhone and nobody looked yet. Until then there is nothing else to say about a write. */
 export const isUnconfirmed = ({ writing: { state, problem } }: State): boolean => state === 'failed' && problem?.code === UNSURE;
 
+/** Whether the iPhone is only being read, to find out about those screens. The question stays open until the answer comes. */
+export const isLooking = ({ writing: { state, problem } }: State): boolean => state === 'running' && problem?.code === UNSURE;
+
 /** What a write goes through, in words. */
 export const STEPS = ['w.s1', 'w.s2', 'w.s3', 'w.s4', 'w.s5'] as const;
 /** Which of those the Rust side is at. The comparison comes together with the last read. */
@@ -87,7 +90,7 @@ export async function write(): Promise<void> {
 export async function retry(): Promise<void> {
   const { proposal: approved, problem: before, result } = get().writing;
   const unsure = before?.code === UNSURE;
-  patch('writing', { state: 'running', step: { type: 'reading' }, problem: null });
+  patch('writing', { state: 'running', step: { type: 'reading' }, problem: unsure ? before : null });
   try {
     see(await ask({ type: 'refresh' }));
   } catch (error) {
@@ -106,7 +109,7 @@ export async function retry(): Promise<void> {
     if (arrived) say(texts().t(arrived === 'none' ? 'w.sentNone' : 'w.sentPart'));
   } else {
     // The iPhone may also take longer to show the new screens than Griddo waits for them.
-    patch('writing', { state: 'done', step: null, proposal: approved, result: null, arrived: unsure || result ? 'all' : null, written: true });
+    patch('writing', { state: 'done', step: null, proposal: approved, problem: null, result: null, arrived: unsure || result ? 'all' : null, written: true });
   }
 }
 

@@ -43,6 +43,9 @@ describe('the side column', () => {
     await userEvent.click(step(/Cópia/));
     expect(get().step).toBe('screens');
     expect(side().getByText('Gravando')).toBeVisible();
+    // After a write that got no answer, it only reads to compare.
+    act(() => { patch('writing', { problem: failure('write.unconfirmed') }); });
+    expect(side().getByText('Lendo')).toBeVisible();
   });
 
   const device = iphone();

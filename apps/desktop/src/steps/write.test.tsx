@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Change, ItemView, ProposalView, Written } from '../service/types';
 import { aftermathOf, COPY, draftOf, failure, fails, FakeService, homeOf, iphone, layoutOf, settle, viewOf } from '../test/fake';
 import { restoreCopy } from '../state/copies';
-import { go } from '../state/navigation';
+import { go, isBusy } from '../state/navigation';
 import { arrive } from '../state/phone';
 import { get, patch, set } from '../state/store';
 import { listenToWork } from '../state/work';
@@ -450,6 +450,15 @@ describe('a write that did not go well', () => {
       expect(screen.getByText(/não dá para saber se a mudança chegou\. O iPhone voltou/)).toBeVisible();
     });
 
+    test('does not say that it writes while it only reads', async () => {
+      await unsure();
+      service.answers.refresh = () => new Promise(() => undefined);
+      await lookAndCompare();
+      expect(title()).toHaveTextContent('Lendo as telas e os apps');
+      expect(screen.queryByText('Gravar pelo cabo')).toBeNull();
+      expect(isBusy(get())).toBe(true);
+    });
+
     test('is told as written when the screens are there', async () => {
       await unsure();
       service.answers.propose = fails('write.nothingChanged');
@@ -511,14 +520,6 @@ describe('a copy', () => {
     expect(screen.queryByText(/ainda não gravou será apagado/)).toBeNull();
   });
 
-  test('leaves the draft as it was when the person gives up', async () => {
-    await restore();
-    await userEvent.click(button('Voltar às cópias'));
-    await act(settle);
-    expect(get().step).toBe('copies');
-    expect(service.requests('undo')).toHaveLength(1);
-  });
-});
   test('leaves the draft as it was when the iPhone did not take it', async () => {
     service.answers.write = writtenOf({ outcome: 'ignored', home: homeOf({ draft: draftOf(NEXT, { changed: true, canUndo: true }) }) });
     await restore();
@@ -541,3 +542,11 @@ describe('a copy', () => {
     expect(service.requests('undo')).toEqual([]);
   });
 
+  test('leaves the draft as it was when the person gives up', async () => {
+    await restore();
+    await userEvent.click(button('Voltar às cópias'));
+    await act(settle);
+    expect(get().step).toBe('copies');
+    expect(service.requests('undo')).toHaveLength(1);
+  });
+});

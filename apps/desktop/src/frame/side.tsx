@@ -4,6 +4,7 @@ import { Icon, type IconName } from '../parts/icon';
 import type { Translator } from '../i18n';
 import { go, isBusy, stepDone } from '../state/navigation';
 import { EXTRA, type State, type StepId, STEPS, useApp, useTexts } from '../state/store';
+import { isLooking } from '../state/write';
 
 const ICON: Record<StepId, IconName> = {
   connect: 'usb', copy: 'archive', usage: 'clock', clean: 'broom', screens: 'squares-four', write: 'device-mobile',
@@ -11,8 +12,9 @@ const ICON: Record<StepId, IconName> = {
 };
 
 /** What the computer and the iPhone are doing with each other, in two or three words. */
-function status({ link, home, condition, writing, clean }: State, { t }: Translator): string {
-  if (writing.state === 'running') return t('side.writing');
+function status(state: State, { t }: Translator): string {
+  const { link, home, condition, writing, clean } = state;
+  if (writing.state === 'running') return t(isLooking(state) ? 'side.reading' : 'side.writing');
   if (clean.state === 'running') return t('side.removing');
   if (link.type === 'searching') return t('nav.connect');
   if (link.type === 'opening') return t('side.reading');
@@ -78,13 +80,14 @@ export function Side() {
   const { t } = texts;
   const text = useApp((state) => status(state, texts));
   const busy = useApp(isBusy);
+  const looking = useApp(isLooking);
   const link = useApp((state) => state.link.type);
   const phone = useApp((state) => phoneName(state, texts));
   return (
     <>
       <div className="brand"><Logo size={26} height={18} /></div>
       <nav
-        className={cx('side', link !== 'searching' && 'is-live', link === 'open' && 'is-on', busy && 'is-down', link === 'opening' && 'is-up')}
+        className={cx('side', link !== 'searching' && 'is-live', link === 'open' && 'is-on', busy && !looking && 'is-down', (link === 'opening' || looking) && 'is-up')}
         aria-label={t('nav.label')}
       >
         <div className="cable" aria-hidden="true">

@@ -18,7 +18,7 @@ import { useFirstScreen } from '../state/first-screen';
 import { itemKey } from '../state/layout';
 import { go } from '../state/navigation';
 import { type Link, patch, useApp, useTexts } from '../state/store';
-import { AT, cameBack, groupCameBack, retry, STEPS, write } from '../state/write';
+import { AT, cameBack, groupCameBack, isLooking, retry, STEPS, write } from '../state/write';
 import { NeedIphone } from './need-iphone';
 
 /** The largest icon of the small screens, and what is around them in the two halves of the stage. */
@@ -341,6 +341,7 @@ function Work() {
   const { job, state, step, proposal, problem, result, arrived } = useApp(({ writing }) => writing);
   const at = step ? AT[step.type] : 0;
   const running = state === 'running';
+  const looking = useApp(isLooking);
   const arriving = running ? at >= AT.writing : state === 'done' && (result?.outcome === 'done' || arrived === 'all');
   const { done, phone } = running ? AT_WORK : link.type === 'open' && problem?.code === 'device.locked' ? LOCKED : sceneOf(link);
   return (
@@ -348,7 +349,11 @@ function Work() {
       <main className="stage">
         <CableScene done={done} phone={phone} screens={running && arriving ? proposal?.after ?? now : now} travelling={running && arriving} arriving={arriving} />
       </main>
-      {running && <Sheet label={t('nav.write')} title={t(job === 'restore' ? 'cp.rT' : 'w.runT')} lead={t('w.runS')}><Progress at={at} /></Sheet>}
+      {running && (
+        <Sheet label={t('nav.write')} title={t(looking ? 'connect.reading' : job === 'restore' ? 'cp.rT' : 'w.runT')} lead={t('w.runS')}>
+          {!looking && <Progress at={at} />}
+        </Sheet>
+      )}
       {state === 'failed' && <Failed ignored={false} />}
       {state === 'done' && (result?.outcome === 'different' ? <Different result={result} /> : result?.outcome === 'ignored' ? <Failed ignored /> : <Done />)}
     </>

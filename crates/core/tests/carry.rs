@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{app, folder, sample, state, text, widget};
+use common::{app, chosen_as, folder, sample, state, text, widget};
 use griddo_core::{
     carry::carry_over,
     compare::{Change, Spot, changes, outcome},
@@ -87,6 +87,25 @@ fn a_widget_with_a_new_id_is_still_the_same_widget() {
     assert_eq!(restored.layout, *now.layout());
     assert_eq!(restored.gone, []);
     assert_eq!(outcome(backup.layout(), &backup, &now).differences, []);
+}
+
+#[test]
+fn equal_widgets_with_new_ids_are_told_apart_by_what_was_chosen_in_them() {
+    let read = |widgets: [(&str, &str); 2]| {
+        let page = |(id, choice)| {
+            let widget = widget(id, "com.example.tempo", "Cidade", "small");
+            vec![chosen_as(widget, choice)]
+        };
+        let [first, second] = widgets.map(page);
+        Snapshot::from_raw(&state(vec![vec![], first, second]))
+    };
+    let backup = read([("A", "one"), ("B", "other")]);
+    let now = read([("C", "other"), ("D", "one")]);
+
+    let restored = restore(&backup, &now);
+
+    let expected = [vec![entry("widget:D")], vec![entry("widget:C")]];
+    assert_eq!(restored.layout.pages, expected);
 }
 
 #[test]

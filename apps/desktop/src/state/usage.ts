@@ -3,7 +3,7 @@ import type { CleanupApp, LastUse, Wishes } from '../service/types';
 import { unlist } from './apps';
 import { chosen, toggle } from './clean';
 import { contentOf } from './files';
-import { complain, toast } from './messages';
+import { complain, say, toast } from './messages';
 import { redraw } from './redraw';
 import { saveSettings } from './settings';
 import { get, patch, type Picture, type Reading, set, type State, texts, type Usage } from './store';
@@ -74,8 +74,11 @@ export async function readPictures(): Promise<void> {
     const reading = await ask({ type: 'aiReadUsage', files: pictures.map(({ base64 }) => base64) });
     if (get().home?.device.id === home?.device.id) patch('usage', ({ fixed }): Partial<Usage> => ({ state: 'check', read: corrected(reading, fixed) }));
   } catch (error) {
+    if (get().usage.state !== 'reading') return;
     const problem = error as ServiceError;
-    if (get().usage.state === 'reading') patch('usage', { state: 'pictures', problem: problem.code === 'ai.cancelled' ? null : problem });
+    const gaveUp = problem.code === 'ai.cancelled';
+    patch('usage', { state: 'pictures', problem: gaveUp ? null : problem });
+    if (!gaveUp) say(texts().failure(problem));
   }
 }
 

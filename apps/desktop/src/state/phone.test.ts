@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { draftOf, failure, fails, FakeService, homeOf, installed, iphone, layoutOf, settle } from '../test/fake';
 import { arrive, connect, look, startDemo } from './phone';
-import { get, patch, set } from './store';
+import { get, patch, set, texts } from './store';
 
 describe('looking for an iPhone', () => {
   test('opens the one that is ready', async () => {
@@ -57,6 +57,56 @@ describe('looking for an iPhone', () => {
     service.answers.connect = homeOf();
     await look();
     expect(get().link.type).toBe('open');
+  });
+});
+
+describe('what the iPhone waits for', () => {
+  const locked = iphone({ readiness: 'locked' });
+  const trusting = iphone({ readiness: 'needsTrust' });
+  const news = async (doing: () => Promise<void>) => {
+    set({ spoken: '' });
+    await doing();
+    return get().spoken;
+  };
+
+  test.each([
+    ['a locked screen', [locked], 'Desbloqueie o iPhone e deixe a tela acesa'],
+    ['one that does not know this computer', [trusting], 'Clique em Conectar. O iPhone vai perguntar se você confia neste computador'],
+    ['more than one', [iphone(), iphone({ id: 'B' })], 'Qual iPhone?'],
+  ])('is told once, however many times the cable is looked at: %s', async (_, devices, text) => {
+    new FakeService({ devices });
+    expect(await news(look)).toBe(text);
+    expect(await news(look)).toBe('');
+  });
+
+  test('is told again after it leaves the cable and comes back', async () => {
+    const service = new FakeService({ devices: [locked] });
+    await look();
+    service.answers.devices = [];
+    expect(await news(look)).toBe('');
+    service.answers.devices = [locked];
+    expect(await news(look)).toBe('Desbloqueie o iPhone e deixe a tela acesa');
+  });
+
+  test('is told each time that the person tries', async () => {
+    new FakeService({ devices: [trusting], connect: fails('device.needsTrust') });
+    await look();
+    expect(await news(() => connect(trusting))).toBe('No iPhone, toque em Confiar e digite o código');
+    expect(await news(() => connect(trusting))).toBe('No iPhone, toque em Confiar e digite o código');
+  });
+
+  test('is not told again when Griddo tried by itself and nothing changed', async () => {
+    new FakeService({ devices: [iphone()], connect: fails('device.locked') });
+    expect(await news(look)).toBe('Desbloqueie o iPhone e deixe a tela acesa');
+    expect(await news(look)).toBe('');
+  });
+
+  test('may be something that went wrong', async () => {
+    const service = new FakeService({ devices: [iphone()], connect: fails('device.refused') });
+    expect(await news(look)).toBe(texts().failure(failure('device.refused')));
+    service.answers.devices = fails('device.serviceUnavailable');
+    expect(await news(look)).toBe(texts().failure(failure('device.serviceUnavailable')));
+    expect(await news(look)).toBe('');
   });
 });
 

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { App } from './app';
-import { draftOf, failure, FakeService, homeOf, installed, iphone, layoutOf, SETTINGS, settle } from './test/fake';
+import { aftermathOf, COPY, draftOf, failure, FakeService, homeOf, installed, iphone, layoutOf, SETTINGS, settle } from './test/fake';
 import { say, toast } from './state/messages';
 import { go } from './state/navigation';
 import { arrive, look as lookAtCable } from './state/phone';
@@ -313,6 +313,49 @@ describe('the keyboard', () => {
     await show();
     await userEvent.click(screen.getByRole('button', { name: 'Conferir a cópia das telas' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  test('stays where the person took it, who is told what came of the write', async () => {
+    const after = homeOf();
+    service.answers.propose = { fingerprint: 'yes-1', changes: [{ type: 'reordered', at: { type: 'dock' } }], widgets: [], comingBack: [], after: after.draft };
+    let finish: () => void = () => undefined;
+    service.answers.write = () => new Promise((resolve) => {
+      finish = () => { resolve({ outcome: 'done', differences: [], aftermath: aftermathOf(), backup: COPY, home: after }); };
+    });
+    await show();
+    act(() => { go('write'); });
+    await act(settle);
+    await userEvent.click(screen.getByRole('button', { name: 'Gravar no iPhone' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Gravando no iPhone' })).toHaveFocus();
+    act(() => { step(/Ajuda/).focus(); });
+    finish();
+    await act(settle);
+    expect(screen.getByRole('heading', { level: 1, name: 'Gravado e conferido' })).toBeVisible();
+    expect(step(/Ajuda/)).toHaveFocus();
+    expect(get().spoken).toBe('Gravado e conferido');
+  });
+
+  test.each<[string, RegExp, () => void, () => void, string]>([
+    ['the dates', /Uso/, () => { patch('usage', { state: 'reading' }); }, () => { patch('usage', { state: 'check', read: { apps: [], unclear: [], tokens: { input: 1, output: 1 } } }); }, 'Confira as datas'],
+    ['the suggestion', /Telas/, () => { patch('suggestion', { state: 'thinking' }); }, () => { patch('suggestion', { state: 'ready', before: layoutOf([]) }); }, 'Prévia da sugestão'],
+  ])('stays where it is when the wait is over, and the person is told: %s', async (_, name, wait, end, title) => {
+    await show();
+    await userEvent.click(step(name));
+    act(wait);
+    act(() => { set({ spoken: '' }); });
+    act(end);
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    expect(step(name)).toHaveFocus();
+    expect(get().spoken).toBe(title);
+  });
+
+  test('stays on the step that it opened, whose title is no news', async () => {
+    await show();
+    act(() => { patch('suggestion', { state: 'ready', before: layoutOf([]) }); });
+    act(() => { set({ spoken: '' }); });
+    await userEvent.click(step(/Telas/));
+    expect(screen.getByRole('heading', { level: 1, name: 'Prévia da sugestão' })).toBeVisible();
+    expect(get().spoken).toBe('');
   });
 
   test('goes to the title of the cleanup when its last protected app goes to the list', async () => {

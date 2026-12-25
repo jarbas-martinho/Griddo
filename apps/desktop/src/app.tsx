@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useLayoutEffect } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { Ghost } from './board/ghost';
 import { Menu } from './board/menu';
 import { onQuickClick } from './frame/clicks';
@@ -11,7 +11,8 @@ import { LicensesDialog } from './dialogs/licenses';
 import { SentDialog } from './dialogs/sent';
 import { cx } from './parts/cx';
 import { openCopies } from './state/copies';
-import { type DialogId, get, set, type StepId, useApp } from './state/store';
+import { say } from './state/messages';
+import { type DialogId, get, set, type State, type StepId, useApp } from './state/store';
 import { reviewAgain } from './state/write';
 import { CleanStep } from './steps/clean';
 import { ConnectStep } from './steps/connect';
@@ -42,19 +43,31 @@ function usePage(): void {
   }, [language, theme]);
 }
 
+/** The step where what the person waited for is there: the dates, the suggestion or what came of a write. */
+const arrivedAt = ({ step, usage, suggestion, writing }: State): StepId | null =>
+  ((step === 'usage' && usage.state === 'check') || (step === 'screens' && suggestion.state === 'ready')
+    || (step === 'write' && (writing.state === 'done' || writing.state === 'failed')) ? step : null);
+
 /**
  * The keyboard goes to the title of the sheet when the button that was used is gone, and not to the top of the window.
- * Nothing changes for who has not done anything yet.
+ * Who took it somewhere else in the meantime is told the title. Nothing changes for who has not done anything yet.
  */
-function useTitleFocus(): void {
-  const now = useApp(({ step, link, usage, clean, suggestion, writing }) =>
-    [step, link.type, usage.state, clean.state, clean.listed.length, suggestion.state, writing.state].join());
+function useTitleFocus(step: StepId): void {
+  const now = useApp(({ link, usage, clean, suggestion, writing }) =>
+    [link.type, usage.state, clean.state, clean.listed.length, suggestion.state, writing.state].join());
+  const arrived = useApp(arrivedAt);
+  const before = useRef({ step, arrived });
   useEffect(() => {
+    // The title of a step that the person has just gone to is no news.
+    const isNews = arrived !== null && before.current.step === step && before.current.arrived === null;
+    before.current = { step, arrived };
     const { activeElement } = document;
     const used = !('userActivation' in navigator) || navigator.userActivation.hasBeenActive;
-    if (!used || get().dialog || (activeElement && activeElement !== document.body)) return;
-    document.querySelector<HTMLElement>('.sheet-panel h1, .settings h1')?.focus({ preventScroll: true });
-  }, [now]);
+    const title = document.querySelector<HTMLElement>('.sheet-panel h1, .settings h1');
+    if (!title || !used || get().dialog) return;
+    if (!activeElement || activeElement === document.body) title.focus({ preventScroll: true });
+    else if (isNews) say(title.textContent);
+  }, [step, now, arrived]);
 }
 
 /**
@@ -78,7 +91,7 @@ export function App() {
   const grid = useApp(({ home, about }) => (home ?? about).grid);
   const still = useApp(({ settings }) => settings.reduceMotion);
   usePage();
-  useTitleFocus();
+  useTitleFocus(step);
   useArrival();
   useEffect(() => {
     window.addEventListener('keydown', onShortcut);

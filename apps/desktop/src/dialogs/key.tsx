@@ -82,6 +82,9 @@ export function KeyDialog() {
   const missing = (chosen?.needsKey === true && !hasKey && !typed) || (open && !place.trim());
   const testing = state === 'testing';
 
+  const why = (found: ServiceError) =>
+    (found.code === 'ai.unreachable' && !wantsKey ? t('key.hereOff', { a: chosen?.name ?? provider }) : texts.failure(found));
+
   const close = () => { set({ dialog: null }); };
   const giveUp = async () => {
     close();
@@ -121,7 +124,7 @@ export function KeyDialog() {
     if (!here.current) return;
     setState(found ? 'idle' : 'works');
     setProblem(found);
-    if (found) return;
+    if (found) { say(why(found)); return; }
     setKey('');
     const { ai } = get();
     say(t(ai.ready ? (wantsKey && ai.hasKey ? 'key.ok' : 'key.works') : 'key.pick'));
@@ -190,11 +193,7 @@ export function KeyDialog() {
         </div>
       )}
       <Models onPick={(model) => void pickModel(model)} />
-      {problem && (
-        <Note icon="warning" tone="danger" isAnswer>
-          {problem.code === 'ai.unreachable' && !wantsKey ? t('key.hereOff', { a: chosen?.name ?? provider }) : texts.failure(problem)}
-        </Note>
-      )}
+      {problem && <Note icon="warning" tone="danger" isAnswer>{why(problem)}</Note>}
       {state === 'works' && <Note icon="check" tone="ok" isAnswer>{t(!ready ? 'key.pick' : wantsKey && hasKey ? 'key.ok' : 'key.works')}</Note>}
     </Dialog>
   );

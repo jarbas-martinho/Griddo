@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { UsageReading } from '../service/types';
-import { AI, fails, FakeService, homeOf, installed, settle } from '../test/fake';
+import { AI, failure, fails, FakeService, homeOf, installed, settle } from '../test/fake';
 import { chosen, suggested, toggle } from './clean';
 import { arrive } from './phone';
-import { get, patch, set } from './store';
+import { get, patch, set, texts } from './store';
 import { redraw } from './redraw';
 import { addPictures, answerByHand, answered, correct, mark, morePictures, protect, readPictures, removePicture, undated, acceptReading, wholeDate, wish } from './usage';
 
@@ -121,6 +121,15 @@ describe('the pictures', () => {
     await addPictures([picture('one.png')]);
     await readPictures();
     expect(get().usage).toMatchObject({ state: 'pictures', problem: { code: 'ai.cannotSee' }, pictures: [{ name: 'one.png' }] });
+    expect(get().spoken).toBe(texts().failure(failure('ai.cannotSee')));
+  });
+
+  test('that the person gave up on are not told as a failure', async () => {
+    service.answers.aiReadUsage = fails('ai.cancelled');
+    await addPictures([picture('one.png')]);
+    set({ spoken: '' });
+    await readPictures();
+    expect(get()).toMatchObject({ usage: { state: 'pictures', problem: null }, spoken: '' });
   });
 });
 

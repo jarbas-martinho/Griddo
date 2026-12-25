@@ -1,3 +1,4 @@
+import type { Translator } from '../i18n';
 import { ask, ServiceError } from '../service';
 import type { DetectedDevice, Home, ItemView } from '../service/types';
 import { measureApps, reviewApps } from './apps';
@@ -48,7 +49,26 @@ async function learnMore(home: Home, same: boolean): Promise<void> {
   ]);
 }
 
-async function reach(device: DetectedDevice): Promise<void> {
+/** What an iPhone that is not open yet waits for, in words, or what went wrong with it. */
+export function asksFor(link: Link, { t, failure }: Translator): string | null {
+  switch (link.type) {
+    case 'locked': return t('connect.w2');
+    case 'asking': return t(link.asked ? 'connect.w3' : 'connect.w3ask');
+    case 'choosing': return t('connect.choose');
+    case 'searching':
+    case 'failed': return link.problem && failure(link.problem);
+    default: return null;
+  }
+}
+
+/** Shows how far the computer got with the iPhone, and says what it waits for, unless it was the same `before`. */
+function stand(link: Link, before: Link | null): void {
+  set({ link });
+  const text = asksFor(link, texts());
+  if (text && text !== (before && asksFor(before, texts()))) say(text);
+}
+
+async function reach(device: DetectedDevice, before: Link | null): Promise<void> {
   set({ link: { type: 'opening', device } });
   try {
     arrive(await ask({ type: 'connect', id: device.id }));
@@ -57,12 +77,12 @@ async function reach(device: DetectedDevice): Promise<void> {
     const link: Link = problem.code === 'device.needsTrust' ? { type: 'asking', device, asked: true }
       : problem.code === 'device.locked' ? { type: 'locked', device }
         : { type: 'failed', device, problem };
-    set({ link });
+    stand(link, before);
   }
 }
 
 /** Opens the iPhone that the person chose. It may make the iPhone ask its owner to trust this computer. */
-export const connect = (device: DetectedDevice): Promise<void> => reach(device);
+export const connect = (device: DetectedDevice): Promise<void> => reach(device, null);
 
 /** Whether another iPhone would take the place of something that the person did: the draft, the dates or their pictures. */
 export const hasWork = ({ home, apps, usage }: State): boolean =>
@@ -123,8 +143,8 @@ export async function look(): Promise<void> {
     say(texts().t('side.lost'));
   }
   const next = problem ? { type: 'searching' as const, problem } : meet(devices);
-  if ('id' in next) await reach(next);
-  else set({ link: next });
+  if ('id' in next) await reach(next, link);
+  else stand(next, link);
 }
 
 /** Keeps looking at the cable until the returned function is called. */
@@ -154,7 +174,7 @@ export async function startDemo(): Promise<void> {
   try {
     arrive(await ask({ type: 'startDemo' }));
   } catch (problem) {
-    set({ link: { type: 'searching', problem: problem as ServiceError } });
+    stand({ type: 'searching', problem: problem as ServiceError }, null);
   }
 }
 

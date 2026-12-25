@@ -79,7 +79,7 @@ describe('a key', () => {
     render(<KeyDialog />);
     await userEvent.type(key(), 'secret');
     await press('Testar e salvar');
-    expect(screen.getByText(/O provedor recusou a chave/)).toBeVisible();
+    expect(get().spoken).toBe(screen.getByText(/O provedor recusou a chave/).textContent);
     expect([...service.requests('setAiKey'), ...service.requests('forgetAiKey')]).toEqual([]);
     expect(button('Testar e salvar')).toBeEnabled();
     await press('Cancelar');
@@ -169,7 +169,7 @@ describe('the provider', () => {
     render(<KeyDialog />);
     await pick(/Here/);
     await press('Testar e salvar');
-    expect(screen.getByText('Here não respondeu neste computador. Abra o programa e teste de novo.')).toBeVisible();
+    expect(get().spoken).toBe(screen.getByText('Here não respondeu neste computador. Abra o programa e teste de novo.').textContent);
   });
 
   test('of another address takes the address', async () => {

@@ -4,7 +4,7 @@ import { aftermathOf, COPY, draftOf, fails, FakeService, homeOf, layoutOf, settl
 import { edit } from './draft';
 import { go } from './navigation';
 import { arrive } from './phone';
-import { get, patch, set } from './store';
+import { get, patch, set, texts } from './store';
 import { listenToWork } from './work';
 import { cameBack, groupCameBack, propose, retry, write } from './write';
 
@@ -94,11 +94,14 @@ describe('writing', () => {
     service.tell({ type: 'write', step: { type: 'checking', read: 2 } });
     expect(get().writing).toMatchObject({ state: 'running', step: { type: 'checking', read: 2 } });
     expect(get().spoken).toBe('Ler outra vez');
+    // It is news once, however many times the iPhone is read.
+    set({ spoken: '' });
+    service.tell({ type: 'write', step: { type: 'checking', read: 3 } });
+    expect(get()).toMatchObject({ spoken: '', writing: { step: { read: 3 } } });
     finish(written());
     await writing;
     service.tell({ type: 'write', step: { type: 'reading' } });
-    expect(get().writing).toMatchObject({ state: 'done', step: null });
-    expect(get().spoken).toBe('Ler outra vez');
+    expect(get()).toMatchObject({ spoken: '', writing: { state: 'done', step: null } });
     stop();
   });
 
@@ -167,6 +170,7 @@ describe('after the iPhone stopped answering with the screens on their way', () 
     expect(service.requests('refresh')).toHaveLength(1);
     expect(service.requests('write')).toHaveLength(1);
     expect(get().writing).toMatchObject({ state: 'review', proposal: { fingerprint: 'yes-1' }, arrived: 'none', written: false });
+    expect(get().spoken).toBe(texts().t('w.sentNone'));
     await write();
     expect(service.requests('write')).toHaveLength(2);
     expect(get().writing).toMatchObject({ state: 'done', arrived: null, result: { outcome: 'done' } });
@@ -177,6 +181,7 @@ describe('after the iPhone stopped answering with the screens on their way', () 
     await retry();
     expect(service.requests('write')).toHaveLength(1);
     expect(get().writing).toMatchObject({ state: 'review', proposal: { fingerprint: 'yes-2' }, arrived: 'part' });
+    expect(get().spoken).toBe(texts().t('w.sentPart'));
   });
 
   test('tells that they arrived, and still knows the way back', async () => {

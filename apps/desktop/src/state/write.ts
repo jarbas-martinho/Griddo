@@ -2,7 +2,7 @@ import { ask, type ServiceError } from '../service';
 import type { ProposalView, WriteStep } from '../service/types';
 import { resumeMeasuring } from './apps';
 import { edit, inTurn } from './draft';
-import { complain } from './messages';
+import { complain, say } from './messages';
 import { byId, see } from './phone';
 import { get, patch, set, type State, texts, type Writing } from './store';
 
@@ -103,6 +103,7 @@ export async function retry(): Promise<void> {
     // After another change to the draft, what is left to write does not tell what arrived.
     const arrived = !unsure || problem || !approved ? null : same ? 'none' : 'part';
     patch('writing', { state: 'review', step: null, proposal, problem, result: null, arrived });
+    if (arrived) say(texts().t(arrived === 'none' ? 'w.sentNone' : 'w.sentPart'));
   } else {
     // The iPhone may also take longer to show the new screens than Griddo waits for them.
     patch('writing', { state: 'done', step: null, proposal: approved, result: null, arrived: unsure || result ? 'all' : null, written: true });

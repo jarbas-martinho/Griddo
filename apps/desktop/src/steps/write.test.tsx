@@ -105,10 +105,13 @@ describe('the review', () => {
     expect(get().items['app:wine']?.name).toBe('Wine');
   });
 
-  test('shows some of them when there are many', async () => {
+  test('shows some of them when there are many, and has the names of all', async () => {
     service.answers.propose = proposalOf({ comingBack: Array.from({ length: 12 }, (_, n) => back(`app${n}`)) });
     await show();
-    expect(screen.getByText('+3')).toBeVisible();
+    expect(screen.getByText('+3')).toHaveAttribute('title', 'App9, App10, App11');
+    // Who does not see the icons hears them in one go.
+    expect(screen.getByText('App0, App1, App2, App3, App4, App5, App6, App7, App8, App9, App10, App11')).toBeInTheDocument();
+    expect(screen.getByText('+3').closest('[aria-hidden]')).toHaveAttribute('aria-hidden', 'true');
   });
 
   test('says what was checked', async () => {

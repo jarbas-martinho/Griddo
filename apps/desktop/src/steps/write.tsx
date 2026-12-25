@@ -110,6 +110,7 @@ function Review() {
   const copy = job === 'restore';
   const coming = proposal?.comingBack ?? [];
   const n = coming.length;
+  const namesOf = (apps: typeof coming) => apps.map(({ name }) => name).join(', ');
   const after = proposal?.after ?? home?.draft;
   const checking = state === 'checking';
   return (
@@ -138,10 +139,11 @@ function Review() {
         )}
         {n > 0 && (
           <Section className="back" title={t('w.backT', { n })}>
-            <div className="back-ics">
+            <div className="back-ics" aria-hidden="true">
               {coming.slice(0, SOME).map(({ id, name, icon }) => <span key={id} title={name}><AppIcon id={icon} /></span>)}
-              {n > SOME && <b>+{n - SOME}</b>}
+              {n > SOME && <b title={namesOf(coming.slice(SOME))}>+{n - SOME}</b>}
             </div>
+            <p className="sr">{namesOf(coming)}</p>
             <p className="small">{t('w.backS', { n })}</p>
           </Section>
         )}

@@ -96,11 +96,18 @@ test('neither the menu nor the keys of a browser take the person back to the sta
   await griddo.title.click({ button: 'right' });
   expect(await asked, 'the menu of the browser stayed closed').toBe(true);
 
-  const heard = page.evaluate(() => new Promise<string>((resolve) => { addEventListener('keydown', ({ key }) => { resolve(key); }); }));
+  // The page has to be listening already: while the key goes down, nothing else runs here.
+  const heard = await page.evaluateHandle(() => ({ key: new Promise<string>((resolve) => { addEventListener('keydown', ({ key }) => { resolve(key); }); }) }));
   program.press('{F5}');
-  expect(await heard).toBe('F5');
+  expect(await heard.evaluate(({ key }) => key)).toBe('F5');
 
   // A page that starts again takes a moment to show it.
   await page.waitForTimeout(1500);
   await griddo.titled('st.title');
+
+  // It is one of the keys of a browser too, but the page needs it.
+  await griddo.button('lic.title').click();
+  await expect(griddo.dialog).toBeVisible();
+  program.press('{ESC}');
+  await expect(griddo.dialog).toBeHidden();
 });

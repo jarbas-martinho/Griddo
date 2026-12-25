@@ -1779,12 +1779,14 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
 .dialog-body { display: grid; grid-auto-rows: max-content; gap: 16px; padding: 10px 26px 22px; overflow: auto; scrollbar-width: thin; }
 .dialog-foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 9px;
   padding: 14px 26px 22px;
   border-top: 1px solid var(--line);
 }
 .dialog-foot .btn { min-height: 42px; padding: 0 18px; border-radius: 13px; font-size: 14.5px; }
+.dialog-foot .check { flex: 0 0 100%; margin-bottom: 5px; }
 .dlg-apps {
   --u: 26px;
   display: grid;
@@ -1795,9 +1797,9 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   scrollbar-width: thin;
   padding: 12px 14px;
   border-radius: 16px;
-  /* A shadow at the bottom as long as there are more names below. The first layer scrolls with them and covers it in the end. */
+  /* A shadow at the bottom as long as there are more names below. The first layer scrolls with them and covers it little by little. */
   background:
-    linear-gradient(var(--panel-2) 0 0) bottom / 100% 26px no-repeat local,
+    linear-gradient(transparent, var(--panel-2) 40%) bottom / 100% 52px no-repeat local,
     linear-gradient(transparent, var(--scrim)) bottom / 100% 26px no-repeat,
     var(--panel-2);
 }

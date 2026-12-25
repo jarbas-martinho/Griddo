@@ -244,7 +244,10 @@ describe('the question', () => {
     expect(dialog.getByRole('button', { name: 'Remover 3 apps' })).toBeDisabled();
     expect(service.requests('remove')).toHaveLength(0);
     service.answers.remove = () => new Promise(() => undefined);
-    await userEvent.click(dialog.getByRole('checkbox', { name: /os dados destes 3 apps vão ser apagados/ }));
+    const sure = dialog.getByRole('checkbox', { name: /os dados destes 3 apps vão ser apagados/ });
+    // Beside the button that waits for it, or a small window would hide why it is off.
+    expect(sure.closest('.dialog-foot')).toContainElement(dialog.getByRole('button', { name: 'Remover 3 apps' }));
+    await userEvent.click(sure);
     await userEvent.click(dialog.getByRole('button', { name: 'Remover 3 apps' }));
     expect(service.requests('remove')).toEqual([{ type: 'remove', fingerprint: 'plan-1' }]);
   });

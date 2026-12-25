@@ -26,6 +26,7 @@ export function CleanDialog() {
       title={t('clean.dT', { n })} onClose={close}
       foot={(
         <>
+          <Check className="big" on={sure} onChange={setSure}>{t('clean.dC', { n })}</Check>
           <Button onClick={close} data-autofocus>{t('g.cancel')}</Button>
           <Button kind="danger" icon="trash" disabled={!sure} onClick={() => void remove()}>{t('clean.dGo', { n })}</Button>
         </>
@@ -39,7 +40,6 @@ export function CleanDialog() {
       {seen.length > 0 && <Note icon="squares-four">{t('clean.dWd', { n: seen.length, a: names(seen) })}</Note>}
       {kept.length > 0 && <Note icon="shield-check" tone="danger">{t('clean.dProt', { n: kept.length, a: names(kept) })}</Note>}
       {!complete && <Note icon="warning" tone="warn">{t('clean.nobackup')}</Note>}
-      <Check className="big" on={sure} onChange={setSure}>{t('clean.dC', { n })}</Check>
     </Dialog>
   );
 }

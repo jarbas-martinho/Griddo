@@ -78,6 +78,7 @@
   "clean.dProt": "{n|Um app é protegido e foi incluído|# destes são protegidos e foram incluídos} por você: {a}.",
   "clean.dS": "Isso apaga também os dados {n|dele|deles}. Não dá para desfazer.",
   "clean.dT": "Remover {n} {n|app|apps} do iPhone?",
+  "clean.dWd": "{n|Um app tem|# destes têm} widget nas telas, que sai junto: {a}.",
   "clean.days": "{n} {n|dia|dias}",
   "clean.doneS": "A lista do iPhone foi lida de novo e confere.",
   "clean.doneT": "{n} {n|app removido|apps removidos}",
@@ -119,6 +120,7 @@
   "clean.sub": "Nada sai sem o seu ok. Desmarque o que quiser manter.",
   "clean.subNone": "Nada sai sem o seu ok. Marque o que quiser remover.",
   "clean.tagLib": "Só na Biblioteca",
+  "clean.tagWd": "Com {n|widget|# widgets} nas telas",
   "clean.title": "{n} {n|app parado|apps parados} há mais de {w} {w|semana|semanas}",
   "clean.titleM": "{n} {n|app para revisar|apps para revisar}",
   "clean.unsure": "Não deu para conferir",
@@ -688,5 +690,7 @@
   "w.undo": "Restaurar as telas de antes",
   "w.widget": "Alguns widgets podem ficar em branco por alguns segundos ou voltar ao padrão. Se acontecer, segure o widget no iPhone, toque em Editar Widget e escolha de novo.",
   "wd.name": "Widget {a}",
+  "wd.stack": "Pilha",
+  "wd.stackName": "Pilha de widgets: {a}",
   "wd.word": "Widget"
 }

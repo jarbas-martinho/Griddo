@@ -76,6 +76,18 @@ describe('the list', () => {
     expect(row('Mail').getByText('hoje')).toBeVisible();
   });
 
+  test('says which apps have a widget on the screens, in the list and before they leave', async () => {
+    const widgets: Partial<Record<string, number>> = { Game: 1, Atlas: 2 };
+    await show(APPS.map((app) => ({ ...app, widgets: widgets[app.name] ?? 0 })));
+    expect(row('Game').getByText('Com widget nas telas')).toBeVisible();
+    expect(row('Atlas').getByText('Com 2 widgets nas telas')).toBeVisible();
+    // One thing does not hide the other.
+    expect(row('Atlas').getByText('Só na Biblioteca')).toBeVisible();
+    expect(row('Radio').queryByText(/widget/)).toBeNull();
+    await userEvent.click(button('Revisar e remover 2 apps'));
+    expect(screen.getByText('2 destes têm widget nas telas, que sai junto: Atlas, Game.')).toBeVisible();
+  });
+
   test('leaves unchecked what has no date, and says how to give one', async () => {
     await show(APPS.filter(({ offloaded }) => offloaded));
     expect(title()).toHaveTextContent('1 app para revisar');

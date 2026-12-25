@@ -48,7 +48,7 @@ function Row({ app, most, on, turn }: RowProps) {
   const box = useRef<HTMLDivElement>(null);
   // The person may want to stop at the app of the moment, and the list may be longer than the window.
   useEffect(() => { if (turn === 'now') box.current?.scrollIntoView({ block: 'nearest' }); }, [turn]);
-  const { bundleId, name, subject, protection, offloaded, lastUse } = app;
+  const { bundleId, name, subject, protection, offloaded, widgets, lastUse } = app;
   const loose = useApp(({ home }) => home?.library.some((one) => one.bundleId === bundleId) ?? false);
   const marked = useApp(({ usage }) => usage.marks[bundleId] === 'no');
   // Nothing suggests it: it is here because the person asked. A protected one says so with the shield.
@@ -63,7 +63,11 @@ function Row({ app, most, on, turn }: RowProps) {
       <span role="cell">{turn ? <TurnMark turn={turn} /> : <Check on={on} label={name} onChange={(yes) => { toggle([bundleId], yes); }} />}</span>
       <span role="cell" className="td-app">
         <AppIcon id={bundleId} />
-        <span className="td-name"><b>{name}{offloaded && <CloudMark />}</b>{(added || loose) && !turn && <i>{t(added ? 'clean.marked' : 'clean.tagLib')}</i>}</span>
+        <span className="td-name">
+          <b>{name}{offloaded && <CloudMark />}</b>
+          {(added || loose) && !turn && <i>{t(added ? 'clean.marked' : 'clean.tagLib')}</i>}
+          {widgets > 0 && !turn && <i>{t('clean.tagWd', { n: widgets })}</i>}
+        </span>
         {protection && <span className="td-prot" title={t('clean.added')}><Icon name="shield-check" weight="fill" size={15} /><span className="sr">{t('clean.added')}</span></span>}
       </span>
       <span role="cell" className="td-cat">{subject}</span>

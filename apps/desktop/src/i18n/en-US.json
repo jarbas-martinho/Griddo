@@ -78,6 +78,7 @@
   "clean.dProt": "{n|One app is protected and was|# of these are protected and were} included by you: {a}.",
   "clean.dS": "This also erases {n|its|their} data. It can’t be undone.",
   "clean.dT": "Remove {n} {n|app|apps} from the iPhone?",
+  "clean.dWd": "{n|One app has|# of these have} a widget on the screens, which goes too: {a}.",
   "clean.days": "{n} {n|day|days}",
   "clean.doneS": "The iPhone’s list was read again and it matches.",
   "clean.doneT": "{n} {n|app|apps} removed",
@@ -119,6 +120,7 @@
   "clean.sub": "Nothing is removed without your OK. Uncheck anything you want to keep.",
   "clean.subNone": "Nothing is removed without your OK. Check anything you want to remove.",
   "clean.tagLib": "App Library only",
+  "clean.tagWd": "Has {n|a widget|# widgets}",
   "clean.title": "{n} {n|app|apps} idle for over {w} {w|week|weeks}",
   "clean.titleM": "{n} {n|app|apps} to review",
   "clean.unsure": "Could not be checked",
@@ -688,5 +690,7 @@
   "w.undo": "Restore the earlier screens",
   "w.widget": "Some widgets may stay blank for a few seconds or go back to the default. If they do, touch and hold the widget on the iPhone, tap Edit Widget and choose again.",
   "wd.name": "{a} widget",
+  "wd.stack": "Stack",
+  "wd.stackName": "Widget stack: {a}",
   "wd.word": "Widget"
 }

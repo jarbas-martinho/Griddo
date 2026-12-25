@@ -97,7 +97,7 @@ export function BoardItem({ entry, cell, place, stop, named }: BoardItemProps) {
 
   const name = entry.type === 'folder' ? entry.name : (item?.name ?? entry.id);
   const spoken = entry.type === 'folder' ? t('scr.folderA', { a: name, n: entry.pages.flat().length })
-    : isWidget(item) ? t('wd.name', { a: name })
+    : isWidget(item) ? t(item?.kind === 'widgetStack' ? 'wd.stackName' : 'wd.name', { a: name })
       : item?.offloaded ? t('scr.cloudA', { a: name }) : name;
 
   return (

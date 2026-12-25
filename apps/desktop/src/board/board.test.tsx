@@ -44,6 +44,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test('a stack of widgets is told from a widget', async () => {
+  const size = { size: 'small', span: { columns: 2, rows: 2 } } as const;
+  const home = homeOf({}, layoutOf(['phone'], ['mail', 'maps']));
+  act(() => { arrive({ ...home, items: home.items.map((item) => (item.id === 'mail' ? { ...item, ...size, kind: 'widgetStack', name: 'Mail, Maps' } : { ...item, ...size, kind: 'widget' })) }); });
+  await act(settle);
+  expect(icon(/^Pilha de widgets: Mail, Maps/)).toHaveTextContent('Pilha');
+  expect(icon(/^Widget Maps/)).toHaveTextContent('Widget');
+});
+
 describe('carrying something', () => {
   const carry = (name: RegExp, x: number, y: number) => {
     fireEvent.pointerDown(icon(name), { clientX: 10, clientY: 10, button: 0 });

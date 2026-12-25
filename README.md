@@ -89,7 +89,7 @@ Griddo changes a real device, so we say exactly how far each part has been prove
 | Getting new screenshots over the cable | The same iPhone and system, in the app window |
 | The app window, from connecting to restoring | Windows, Linux and macOS, by an automated script with a simulated iPhone. Also used by a person on Windows 11, with a real iPhone |
 | Removing apps and the first "Trust This Computer?" | Simulated iPhone only |
-| AI suggestions and screenshot reading | Only against servers that imitate the providers |
+| AI suggestions and screenshot reading | ChatGPT (OpenAI), by a person with their own key. The other providers only against servers that imitate them |
 
 The [roadmap](docs/ROADMAP.md) (in Portuguese) lists what is missing before the first release.
 

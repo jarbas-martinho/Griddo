@@ -145,6 +145,16 @@ describe('a dialog', () => {
     expect(screen.getByRole('radio', { name: 'Two' })).toHaveFocus();
   });
 
+  test('takes the keyboard to a long text too, which only scrolls from inside', async () => {
+    render(<Dialog title="Rules" onClose={vi.fn()} foot={<button type="button" data-autofocus>Close</button>}><pre role="region" aria-label="All of them" tabIndex={0}>One</pre></Dialog>);
+    const [text, close] = [screen.getByRole('region'), screen.getByRole('button')];
+    expect(close).toHaveFocus();
+    await userEvent.tab();
+    expect(text).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(close).toHaveFocus();
+  });
+
   test('may start on another button', () => {
     render(<Case safe />);
     expect(screen.getByRole('button', { name: 'Go' })).toHaveFocus();

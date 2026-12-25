@@ -2,7 +2,8 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react';
 import { cx } from './cx';
 import { giveFocus } from './keyboard';
 
-const CONTROLS = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)';
+/** The last one is a long text, which the keyboard only scrolls from inside. */
+const CONTROLS = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
 /** Where the Tab key stops. Of a group of radio buttons, only the chosen one. */
 const stopsOf = (box: HTMLElement) => [...box.querySelectorAll<HTMLElement>(CONTROLS)].filter(({ tabIndex }) => tabIndex >= 0);
 

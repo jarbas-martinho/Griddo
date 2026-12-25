@@ -1,3 +1,4 @@
+import type { ServiceRequest } from '../src/service/types';
 import type { Desk } from './support/desk';
 import type { Griddo } from './support/griddo';
 import { expect, test } from './support/test';
@@ -100,11 +101,20 @@ test.describe('while writing', () => {
     expect((await desk.screens()).slice(0, -1)).toEqual(wanted.slice(0, -1));
   });
 
-  test('without the cable, nothing is sent', async ({ desk, griddo }) => {
+  test('without the cable, nothing is sent', async ({ desk, griddo, page }) => {
     await change(griddo);
+    // The page looks at the cable from time to time. Here it only finds out by writing.
+    let lookAgain = () => {};
+    const written = new Promise<void>((resolve) => { lookAgain = resolve; });
+    await page.route('**/call', async (route) => {
+      const { type } = route.request().postDataJSON() as ServiceRequest;
+      if (type === 'devices') await written;
+      await route.continue();
+    });
     await desk.iphone({ connected: false });
     await griddo.write();
     await griddo.titled('w.fT');
+    lookAgain();
     await expect(griddo.note('w.fS')).toBeVisible();
 
     await desk.iphone({ connected: true });

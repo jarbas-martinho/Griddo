@@ -76,6 +76,12 @@ jobs:
           # They are compressed already.
           compression-level: 0
 
+      - name: See that the AppImage carries the licenses of the libraries inside it
+        if: runner.os == 'Linux'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: node scripts/check-appimage.mjs "target/$TARGET/release/bundle/appimage"
+
       # Building does not prove that it opens, and nobody here has the three systems at home.
       - name: Get what Linux needs to show a window
         if: runner.os == 'Linux'
@@ -93,7 +99,17 @@ jobs:
             screen=(dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1400x900x24")
           fi
           "${screen[@]}" node scripts/open-installed.mjs "target/$TARGET/release/bundle" opened
-      # The other systems have no way to let a test into the window of an installed program.
+      # Only the browser of Windows lets the tests of the interface into the window of the program.
+      # They ask for it in the environment (apps/desktop/e2e/installed/program.ts), which WebView2
+      # ignores when the program is run by an administrator, as everything is here. The registry of
+      # the computer still counts.
+      - name: Let the tests into the window of the installed program
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'griddo.exe' -Value '--remote-debugging-port=9222' | Out-Null
       - name: Go through the demonstration in the window of the installed program
         if: runner.os == 'Windows'
         timeout-minutes: 10

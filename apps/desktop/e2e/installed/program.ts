@@ -18,7 +18,10 @@ const LONGEST_WAIT = 90_000;
 
 const canEnter = () => fetch(`${DOOR}/json/version`).then(({ ok }) => ok, () => false);
 
-/** Griddo as people have it. WebView2, which shows its page, lets a test in when the environment asks. */
+/**
+ * Griddo as people have it. WebView2, which shows its page, lets a test in when the environment asks, but not when an
+ * administrator runs the program. There, the registry has to ask for the same: see `.github/workflows/installers.yml`.
+ */
 export class Program {
   readonly #chromium: BrowserType;
   #close = () => Promise.resolve();
@@ -40,7 +43,8 @@ export class Program {
       await expect.poll(canEnter, { message: 'its browser ended', timeout: LONGEST_WAIT }).toBe(false);
     };
 
-    await expect.poll(canEnter, { message: 'the window opened', timeout: LONGEST_WAIT }).toBe(true);
+    const seen = (): Promise<boolean | number> => (griddo.exitCode === null ? canEnter() : Promise.resolve(griddo.exitCode));
+    await expect.poll(seen, { message: 'the window opened, instead of the program ending with a code', timeout: LONGEST_WAIT }).toBe(true);
     const [context] = (await this.#chromium.connectOverCDP(DOOR)).contexts();
     if (!context) throw new Error('The window has no page.');
     return context.pages()[0] ?? await context.waitForEvent('page');

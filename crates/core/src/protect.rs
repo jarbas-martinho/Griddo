@@ -86,8 +86,8 @@ impl Protections {
             let found = descriptions.find(|(_, description)| fits(description, app));
             found.map(|(protection, _)| *protection)
         };
-        let mut genres = app.genres.iter();
-        let is_game = genres.any(|genre| BUILT_IN.game_genres.contains(genre));
+        let main_genre = app.genres.first();
+        let is_game = main_genre.is_some_and(|genre| BUILT_IN.game_genres.contains(genre));
         let is_online = BUILT_IN.kept_on_servers.contains(app.bundle_id);
         find(Description::fits_id)
             .or_else(|| find(Description::fits_words).filter(|_| !is_game))

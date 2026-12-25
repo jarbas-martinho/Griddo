@@ -58,6 +58,30 @@ fn protects_every_kind_that_griddo_promises() {
     }
 }
 
+/// These join the word that would tell what they are to another one.
+#[test]
+fn recognizes_the_known_names_that_join_two_words() {
+    for (name, protection) in [
+        ("2FAS Auth", Protection::Password),
+        ("FortiToken Mobile", Protection::Password),
+        ("FreeOTP", Protection::Password),
+        ("KeePassium", Protection::Password),
+        ("CamScanner", Protection::Media),
+        ("Noteshelf", Protection::Media),
+    ] {
+        assert_eq!(why("com.example.a", name, &[]), Some(protection), "{name}");
+    }
+}
+
+/// The App Store gives each app a main genre and then some others.
+#[test]
+fn only_the_main_genre_makes_a_game() {
+    let bank = why("com.example.a", "Banco Horizonte", &[6015, 6014]);
+    assert_eq!(bank, Some(Protection::Bank));
+    let game = why("com.example.b", "Banco Imobiliário", &[6014, 6015]);
+    assert_eq!(game, None);
+}
+
 #[test]
 fn a_document_with_a_wallet_in_the_name_is_a_document() {
     let name = "Carteira Digital de Trânsito";

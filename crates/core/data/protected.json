@@ -17,12 +17,12 @@
       "com.google.Authenticator", "com.lastpass.ilastpass", "com.microsoft.azureauthenticator"
     ],
     "words": [
-      "1password", "2 etapas", "2 factor", "2 fatores", "2 step", "2fa", "autenticação",
+      "1password", "2 etapas", "2 factor", "2 fatores", "2 step", "2fa", "2fas", "autenticação",
       "autenticador", "authentication", "authenticator", "authy", "bitwarden", "certificado",
-      "dashlane", "dois fatores", "duas etapas", "duplo fator", "hotp", "itoken", "keepass",
-      "keeper", "lastpass", "mfa", "okta", "otp", "password", "passwords", "segundo fator",
-      "senha", "senhas", "strongbox", "token", "tokens", "totp", "two factor", "two step", "vault",
-      "yubico"
+      "dashlane", "dois fatores", "duas etapas", "duplo fator", "fortitoken", "freeotp", "hotp",
+      "itoken", "keepass", "keepassium", "keeper", "lastpass", "mfa", "okta", "otp", "password",
+      "passwords", "segundo fator", "senha", "senhas", "strongbox", "token", "tokens", "totp",
+      "two factor", "two step", "vault", "yubico"
     ]
   },
   "message": {
@@ -63,10 +63,11 @@
       "com.lemon.lvoverseas", "com.microsoft.onenote", "notion.id"
     ],
     "words": [
-      "audio", "áudio", "bear", "cam", "camera", "câmera", "capcut", "caderno", "diário", "diary",
-      "evernote", "foto", "fotos", "goodnotes", "gravador", "inshot", "journal", "lightroom",
-      "memo", "nota", "notas", "note", "notebook", "notes", "notability", "notion", "onenote",
-      "photo", "photos", "recorder", "scan", "scanner", "video", "vídeo", "vídeos", "voice", "vsco"
+      "audio", "áudio", "bear", "cam", "camera", "câmera", "camscanner", "capcut", "caderno",
+      "diário", "diary", "evernote", "foto", "fotos", "goodnotes", "gravador", "inshot", "journal",
+      "lightroom", "memo", "nota", "notas", "note", "notebook", "notes", "noteshelf", "notability",
+      "notion", "onenote", "photo", "photos", "recorder", "scan", "scanner", "video", "vídeo",
+      "vídeos", "voice", "vsco"
     ]
   },
   "gameGenres": [6014],

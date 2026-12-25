@@ -263,13 +263,13 @@ Estes arquivos entram no programa ao compilar. Mudar um deles pede uma versão n
 `protected.json` e `topics.json` descrevem apps do mesmo jeito:
 
 - `bundleIds`: apps exatos;
-- `words`: palavras ou expressões inteiras no nome, sem diferença de acento nem de maiúscula;
+- `words`: palavras ou expressões inteiras no nome, sem diferença de acento nem de maiúscula. Um nome que junta duas palavras, como "CamScanner", precisa da própria entrada;
 - `genres`: números de gênero da App Store, como 6015 para finanças;
 - `prefixes`: começos de `bundleId`, só usados pelos assuntos.
 
 Um app é procurado primeiro por `bundleIds`, depois por `words`, `genres` e `prefixes`. O que é mais exato ganha.
 
-**`protected.json`** tem uma descrição para cada motivo: `password`, `document`, `bank`, `health`, `message` e `media`. Quando dois servem pelo mesmo critério, vale o primeiro desta ordem, que está no tipo `Protection` e não no arquivo. `gameGenres` evita que um jogo seja protegido pelo nome ou pelo gênero. `keptOnServers` lista apps em que o gênero não basta, porque o conteúdo deles está na internet. Tirar um app, uma palavra ou um gênero das descrições pode fazer o Griddo sugerir a remoção de um app com dados que só existem no iPhone.
+**`protected.json`** tem uma descrição para cada motivo: `password`, `document`, `bank`, `health`, `message` e `media`. Quando dois servem pelo mesmo critério, vale o primeiro desta ordem, que está no tipo `Protection` e não no arquivo. `gameGenres` evita que um jogo seja protegido pelo nome ou pelo gênero: é jogo quem tem um desses como gênero principal na App Store. `keptOnServers` lista apps em que o gênero não basta, porque o conteúdo deles está na internet. Tirar um app, uma palavra ou um gênero das descrições pode fazer o Griddo sugerir a remoção de um app com dados que só existem no iPhone.
 
 **`topics.json`** é uma lista em ordem: a das pastas na sugestão e a de quem ganha quando dois assuntos servem. O `id` `work` tem tela própria no jeito "Por rotina". O último da lista recebe o que não coube em nenhum outro, então precisa continuar sendo `other`. Cada assunto tem nome nos dois idiomas, com até 14 letras.
 

@@ -94,6 +94,7 @@
   "clean.h.st": "Status",
   "clean.left": "Free",
   "clean.list": "Back to the list",
+  "clean.listed": "included by you",
   "clean.loading": "Reading the apps on the iPhone",
   "clean.lost": "The iPhone could not be read after the removal. Plug the cable back in to see how it is.",
   "clean.marked": "marked by you",

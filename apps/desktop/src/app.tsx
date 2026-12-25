@@ -46,7 +46,7 @@ function usePage(): void {
  */
 function useTitleFocus(): void {
   const now = useApp(({ step, link, usage, clean, suggestion, writing }) =>
-    [step, link.type, usage.state, clean.state, clean.added.length, suggestion.state, writing.state].join());
+    [step, link.type, usage.state, clean.state, clean.listed.length, suggestion.state, writing.state].join());
   useEffect(() => {
     const { activeElement } = document;
     const used = !('userActivation' in navigator) || navigator.userActivation.hasBeenActive;

@@ -82,10 +82,12 @@ export interface Usage {
 export type CleanSort = 'name' | 'subject' | 'size' | 'last';
 
 export interface Clean {
+  /** Put on the list by the person, whether checked or not. */
+  listed: string[];
+  /** Checked by the person, whatever the date says. */
+  on: string[];
   /** Unchecked by the person, and never checked again by itself. */
   off: string[];
-  /** Checked by the person without a date to suggest it. */
-  added: string[];
   sort: CleanSort;
   down: boolean;
   state: 'list' | 'running' | 'done';
@@ -206,7 +208,7 @@ export type Boot = Pick<State, 'about' | 'settings' | 'ai'>;
 
 const BOARD: Board = { view: 'draft', zoom: 1, find: '', folder: null, renaming: false, picked: [], menu: null, drag: null, focus: null };
 const USAGE: Usage = { state: 'start', pictures: [], adding: false, read: null, problem: null, marks: {} };
-export const CLEAN: Clean = { off: [], added: [], sort: 'last', down: true, state: 'list', plan: null, queue: [], space: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
+export const CLEAN: Clean = { listed: [], on: [], off: [], sort: 'last', down: true, state: 'list', plan: null, queue: [], space: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
 export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', problem: null, summary: '', forgotten: [], before: null, sent: null };
 export const WRITING: Writing = { job: 'apply', undoable: false, replaces: false, state: 'review', proposal: null, step: null, problem: null, result: null, arrived: null, before: null, list: false, grouped: false, written: false };
 const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null, saving: false };

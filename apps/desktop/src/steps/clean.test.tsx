@@ -72,7 +72,7 @@ describe('the list', () => {
     act(() => { include('com.example.mail'); });
     expect(title()).toHaveTextContent('3 apps para revisar');
     // What the person marked keeps its last use, and says who marked it.
-    expect(row('Mail').getByText('marcado por você')).toBeVisible();
+    expect(row('Mail').getByText('incluído por você')).toBeVisible();
     expect(row('Mail').getByText('hoje')).toBeVisible();
   });
 
@@ -153,7 +153,20 @@ describe('the list', () => {
     expect(screen.getByText(/^Banco, há mais de 1 ano/)).toBeVisible();
     await userEvent.click(button('Incluir Bank na lista de remoção'));
     expect(row('Bank').getByText('Protegido, incluído por você')).toBeInTheDocument();
-    expect(row('Bank').queryByText('marcado por você')).toBeNull();
+    expect(row('Bank').queryByText('incluído por você')).toBeNull();
+    expect(button('Revisar e remover 3 apps')).toBeEnabled();
+  });
+
+  test('keeps the row of what the person put there, unchecked, for a second thought', async () => {
+    await show();
+    act(() => { include('com.example.mail'); });
+    expect(row('Mail').getByText('incluído por você')).toBeVisible();
+    const mail = screen.getByRole('checkbox', { name: 'Mail' });
+    await userEvent.click(mail);
+    expect(mail).not.toBeChecked();
+    expect(row('Mail').getByText('incluído por você')).toBeVisible();
+    expect(mail).toHaveFocus();
+    await userEvent.click(mail);
     expect(button('Revisar e remover 3 apps')).toBeEnabled();
   });
 

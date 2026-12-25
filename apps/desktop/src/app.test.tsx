@@ -250,6 +250,15 @@ describe('the keyboard', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
+  test('goes to the title of the cleanup when its last protected app goes to the list', async () => {
+    service.answers.cleanup = [installed('bank', { lastUse: { type: 'on', date: '2020-01-01' }, protection: 'bank', idle: { type: 'notUsedFor', days: 400 } })];
+    await show();
+    act(() => { go('clean'); });
+    await userEvent.click(screen.getByRole('button', { name: 'Incluir Bank na lista de remoção' }));
+    expect(screen.getByRole('checkbox', { name: 'Bank' })).toBeChecked();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
   test('undoes and does again on the screens', async () => {
     const steps = { canUndo: true, canRedo: true };
     service.answers.undo = draftOf(layoutOf(['phone'], ['mail']), steps);

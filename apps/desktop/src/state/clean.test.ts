@@ -59,9 +59,19 @@ describe('the list', () => {
     include('com.example.bank');
     expect(names(chosen(get()))).toContain('Bank');
     expect(protectedIdle(get())).toEqual([]);
-    toggle(['com.example.bank'], false);
-    expect(names(suggested(get()))).not.toContain('Bank');
-    expect(names(protectedIdle(get()))).toEqual(['Bank']);
+  });
+
+  test('keeps what the person put on it when it is unchecked, to be checked again', () => {
+    include('com.example.bank');
+    include('com.example.mail');
+    const all = suggested(get()).map(({ bundleId }) => bundleId);
+    toggle(['com.example.mail'], false);
+    expect(names(chosen(get()))).toEqual(['Game', 'Atlas', 'Bank']);
+    toggle(all, false);
+    expect(names(suggested(get()))).toEqual(['Game', 'Radio', 'Atlas', 'Bank', 'Mail']);
+    expect(chosen(get())).toEqual([]);
+    toggle(all, true);
+    expect(names(chosen(get()))).toEqual(['Game', 'Radio', 'Atlas', 'Bank', 'Mail']);
   });
 
   test('adds up the app and its data', () => {
@@ -81,8 +91,6 @@ describe('the list', () => {
     include('com.example.mail');
     expect(service.requests('setLastUses')).toEqual([]);
     expect(names(chosen(get()))).toContain('Mail');
-    toggle(['com.example.mail'], false);
-    expect(names(suggested(get()))).not.toContain('Mail');
   });
 
   test('does not check again what the person unchecked, when a date comes later', async () => {
@@ -104,10 +112,23 @@ describe('the list', () => {
     await protect('com.example.mail', true);
     // The bank was already protected when the person put it there.
     expect(names(chosen(get()))).toEqual(['Game', 'Atlas', 'Bank']);
+    expect(names(suggested(get()))).not.toContain('Mail');
 
     service.answers.setLastUses = service.answers.cleanup;
     await mark('com.example.bank', 'yes');
     expect(names(chosen(get()))).toEqual(['Game', 'Atlas']);
+    expect(names(suggested(get()))).not.toContain('Bank');
+  });
+
+  test('checks again what the person unchecked, and says later that is not in use', async () => {
+    toggle(['com.example.atlas', 'com.example.game'], false);
+    service.answers.setLastUses = APPS;
+    await mark('com.example.atlas', 'no');
+    expect(names(chosen(get()))).toEqual(['Atlas']);
+    // Taking the answer back chooses nothing.
+    await mark('com.example.game', 'yes');
+    await mark('com.example.game', 'yes');
+    expect(names(chosen(get()))).toEqual(['Atlas']);
   });
 });
 
@@ -220,7 +241,7 @@ describe('removing', () => {
     await remove();
     finishCleaning();
     // Game left. If it is installed again, it is another choice.
-    expect(get().clean).toMatchObject({ off: ['com.example.atlas'], added: ['com.example.mail'] });
+    expect(get().clean).toMatchObject({ off: ['com.example.atlas'], listed: ['com.example.mail'], on: ['com.example.mail'] });
   });
 
   test('without reading the iPhone after it leaves the screens to be read again', async () => {

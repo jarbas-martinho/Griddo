@@ -8,6 +8,12 @@ const GROUP = 8;
 
 const isOpen = (device: string | undefined) => device !== undefined && get().home?.device.id === device;
 
+/** Forgets that the person put some apps on the list of the cleanup, because of something that is worth more. */
+export const unlist = (ids: string[]): void => patch('clean', ({ listed, on }) => {
+  const others = (list: string[]) => list.filter((id) => !ids.includes(id));
+  return { listed: others(listed), on: others(on) };
+});
+
 /** Reads the installed apps again, with what is known about each one. */
 export async function reviewApps(): Promise<void> {
   const device = get().home?.device.id;
@@ -15,10 +21,10 @@ export async function reviewApps(): Promise<void> {
   const apps = await ask({ type: 'cleanup' });
   if (!isOpen(device)) return;
   const before = new Map(get().apps?.map(({ bundleId, protection }) => [bundleId, protection]));
-  const now = apps.filter(({ bundleId, protection }) => protection && before.has(bundleId) && before.get(bundleId) !== protection).map(({ bundleId }) => bundleId);
+  const guarded = apps.filter(({ bundleId, protection }) => protection && before.has(bundleId) && before.get(bundleId) !== protection);
   set({ apps });
   // Protecting an app is worth more than having marked it before.
-  if (now.length) patch('clean', ({ added }) => ({ added: added.filter((id) => !now.includes(id)) }));
+  if (guarded.length) unlist(guarded.map(({ bundleId }) => bundleId));
   settleRemoval(apps);
 }
 

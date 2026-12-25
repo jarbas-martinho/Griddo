@@ -1,5 +1,6 @@
 import { ask, type ServiceError } from '../service';
 import type { CleanupApp, LastUse, Wishes } from '../service/types';
+import { unlist } from './apps';
 import { toggle } from './clean';
 import { contentOf } from './files';
 import { complain, toast } from './messages';
@@ -127,7 +128,9 @@ export async function mark(bundleId: string, answer: 'yes' | 'no'): Promise<void
       const others = Object.fromEntries(Object.entries(marks).filter(([id]) => id !== bundleId));
       return { marks: again ? others : { ...others, [bundleId]: answer } };
     });
-    if (answer === 'yes') patch('clean', ({ added }) => ({ added: added.filter((id) => id !== bundleId) }));
+    if (answer === 'yes') unlist([bundleId]);
+    // The last word of the person is that nobody uses it.
+    else patch('clean', ({ off }) => ({ off: off.filter((id) => id !== bundleId) }));
   } catch (problem) {
     complain(problem as ServiceError);
   }

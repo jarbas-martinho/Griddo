@@ -52,7 +52,7 @@ function Row({ app, most, on, turn }: RowProps) {
   const loose = useApp(({ home }) => home?.library.some((one) => one.bundleId === bundleId) ?? false);
   const marked = useApp(({ usage }) => usage.marks[bundleId] === 'no');
   // Nothing suggests it: it is here because the person asked. A protected one says so with the shield.
-  const added = app.suggestion === null && !protection;
+  const listed = app.suggestion === null && !protection;
   const bytes = totalBytes([app]);
   const last = turn === 'removed' ? t('clean.gone')
     : turn === 'stillThere' || turn === 'notTried' ? t('clean.stays')
@@ -65,7 +65,7 @@ function Row({ app, most, on, turn }: RowProps) {
         <AppIcon id={bundleId} />
         <span className="td-name">
           <b>{name}{offloaded && <CloudMark />}</b>
-          {(added || loose) && !turn && <i>{t(added ? 'clean.marked' : 'clean.tagLib')}</i>}
+          {(listed || loose) && !turn && <i>{t(listed ? 'clean.listed' : 'clean.tagLib')}</i>}
           {widgets > 0 && !turn && <i>{t('clean.tagWd', { n: widgets })}</i>}
         </span>
         {protection && <span className="td-prot" title={t('clean.added')}><Icon name="shield-check" weight="fill" size={15} /><span className="sr">{t('clean.added')}</span></span>}

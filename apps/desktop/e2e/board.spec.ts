@@ -1,3 +1,4 @@
+import type { Request } from '@playwright/test';
 import type { ServiceRequest } from '../src/service/types';
 import { makeSmallest } from './support/looks';
 import { expect, test } from './support/test';
@@ -106,6 +107,25 @@ test('letting go right after the screens moved puts the app where they are now, 
   });
   await griddo.letGo();
   await expect(griddo.names(1)).toHaveText(names.filter((name) => name !== 'Mail'));
+});
+
+test('no gap opens while the screens still move', async ({ griddo, page }) => {
+  const isPreview = (request: Request) => request.postData()?.includes('"preview"') ?? false;
+  const opened = page.waitForResponse((response) => isPreview(response.request()));
+  await griddo.take(griddo.app('Mail'));
+  await opened;
+  let asked = 0;
+  page.on('request', (request) => { if (isPreview(request)) asked += 1; });
+  // The same place of the fourth screen stays under the pointer for much longer than a rest.
+  await page.locator('.board .pages').evaluate(async (pages) => {
+    pages.scrollLeft = 1055;
+    for (let frame = 0; frame < 40; frame += 1) {
+      await new Promise(requestAnimationFrame);
+      pages.scrollLeft += frame % 2 ? 1 : -1;
+    }
+  });
+  expect(asked).toBe(0);
+  await expect(griddo.names(4).filter({ hasText: /^Mail$/ })).toHaveCount(1);
 });
 
 test('a gap that opens does not move the screens under the pointer', async ({ griddo, page }) => {

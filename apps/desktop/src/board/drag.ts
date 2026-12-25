@@ -35,6 +35,8 @@ let carry: Carry | null = null;
 const pointer = { x: 0, y: 0 };
 let rest: number | undefined;
 let frame = 0;
+/** The drawing that has to come after a rest, with nothing moving in it. */
+let calm = 0;
 
 /** Starts to watch a press on something of the board, which may become a drag. */
 export function pressOn(event: PointerDown<HTMLElement>, key: string): void {
@@ -51,19 +53,20 @@ export function pressOn(event: PointerDown<HTMLElement>, key: string): void {
   addEventListener('keydown', onKey, true);
   addEventListener('touchmove', onTouch, { passive: false });
   // The wheel puts something else under a pointer that did not move.
-  addEventListener('scroll', aim, true);
+  addEventListener('scroll', onScroll, true);
 }
 
 function release(): void {
   clearTimeout(press?.hold);
   clearTimeout(rest);
   cancelAnimationFrame(frame);
+  cancelAnimationFrame(calm);
   removeEventListener('pointermove', onMove);
   removeEventListener('pointerup', onUp);
   removeEventListener('pointercancel', cancel);
   removeEventListener('keydown', onKey, true);
   removeEventListener('touchmove', onTouch);
-  removeEventListener('scroll', aim, true);
+  removeEventListener('scroll', onScroll, true);
   document.documentElement.classList.remove('is-dragging');
   press = null;
   carry = null;
@@ -221,20 +224,32 @@ function underPointer({ keys, foldable }: Carry): Target | null {
 
 const same = (one: Target | null, other: Target | null) => JSON.stringify(one) === JSON.stringify(other);
 
-function aim(): void {
+/**
+ * While the screens move, the pointer rests over nothing. A gap that opened then would also stop them halfway: React puts
+ * back the scroll that it saw before it moved what has the keyboard, and that ends the movement in WebKit.
+ */
+function onScroll(): void {
+  aim(true);
+}
+
+function aim(moving = false): void {
   if (!carry) return;
   const mine = carry;
   const target = underPointer(mine);
-  if (same(target, mine.target)) return;
+  const wait = target?.type === 'folder' ? REST_MS.folder : target?.type === 'insert' ? REST_MS.insert : 0;
+  if (same(target, mine.target) && !(moving && wait)) return;
   mine.target = target;
   clearTimeout(rest);
-  const wait = target?.type === 'folder' ? REST_MS.folder : target?.type === 'insert' ? REST_MS.insert : 0;
+  cancelAnimationFrame(calm);
   rest = window.setTimeout(() => {
-    void show(mine, target);
-    rest = window.setTimeout(() => {
-      if (target?.type === 'chip') scrollToScreen(target.screen);
-      else if (target?.type === 'inside') scrollToPage(target.page);
-    }, REST_MS.chip);
+    // On a busy computer the time goes by between two steps of the same movement. The next one comes before this.
+    calm = requestAnimationFrame(() => {
+      void show(mine, target);
+      rest = window.setTimeout(() => {
+        if (target?.type === 'chip') scrollToScreen(target.screen);
+        else if (target?.type === 'inside') scrollToPage(target.page);
+      }, REST_MS.chip);
+    });
   }, wait);
 }
 
@@ -258,10 +273,11 @@ async function show(mine: Carry, target: Target | null): Promise<void> {
   }
   try {
     const preview = await ask({ type: 'preview', edit: { type: 'move', picked: inReadingOrder(mine.keys).map(picked), to: place } });
-    if (same(mine.target, target)) paint(mine, target, preview);
+    // Not only an equal one: the screens may have moved since.
+    if (mine.target === target) paint(mine, target, preview);
   } catch (problem) {
     const full: Target | null = target?.type === 'insert' ? { type: 'full', place: target.place, why: (problem as ServiceError).code } : null;
-    if (same(mine.target, target)) paint(mine, full, null);
+    if (mine.target === target) paint(mine, full, null);
   }
 }
 

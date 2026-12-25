@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
+import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test as plain } from '@playwright/test';
 import type { TextKey } from '../../src/i18n';
 import type { Values } from '../../src/i18n/format';
@@ -14,6 +15,10 @@ const { productName, mainBinaryName } = JSON.parse(conf) as Record<'productName'
 const PROGRAM = process.env.GRIDDO_PROGRAM ?? `/Applications/${productName}.app`;
 /** What fits in the log and still can be read. */
 const PICTURE_WIDTH = 1000;
+/** The longest that a look at the window may take. */
+const ANSWER_MS = 20_000;
+/** How long the program has to end after its red button. */
+const END_MS = 10_000;
 
 /** Something in the window, as the system tells it to a screen reader. */
 interface Thing { number: number; role: string; subrole: string; name: string; value: number | null; enabled: boolean }
@@ -33,6 +38,8 @@ export class Mac {
   readonly #reader: ChildProcess;
   readonly #lines: Interface;
   #end: Promise<unknown> = Promise.resolve();
+  /** The last question. The next one waits for it, or would take its answer. */
+  #asked: Promise<unknown> = Promise.resolve();
 
   constructor(reader: string) {
     this.#reader = spawn(reader, { stdio: ['pipe', 'pipe', 'inherit'] });
@@ -42,12 +49,27 @@ export class Mac {
 
   t = (key: TextKey, values?: Values): string => textOf(this.language, key, values);
 
-  async #ask(request: { read: number } | { press: number }): Promise<Thing[]> {
-    const answer = once(this.#lines, 'line');
-    this.#reader.stdin?.write(`${JSON.stringify(request)}\n`);
-    const { things = [], problem } = JSON.parse(String((await answer)[0])) as Answer;
-    if (problem) throw new Error(problem);
-    return things;
+  #ask(request: { read: number } | { press: number }): Promise<Thing[]> {
+    const answer = this.#asked.then(async () => {
+      if (this.#reader.exitCode !== null || this.#reader.signalCode !== null) {
+        throw new Error(`The reader ended: ${String(this.#reader.exitCode ?? this.#reader.signalCode)}.`);
+      }
+      const ended = new AbortController();
+      const signal = AbortSignal.any([ended.signal, AbortSignal.timeout(ANSWER_MS)]);
+      const end = () => { ended.abort(new Error('The reader ended before it answered.')); };
+      this.#reader.once('exit', end);
+      try {
+        const line = once(this.#lines, 'line', { signal });
+        this.#reader.stdin?.write(`${JSON.stringify(request)}\n`);
+        const { things = [], problem } = JSON.parse(String((await line)[0])) as Answer;
+        if (problem) throw new Error(problem);
+        return things;
+      } finally {
+        this.#reader.off('exit', end);
+      }
+    });
+    this.#asked = answer.catch(() => undefined);
+    return answer;
   }
 
   /** Opens it as the Finder does. */
@@ -66,9 +88,9 @@ export class Mac {
 
   /** Everything in the window now. */
   async things(): Promise<Thing[]> {
-    const process = this.#process();
-    if (process === null) throw new Error('The program ended.');
-    return this.#ask({ read: process });
+    const program = this.#process();
+    if (program === null) throw new Error('The program ended.');
+    return this.#ask({ read: program });
   }
 
   async #find(role: Role, name: string | RegExp): Promise<Thing | undefined> {
@@ -115,18 +137,30 @@ export class Mac {
     const button = (await this.things()).find(({ subrole }) => subrole === 'AXCloseButton');
     if (!button) throw new Error('The window has no button to close it.');
     await this.#ask({ press: button.number });
-    await this.#end;
+    await Promise.race([this.#end, delay(END_MS, undefined, { ref: false })]);
+    if (this.#process() !== null) throw new Error('The window closed and the program goes on.');
+  }
+
+  /** What it showed says why a test gave up. */
+  async #explain(): Promise<void> {
+    this.picture('last');
+    const start = performance.now();
+    const things = await this.things().catch((problem: unknown) => { console.log(String(problem)); return []; });
+    console.log(`${things.length} things, read in ${Math.round(performance.now() - start)} ms`);
+    for (const { role, name, value, enabled } of things) console.log(role, JSON.stringify(name.slice(0, 120)), value ?? '', enabled ? '' : 'off');
   }
 
   async leave(): Promise<void> {
-    // What it showed says why a test gave up.
-    if (plain.info().status !== plain.info().expectedStatus) {
-      this.picture('last');
-      const things = await this.things().catch(() => []);
-      console.log(things.filter(({ name }) => name).map(({ role, name, value, enabled }) => `${role} ${JSON.stringify(name.slice(0, 120))} ${String(value)}${enabled ? '' : ' off'}`).join('\n'));
+    const failed = plain.info().status !== plain.info().expectedStatus;
+    try {
+      if (failed) await this.#explain();
+      await this.close();
+    } finally {
+      // The next test opens its own.
+      const left = this.#process();
+      if (left !== null) process.kill(left);
+      this.#reader.kill();
     }
-    await this.close();
-    this.#reader.kill();
   }
 }
 

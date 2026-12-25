@@ -315,11 +315,21 @@ function onUp(): void {
     return;
   }
   const { keys, target } = carry;
-  const seen = get().board.drag?.target;
+  const what = seen(target);
   release();
   swallowClick();
-  // A folder that did not form yet is not what the person saw.
-  void drop(inReadingOrder(keys), target?.type === 'folder' && seen?.type === 'insert' ? seen : target).finally(() => { putBack(keys); });
+  void drop(inReadingOrder(keys), what).finally(() => { putBack(keys); });
+}
+
+/**
+ * A folder that did not form yet is not what the person saw: the gap next to it is. A gap on another screen, from
+ * before the wheel or the edge moved them, is not what the person sees now.
+ */
+function seen(target: Target | null): Target | null {
+  const { home, board: { drag } } = get();
+  const gap = drag?.target;
+  if (target?.type !== 'folder' || gap?.type !== 'insert' || !home) return target;
+  return find(home.draft.layout, target.key)?.place === gap.place ? gap : target;
 }
 
 async function drop(keys: string[], target: Target | null): Promise<void> {

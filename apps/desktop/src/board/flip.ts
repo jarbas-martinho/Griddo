@@ -70,7 +70,8 @@ function giveFocusBack(homes: Map<string, string>): void {
     // What went into a closed folder leaves the keyboard on the folder.
     const element = [...held, ...held.slice(0, 1).map((key) => homes.get(key) ?? '')].map(find).find((found) => found !== null) ?? folder?.querySelector<HTMLElement>('.it');
     giveFocus(element, { preventScroll: true });
-    element?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still() ? 'auto' : 'smooth' });
+    // During a drag the screens follow the pointer and the wheel, and nothing else.
+    if (!get().board.drag) element?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still() ? 'auto' : 'smooth' });
   }
   held = [];
 }

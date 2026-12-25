@@ -94,6 +94,33 @@ test('an app goes to what is under it after the wheel moved the screens', async 
   await expect(griddo.names(1)).toHaveText(names.filter((name) => name !== 'Mail'));
 });
 
+test('letting go right after the screens moved puts the app where they are now, and not back', async ({ griddo, page }) => {
+  const names = await griddo.names(1).allTextContents();
+  const opened = page.waitForResponse((response) => response.request().postData()?.includes('"preview"') ?? false);
+  await griddo.take(griddo.app('Mail'));
+  await opened;
+  // The wheel stops over the middle of an app, before a folder has the time to form.
+  await page.locator('.board .pages').evaluate(async (pages) => {
+    pages.scrollLeft = 900;
+    for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
+  });
+  await griddo.letGo();
+  await expect(griddo.names(1)).toHaveText(names.filter((name) => name !== 'Mail'));
+});
+
+test('a gap that opens does not move the screens under the pointer', async ({ griddo, page }) => {
+  await griddo.lookAt(5);
+  await griddo.take(griddo.app('Corrida Livre'));
+  await page.evaluate(() => {
+    const window = globalThis as unknown as { brought: number };
+    window.brought = 0;
+    Element.prototype.scrollIntoView = () => { window.brought += 1; };
+  });
+  await griddo.carryTo(griddo.app('Airbnb'), 'after');
+  await expect(griddo.names(4)).toHaveText(SCREEN_4.toSpliced(4, 0, 'Corrida Livre'));
+  expect(await page.evaluate(() => (globalThis as unknown as { brought: number }).brought)).toBe(0);
+});
+
 test('letting go after Escape picks nothing, and the next click does', async ({ griddo, page }) => {
   const picked = page.getByRole('toolbar', { name: griddo.t('scr.sel', { n: 1 }) });
   await griddo.lookAt(4);

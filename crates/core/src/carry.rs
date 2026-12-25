@@ -1,12 +1,12 @@
 //! Taking a layout from one read to another, such as from a backup to the iPhone of today.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use crate::{
-    compare::match_written,
+    compare::{CLUES, match_written},
     error::CoreError,
     grid::GridSpec,
-    item::ItemId,
+    item::{Item, ItemId},
     layout::{Entry, Folder, Layout},
     repair::repair,
     snapshot::Snapshot,
@@ -85,7 +85,7 @@ fn carry_matches(
 /// Pairs the items of two reads.
 ///
 /// The id is the first clue. The iPhone may give a widget a new one, so what is left is paired
-/// by what it is, in the order of the screens.
+/// by what it is and by what the person chose in it, in the order of the screens.
 pub fn match_items(from: &Snapshot, to: &Snapshot) -> BTreeMap<ItemId, ItemId> {
     let mut matches: BTreeMap<ItemId, ItemId> = from
         .items()
@@ -93,17 +93,19 @@ pub fn match_items(from: &Snapshot, to: &Snapshot) -> BTreeMap<ItemId, ItemId> {
         .filter(|id| to.item(id).is_some())
         .map(|id| (id.clone(), id.clone()))
         .collect();
-    let mut free: HashMap<&str, Vec<&ItemId>> = HashMap::new();
-    for item in in_order(to).filter(|item| !matches.contains_key(item.id())) {
-        free.entry(item.signature()).or_default().push(item.id());
-    }
-    for item in in_order(from) {
-        if !matches.contains_key(item.id())
-            && let Some(ids) = free.get_mut(item.signature())
-            && !ids.is_empty()
-        {
-            matches.insert(item.id().clone(), ids.remove(0).clone());
-        }
+    let is_free = |item: &&Item| !matches.contains_key(item.id());
+    let mut new: Vec<&Item> = in_order(to).filter(is_free).collect();
+    let mut old: Vec<&Item> = in_order(from).filter(is_free).collect();
+    for is_alike in CLUES {
+        old.retain(|old| {
+            let same = new
+                .iter()
+                .position(|now| now.signature() == old.signature() && is_alike(now, old));
+            if let Some(index) = same {
+                matches.insert(old.id().clone(), new.remove(index).id().clone());
+            }
+            same.is_none()
+        });
     }
     matches
 }
@@ -171,7 +173,7 @@ pub(crate) fn with_ids(layout: &Layout, new_id: impl Fn(&ItemId) -> Option<ItemI
     layout.normalized()
 }
 
-fn in_order(snapshot: &Snapshot) -> impl Iterator<Item = &crate::item::Item> {
+fn in_order(snapshot: &Snapshot) -> impl Iterator<Item = &Item> {
     let ids = snapshot.layout().item_ids();
     ids.filter_map(|id| snapshot.item(id))
 }

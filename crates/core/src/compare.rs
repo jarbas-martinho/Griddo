@@ -235,6 +235,13 @@ pub fn has_arrived(asked: &Layout, before: &Snapshot, now: &Snapshot) -> bool {
     asked.is_as_asked() && !was_ignored
 }
 
+/// What tells equal widgets apart when their ids are new, the surest first.
+pub(crate) const CLUES: [fn(&Item, &Item) -> bool; 3] = [
+    |now, old| now.has_choice() && now.choice() == old.choice(),
+    |now, old| now.has_choice() && old.has_choice(),
+    |_, _| true,
+];
+
 /// Pairs what is there after a write with what was there before it.
 ///
 /// The id is only a clue when nothing else had the same one, since the numbers that tell equal ids
@@ -262,12 +269,7 @@ pub(crate) fn match_written(
     let mut new: Vec<&Item> = new.filter(|item| !is_known(item)).collect();
     let free = asked.item_ids().filter_map(|id| before.item(id));
     let mut free: Vec<&Item> = free.filter(|item| !is_known(item)).collect();
-    let clues: [fn(&Item, &Item) -> bool; 3] = [
-        |now, old| now.has_choice() && now.choice() == old.choice(),
-        |now, old| now.has_choice() && old.has_choice(),
-        |_, _| true,
-    ];
-    for is_alike in clues {
+    for is_alike in CLUES {
         for anywhere in [false, true] {
             new.retain(|now| {
                 let same = free.iter().position(|old| {

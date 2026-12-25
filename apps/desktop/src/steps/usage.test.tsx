@@ -220,6 +220,23 @@ describe('the answers', () => {
     expect(group('Com o que você trabalha?').getByRole('button', { name: 'Tirar Maps' })).toBeVisible();
   });
 
+  test('leave the keyboard where it was when an app goes in or out', async () => {
+    await answer();
+    const dock = group(/barra de baixo/);
+    act(() => { patch('wishes', { dock: ['phone', 'chess', 'cards', 'bank'] }); });
+    dock.getByRole('button', { name: 'Tirar Phone' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(dock.getByRole('button', { name: 'Incluir app' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}maps{Tab}{Enter}');
+    // It is full, and the list is gone with the search.
+    expect(get().wishes.dock).toEqual(['chess', 'cards', 'bank', 'maps']);
+    expect(screen.getByRole('group', { name: /barra de baixo/ })).toHaveFocus();
+
+    await userEvent.click(group('Com o que você trabalha?').getByRole('button', { name: 'Incluir app' }));
+    await userEvent.keyboard('mail{Tab}{Enter}');
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+  });
+
   test('about every day start with the first screen of now', async () => {
     await answer();
     await userEvent.click(group('O que você abre todo dia?').getByRole('button', { name: 'Tirar Mail' }));

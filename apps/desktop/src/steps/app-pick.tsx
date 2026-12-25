@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../parts/app-icon';
 import { Icon } from '../parts/icon';
 import { says } from '../state/search';
@@ -40,17 +40,26 @@ export function AppPick({ label, picked, others, onToggle, most = Infinity }: Ap
     close();
     box.current?.querySelector<HTMLElement>('.pick-add')?.focus();
   };
-  const remove = (id: string) => {
+  const now = picked.map(({ id }) => id).join();
+  const used = useRef(false);
+  const toggle = (id: string) => {
+    used.current = true;
     onToggle(id);
-    // The button that was used is gone, and the next app must not leave with one more press of the key.
-    box.current?.querySelector<HTMLElement>('.pick-add')?.focus();
   };
+  // The button that was used is gone once the answer changes, and the next app must not leave with one more press of the key.
+  useEffect(() => {
+    if (!used.current) return;
+    used.current = false;
+    if (document.activeElement !== document.body) return;
+    const find = (what: string) => box.current?.querySelector<HTMLElement>(what);
+    (find('.picker input') ?? find('.pick-add') ?? box.current)?.focus();
+  }, [now]);
 
   return (
-    <div ref={box} role="group" aria-label={label} className="app-pick" onKeyDown={onKeyDown}>
+    <div ref={box} role="group" aria-label={label} tabIndex={-1} className="app-pick" onKeyDown={onKeyDown}>
       <div className="picks">
         {picked.map(({ id, name, icon }) => (
-          <button key={id} type="button" className="pick" title={name} aria-label={t('usage.pickA', { a: name })} onClick={() => { remove(id); }}>
+          <button key={id} type="button" className="pick" title={name} aria-label={t('usage.pickA', { a: name })} onClick={() => { toggle(id); }}>
             <AppIcon id={icon} /><i><Icon name="minus" size={10} /></i>
           </button>
         ))}
@@ -71,7 +80,7 @@ export function AppPick({ label, picked, others, onToggle, most = Infinity }: Ap
           />
           <div>
             {found.map(({ id, name, icon }) => (
-              <button key={id} type="button" onClick={() => { onToggle(id); }}><AppIcon id={icon} /><span>{name}</span></button>
+              <button key={id} type="button" onClick={() => { toggle(id); }}><AppIcon id={icon} /><span>{name}</span></button>
             ))}
           </div>
         </div>

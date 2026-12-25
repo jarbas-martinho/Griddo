@@ -67,7 +67,7 @@ function Row({ app, most, on, turn }: RowProps) {
         {protection && <span className="td-prot" title={t('clean.added')}><Icon name="shield-check" weight="fill" size={15} /><span className="sr">{t('clean.added')}</span></span>}
       </span>
       <span role="cell" className="td-cat">{subject}</span>
-      <span role="cell" className="td-size"><i style={{ width: `${Math.max(2, (bytes / most) * 100)}%` }} /><b>{size(bytes)}</b></span>
+      <span role="cell" className="td-size"><i style={{ '--part': bytes / most }} /><b>{size(bytes)}</b></span>
       <span role="cell" className="td-last">{last}</span>
     </div>
   );
@@ -131,17 +131,23 @@ function Table({ apps, locked }: { apps: CleanupApp[]; locked: boolean }) {
 function Protected() {
   const { t, ago } = useTexts();
   const apps = useApp(useShallow(protectedIdle));
+  const heading = useRef<HTMLHeadingElement>(null);
   if (!apps.length) return null;
+  const add = (bundleId: string) => {
+    include(bundleId);
+    // The button that was used is gone, and the next app must not go to the list with one more press of the key.
+    heading.current?.focus({ preventScroll: true });
+  };
   return (
     <div className="prot">
-      <h2><Icon name="shield-check" weight="fill" size={17} />{t('clean.protT')}</h2>
+      <h2 ref={heading} tabIndex={-1}><Icon name="shield-check" weight="fill" size={17} />{t('clean.protT')}</h2>
       <p>{t('clean.protS')}</p>
       <div>
         {apps.map(({ bundleId, name, protection, lastUse }) => (
           <div key={bundleId} className="prot-item">
             <AppIcon id={bundleId} />
             <span><b>{name}</b><i>{protection && `${t(`prot.${protection}`)}, `}{ago(lastUse)}</i></span>
-            <button type="button" className="link" aria-label={t('clean.addA', { a: name })} onClick={() => { include(bundleId); }}>{t('clean.add')}</button>
+            <button type="button" className="link" aria-label={t('clean.addA', { a: name })} onClick={() => { add(bundleId); }}>{t('clean.add')}</button>
           </div>
         ))}
       </div>

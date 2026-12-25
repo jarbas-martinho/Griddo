@@ -145,6 +145,24 @@ describe('the list', () => {
     expect(button('Revisar e remover 3 apps')).toBeEnabled();
   });
 
+  test('keeps the place of the keyboard when a protected app goes to the list', async () => {
+    await show();
+    button('Incluir Bank na lista de remoção').focus();
+    act(() => { set({ apps: [...APPS, installed('safe', { lastUse: old, protection: 'password', idle: { type: 'notUsedFor', days: 357 } })] }); });
+    await userEvent.keyboard('{Enter}');
+    // Not on the next app, which one more press of the key would take too.
+    expect(screen.getByRole('heading', { name: 'Parados, mas protegidos' })).toHaveFocus();
+    await userEvent.tab();
+    expect(button('Incluir Safe na lista de remoção')).toHaveFocus();
+  });
+
+  test('draws the size of each app in proportion to the largest one', async () => {
+    await show();
+    const parts = [...document.querySelectorAll<HTMLElement>('.td-size > i')].map(({ style }) => style.getPropertyValue('--part'));
+    // Atlas, Game and Radio.
+    expect(parts).toEqual(['0.3', '1', '0.05']);
+  });
+
   test('shows how much space there would be, when the iPhone tells it', async () => {
     await show();
     expect(screen.queryByRole('img', { name: /Vai liberar/ })).toBeNull();

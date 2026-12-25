@@ -6,7 +6,7 @@ import type { Style } from "./Style";
  */
 export type OrganizeOptions = { style: Style, 
 /**
- * Whether the folders that exist stay, and only the loose apps get a new place.
+ * Whether the folders of the draft stay, and only the loose apps get a new place.
  */
 keepFolders: boolean, 
 /**

@@ -172,7 +172,7 @@ O que é enviado, os provedores e as chaves estão em [INTEGRATIONS.md](INTEGRAT
 
 - **Uma tranca sobre o iPhone aberto.** `Work` guarda a conexão, a leitura, o desenho, a proposta e a lista de remoção, atrás de um `Mutex`. Uma gravação e uma remoção nunca correm juntas. Ícones, bateria e retrato usam só a conexão, sem essa tranca. A IA e a medição de dados soltam a tranca enquanto esperam, porque podem demorar.
 - **O desenho sobrevive ao cabo.** Quando o mesmo iPhone volta, `connect` traz o desenho para a leitura nova. Se as telas não mudaram, até os passos de desfazer ficam. O desenho mora na memória: ele se perde ao fechar o programa ou abrir outro iPhone.
-- **`Steady` refaz a conexão.** Uma conexão acaba de vez quando o cabo sai. `Steady` abre outra e repete uma vez o que só lê. Gravação e remoção passam direto, sem repetição.
+- **`Steady` refaz a conexão.** Uma conexão acaba de vez quando o cabo sai. `Steady` abre outra e repete uma vez o que só lê. Gravação e remoção passam direto, sem repetição. Quando os ajustes do cabo mudam, o próximo pedido ao iPhone aberto já sai por uma conexão nova.
 - **Um só `DeviceGateway`.** O gateway real impede que duas mudanças aconteçam ao mesmo tempo, mas só conhece as próprias sessões. Por isso há um por programa, e trocá-lo nos ajustes do cabo espera a mudança em curso terminar.
 - **Eventos** (`Event`) contam o andamento de uma gravação ou remoção. Quem se atrasa perde os mais antigos, sem prejuízo: o resultado vem na resposta do pedido.
 

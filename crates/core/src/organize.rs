@@ -82,7 +82,7 @@ pub const ESSENTIAL_ROWS: usize = 2;
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct OrganizeOptions {
     pub style: Style,
-    /// Whether the folders that exist stay, and only the loose apps get a new place.
+    /// Whether the folders of the draft stay, and only the loose apps get a new place.
     pub keep_folders: bool,
     /// Subjects with fewer apps than this stay out of folders.
     pub smallest_folder: usize,
@@ -100,11 +100,15 @@ impl Default for OrganizeOptions {
 
 /// Suggests a layout that holds every item and fits the iPhone.
 ///
+/// The folders that stay are the ones of `now`, which the person may have changed. All the rest
+/// starts from the iPhone, so that trying one style does not change what the next one gives.
+///
 /// Widgets stay on the screen where they are, or go to the last ones when there are fewer
 /// screens. New folders get their names in the given language. Organizing again with the same
 /// wishes changes nothing.
 pub fn organize(
     snapshot: &Snapshot,
+    now: &Layout,
     apps: &[InstalledApp],
     grid: &GridSpec,
     wishes: &Wishes,
@@ -129,8 +133,12 @@ pub fn organize(
             ESSENTIAL_ROWS * usize::from(grid.columns),
         )],
     };
+    let subject = |item: &Item| match wishes.work.contains(item.id()) {
+        true => Topic::WORK,
+        false => Topic::of(AppFacts::of_item(item, apps)).id(),
+    };
     groups.push(rest(
-        snapshot, apps, grid, &placed, wishes, options, language,
+        snapshot, now, grid, &placed, subject, options, language,
     ));
     if options.style == Style::Minimal {
         groups = vec![groups.concat()];
@@ -197,16 +205,16 @@ fn fill_screens(snapshot: &Snapshot, grid: &GridSpec, groups: &[Vec<Entry>]) -> 
 /// Whatever was not picked: folders first, then the loose items.
 fn rest(
     snapshot: &Snapshot,
-    apps: &[InstalledApp],
+    now: &Layout,
     grid: &GridSpec,
     placed: &BTreeSet<ItemId>,
-    wishes: &Wishes,
+    subject: impl Fn(&Item) -> &'static str,
     options: &OrganizeOptions,
     language: Language,
 ) -> Vec<Entry> {
     let mut folders = Vec::new();
     if options.keep_folders {
-        folders.extend(snapshot.layout().folders().cloned());
+        folders.extend(now.folders().cloned());
         for folder in &mut folders {
             for page in &mut folder.pages {
                 page.retain(|id| !placed.contains(id));
@@ -225,10 +233,6 @@ fn rest(
     let (known, mut loose): (Vec<&Item>, Vec<&Item>) = waiting
         .into_iter()
         .partition(|item| item.kind() != ItemKind::Unknown);
-    let subject = |item: &Item| match wishes.work.contains(item.id()) {
-        true => Topic::WORK,
-        false => Topic::of(AppFacts::of_item(item, apps)).id(),
-    };
     for topic in Topic::all() {
         let is_about = |item: &&&Item| subject(item) == topic.id();
         let items: Vec<&Item> = known.iter().filter(is_about).copied().collect();

@@ -1,6 +1,6 @@
-//! A connection that goes on after the cable goes out and comes back.
+//! A connection that goes on after the cable goes out and comes back, or gets other settings.
 
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 
 use async_trait::async_trait;
 use griddo_core::{
@@ -14,29 +14,66 @@ use griddo_core::{
 };
 use tokio::sync::Mutex;
 
+/// The way to the iPhones. The settings of the cable may change it while an iPhone is open.
+#[derive(Clone, Debug)]
+pub(crate) struct Way(Arc<RwLock<Arc<dyn DeviceGateway>>>);
+
+impl Way {
+    pub(crate) fn new(gateway: Arc<dyn DeviceGateway>) -> Self {
+        Self(Arc::new(RwLock::new(gateway)))
+    }
+
+    pub(crate) fn now(&self) -> Arc<dyn DeviceGateway> {
+        let gateway = self.0.read();
+        gateway.unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    pub(crate) fn change(&self, gateway: Arc<dyn DeviceGateway>) {
+        *self.0.write().unwrap_or_else(PoisonError::into_inner) = gateway;
+    }
+}
+
 /// The same iPhone through as many connections as it takes, since each one ends for good when the
-/// cable goes out.
+/// cable goes out, and keeps the settings that it started with.
 ///
 /// Only what reads is asked again. A write or a removal may have arrived, so it is never repeated:
 /// the core reads the iPhone and decides.
 #[derive(Debug)]
 pub(crate) struct Steady {
     id: DeviceId,
+    way: Way,
+    now: Mutex<Connection>,
+}
+
+#[derive(Debug)]
+struct Connection {
     gateway: Arc<dyn DeviceGateway>,
-    now: Mutex<Arc<dyn DeviceSession>>,
+    iphone: Arc<dyn DeviceSession>,
+}
+
+impl Connection {
+    async fn open(way: &Way, id: &DeviceId) -> Result<Self, DeviceError> {
+        let gateway = way.now();
+        let iphone = gateway.connect(id).await?;
+        Ok(Self { gateway, iphone })
+    }
 }
 
 impl Steady {
     pub(crate) async fn connect(
-        gateway: Arc<dyn DeviceGateway>,
+        way: Way,
         id: DeviceId,
     ) -> Result<Arc<dyn DeviceSession>, DeviceError> {
-        let now = Mutex::new(gateway.connect(&id).await?);
-        Ok(Arc::new(Self { id, gateway, now }))
+        let now = Mutex::new(Connection::open(&way, &id).await?);
+        Ok(Arc::new(Self { id, way, now }))
     }
 
-    async fn now(&self) -> Arc<dyn DeviceSession> {
-        self.now.lock().await.clone()
+    async fn now(&self) -> Result<Arc<dyn DeviceSession>, DeviceError> {
+        let mut now = self.now.lock().await;
+        if !Arc::ptr_eq(&now.gateway, &self.way.now()) {
+            *now = Connection::open(&self.way, &self.id).await?;
+        }
+        Ok(now.iphone.clone())
     }
 
     /// Opens another connection, once for all the requests that were using the one that ended.
@@ -45,10 +82,10 @@ impl Steady {
         ended: &Arc<dyn DeviceSession>,
     ) -> Result<Arc<dyn DeviceSession>, DeviceError> {
         let mut now = self.now.lock().await;
-        if Arc::ptr_eq(&now, ended) {
-            *now = self.gateway.connect(&self.id).await?;
+        if Arc::ptr_eq(&now.iphone, ended) {
+            *now = Connection::open(&self.way, &self.id).await?;
         }
-        Ok(now.clone())
+        Ok(now.iphone.clone())
     }
 
     async fn read<T, F>(
@@ -59,7 +96,7 @@ impl Steady {
         T: Send,
         F: Future<Output = Result<T, DeviceError>> + Send,
     {
-        let iphone = self.now().await;
+        let iphone = self.now().await?;
         match ask(iphone.clone()).await {
             Err(DeviceError::Disconnected) => ask(self.instead_of(&iphone).await?).await,
             answer => answer,
@@ -83,7 +120,7 @@ impl DeviceSession for Steady {
     }
 
     async fn write_icon_state(&self, write: ApprovedWrite) -> Result<(), DeviceError> {
-        self.now().await.write_icon_state(write).await
+        self.now().await?.write_icon_state(write).await
     }
 
     async fn apps(&self) -> Result<Vec<InstalledApp>, DeviceError> {
@@ -96,7 +133,7 @@ impl DeviceSession for Steady {
     }
 
     async fn remove_app(&self, removal: ApprovedRemoval) -> Result<(), DeviceError> {
-        self.now().await.remove_app(removal).await
+        self.now().await?.remove_app(removal).await
     }
 
     async fn icon_png(&self, display_identifier: &str) -> Result<Vec<u8>, DeviceError> {

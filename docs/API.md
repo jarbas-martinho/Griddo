@@ -63,7 +63,7 @@ O rascunho é o desenho novo, que só existe no computador. Nada aqui chega ao i
 | `redo` | | `DraftView` | Refaz um passo |
 | `reset` | | `DraftView` | Volta às telas do iPhone, como mais um passo |
 | `guessWishes` | | `Wishes` | Palpite do que a pessoa quer à mão |
-| `organize` | `wishes`, `options` | `DraftView` | Monta uma sugestão pelas regras, sem IA |
+| `organize` | `wishes`, `options` | `DraftView` | Monta uma sugestão pelas regras, sem IA. Com `keepFolders`, ficam as pastas do desenho, com as mudanças da pessoa |
 
 Uma mudança (`Edit`) é `move`, `nudge`, `createFolder`, `renameFolder`, `dissolveFolder` ou `moveScreen`. Telas e posições contam a partir de zero. As telas são numeradas como estavam antes da mudança, e as posições não contam o que foi pego.
 

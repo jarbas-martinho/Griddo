@@ -37,7 +37,7 @@ use crate::{
     failure::{Failure, ServiceError},
     file::{FileContent, png_url},
     settings::{CableSettings, Settings, SettingsFile},
-    steady::Steady,
+    steady::{Steady, Way},
     vault::{MemoryVault, SystemVault, Vault},
     view::{
         About, BackupLook, BackupsView, DraftView, Home, PlanView, ProposalView, Removed, Restored,
@@ -86,7 +86,7 @@ impl fmt::Debug for Computer {
 pub struct Service {
     cable: Cable,
     /// The way to the iPhones. A real one takes care of one change at a time, so there is only one.
-    gateway: RwLock<Arc<dyn DeviceGateway>>,
+    way: Way,
     copies: BackupStore,
     settings_file: SettingsFile,
     settings: RwLock<Settings>,
@@ -114,7 +114,7 @@ impl Service {
     pub fn new(computer: Computer) -> Self {
         let (settings_file, settings) = SettingsFile::open(computer.folder.clone());
         Self {
-            gateway: RwLock::new((computer.cable)(&settings.cable)),
+            way: Way::new((computer.cable)(&settings.cable)),
             cable: computer.cable,
             copies: BackupStore::new(computer.folder.join("backups")),
             settings: RwLock::new(settings),
@@ -170,11 +170,6 @@ impl Service {
         MutexGuard::try_map(work, Option::as_mut).map_err(|_| ServiceError::NoIphone)
     }
 
-    fn gateway(&self) -> Arc<dyn DeviceGateway> {
-        let gateway = self.gateway.read();
-        gateway.unwrap_or_else(PoisonError::into_inner).clone()
-    }
-
     fn iphone(&self) -> Result<Arc<dyn DeviceSession>, ServiceError> {
         let iphone = self.iphone.read().unwrap_or_else(PoisonError::into_inner);
         iphone.clone().ok_or(ServiceError::NoIphone)
@@ -189,14 +184,14 @@ impl Service {
 impl Service {
     /// The iPhones on the cable. Asking does not make any of them show anything.
     pub async fn devices(&self) -> Result<Vec<DetectedDevice>, Failure> {
-        Ok(self.gateway().devices().await?)
+        Ok(self.way.now().devices().await?)
     }
 
     /// Opens an iPhone. When it was already open, the draft goes on from where it was.
     ///
     /// The first time, the iPhone asks its owner whether to trust this computer.
     pub async fn connect(&self, id: DeviceId) -> Result<Home, Failure> {
-        let iphone = Steady::connect(self.gateway(), id).await?;
+        let iphone = Steady::connect(self.way.clone(), id).await?;
         let mut open = self.work.lock().await;
         let mut work = Work::read(iphone, &self.copies, BackupReason::Opened, now()).await?;
         if let Some(old) = open.as_ref().filter(|old| old.device.id == work.device.id) {
@@ -320,9 +315,15 @@ impl Service {
         options: OrganizeOptions,
     ) -> Result<DraftView, Failure> {
         let mut work = self.work().await?;
-        let (snapshot, grid) = (work.draft.snapshot(), work.draft.grid());
-        let language = self.language();
-        let layout = organize::organize(snapshot, &work.apps, grid, &wishes, &options, language)?;
+        let layout = organize::organize(
+            work.draft.snapshot(),
+            work.draft.layout(),
+            &work.apps,
+            work.draft.grid(),
+            &wishes,
+            &options,
+            self.language(),
+        )?;
         work.draft.replace(&layout)?;
         Ok(work.after_a_change())
     }
@@ -593,9 +594,8 @@ impl Service {
         let mut open = self.work.lock().await;
         if old.cable != settings.cable {
             // Each gateway only knows of its own changes, so a write or a removal going on has to
-            // end first.
-            let gateway = (self.cable)(&settings.cable);
-            *self.gateway.write().unwrap_or_else(PoisonError::into_inner) = gateway;
+            // end first. The open iPhone goes on through the new one.
+            self.way.change((self.cable)(&settings.cable));
         }
         if let Some(work) = open.as_mut() {
             // An app on the list may have become a protected one.

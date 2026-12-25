@@ -11,12 +11,13 @@ use griddo_core::{
     check::problems,
     device::{DeviceSession, InstalledApp},
     draft::Draft,
+    error::CoreError,
     grid::GridSpec,
     item::{Item, ItemId},
     layout::{Entry, Layout},
     matcher::AppFacts,
     order::as_listed,
-    organize::{OrganizeOptions, Style, Wishes, organize},
+    organize::{self, OrganizeOptions, Style, Wishes},
     snapshot::Snapshot,
     topics::{Language, Topic},
 };
@@ -24,6 +25,19 @@ use griddo_simulator::SimulatedIphone;
 use plist::Value;
 use pretty_assertions::assert_eq;
 use proptest::prelude::*;
+
+/// Organizes what nobody changed yet.
+fn organize(
+    snapshot: &Snapshot,
+    apps: &[InstalledApp],
+    grid: &GridSpec,
+    wishes: &Wishes,
+    options: &OrganizeOptions,
+    language: Language,
+) -> Result<Layout, CoreError> {
+    let now = snapshot.layout();
+    organize::organize(snapshot, now, apps, grid, wishes, options, language)
+}
 
 /// The usual options, with the names of the folders in Portuguese.
 fn organized(

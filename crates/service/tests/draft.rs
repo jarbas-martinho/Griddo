@@ -9,7 +9,7 @@ use griddo_core::{
     edit::{Edit, Picked, Place},
     grid::{Cell, Span},
     layout::{Entry, FolderId},
-    organize::OrganizeOptions,
+    organize::{OrganizeOptions, Wishes},
     topics::Language,
 };
 use griddo_service::Settings;
@@ -147,4 +147,33 @@ async fn organizes_by_the_rules_in_the_chosen_language() {
     assert!(desk.service.propose().await.is_ok());
     let undone = desk.service.undo().await.unwrap();
     assert_eq!(undone.layout, home.draft.layout);
+}
+
+#[tokio::test]
+async fn organizing_keeps_the_folders_of_the_draft_when_the_person_wants() {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let old = home.draft.layout.folders().next().unwrap().clone();
+    let rename = Edit::RenameFolder {
+        folder: old.id.clone(),
+        name: "Só meu".into(),
+    };
+    desk.service.edit(rename, false).await.unwrap();
+    let create = Edit::CreateFolder {
+        name: "Passeio".into(),
+        items: vec![app(WAZE), app("com.example.xadrezmestre")],
+    };
+    desk.service.edit(create, false).await.unwrap();
+
+    let options = OrganizeOptions {
+        keep_folders: true,
+        ..OrganizeOptions::default()
+    };
+    let draft = desk.service.organize(Wishes::default(), options).await;
+
+    let layout = draft.unwrap().layout;
+    let named = |name| layout.folders().find(|folder| folder.name == name).unwrap();
+    assert_eq!(named("Só meu").id, old.id);
+    let items = named("Passeio").pages.concat();
+    assert_eq!(items[..2], [app(WAZE), app("com.example.xadrezmestre")]);
 }

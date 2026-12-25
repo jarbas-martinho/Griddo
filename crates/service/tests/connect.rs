@@ -245,6 +245,42 @@ async fn one_new_connection_is_enough_for_all_that_were_waiting() {
 }
 
 #[tokio::test]
+async fn the_open_iphone_follows_the_new_settings_of_the_cable() {
+    let iphone = SimulatedIphone::demo(Duration::ZERO).into_shared();
+    let made = Arc::new(Mutex::new(Vec::new()));
+    let folder = tempfile::tempdir().unwrap();
+    let service = Service::new(Computer {
+        folder: folder.path().to_owned(),
+        cable: Box::new({
+            let made = made.clone();
+            move |_| {
+                let gateway = Arc::new(Counting {
+                    cable: SimulatedGateway::new([iphone.clone()]),
+                    opened: AtomicU32::new(0),
+                });
+                made.lock().unwrap().push(gateway.clone());
+                gateway
+            }
+        }),
+        vault: Arc::new(MemoryVault::default()),
+    });
+    let home = service.connect(demo_id()).await.unwrap();
+    let edit = move_to_last_screen(&home, WAZE);
+    let draft = service.edit(edit, false).await.unwrap();
+
+    let mut settings = Settings::default();
+    settings.cable.request_seconds += 1;
+    service.save_settings(settings).await.unwrap();
+    service.condition().await.unwrap();
+    let home = service.refresh().await.unwrap();
+
+    assert_eq!(home.draft.layout, draft.layout);
+    let made = made.lock().unwrap();
+    let opened = made.iter().map(|way| way.opened.load(Ordering::Relaxed));
+    assert_eq!(opened.collect::<Vec<_>>(), [1, 1]);
+}
+
+#[tokio::test]
 async fn another_iphone_starts_with_its_own_screens() {
     let demo = SimulatedIphone::demo(Duration::ZERO).into_shared();
     let other = SimulatedIphone::with_screens(without(&demo, CHESS)).into_shared();

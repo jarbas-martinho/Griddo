@@ -2034,12 +2034,14 @@ kbd {
 }
 /* The system takes away the backgrounds and the shadows, which are what tells one thing from another here. */
 @media (forced-colors: active) {
-  .node, .btn, .chip, .seg .is-on, .check-box, .menu, .dialog, .folder-view, .toast, .switch,
+  .node, .btn, .chip, .seg .is-on, .folder-dots .is-on, .check-box, .menu, .dialog, .folder-view, .toast, .switch,
   .styles button, .provs button, .copy-card, .miss-row button { border: 1px solid ButtonText; }
   .check input:not(:checked, :indeterminate) + .check-box svg { visibility: hidden; }
   .chip[aria-pressed="true"], .miss-row button[aria-pressed="true"], .styles [aria-checked="true"],
-  .provs [aria-checked="true"], .copy-card[aria-checked="true"] { border: 3px solid Highlight; }
-  .switch[aria-checked] span { background: ButtonText; }
+  .provs [aria-checked="true"], .copy-card[aria-checked="true"],
+  .pager .is-hot, .folder-dots .is-hot { border: 3px solid Highlight; }
+  .switch[aria-checked] span, .pager .is-on::after { background: ButtonText; }
+  .folder-view { background: Canvas; }
   .store, .store-key i { forced-color-adjust: none; }
 }
 @media (pointer: coarse) {

@@ -185,7 +185,7 @@ A espera pela IA e a medição dos dados não travam o rascunho. Se a pessoa mud
 
 ### O que `connect` e `refresh` fazem com o rascunho
 
-Se as telas do iPhone não mudaram, o rascunho continua inteiro, com o histórico de desfazer. Se elas já são as que o rascunho pedia, como depois de uma gravação sem confirmação, ele recomeça delas, sem mudanças e sem histórico. Se mudaram de outro jeito e o rascunho tinha mudanças, ele é refeito com os itens de agora: o que saiu do iPhone sai dele, um widget que chegou fica na tela em que a pessoa o pôs, e o resto do que chegou vai para o fim. Isso vira um único passo do histórico. Os últimos usos e os tamanhos medidos também continuam.
+Se as telas do iPhone não mudaram, o rascunho continua inteiro, com o histórico de desfazer. Se ele já tinha sido mandado e elas agora são as que ele pedia, como depois de uma gravação sem confirmação, ele recomeça delas, sem mudanças e sem histórico. Nos outros casos, se o rascunho tinha mudanças, ele é refeito com os itens de agora: o que saiu do iPhone sai dele, um widget que chegou fica na tela em que a pessoa o pôs, e o resto do que chegou vai para o fim. Isso vira um único passo do histórico. Os últimos usos e os tamanhos medidos também continuam.
 
 Abrir outro iPhone começa do zero e perde o rascunho do anterior. Se `connect` falhar, o iPhone que estava aberto continua aberto.
 

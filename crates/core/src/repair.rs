@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use crate::{
     check::{lacks_name, only_lost_entries, problems, size_of, was_a_screen},
-    edit::{Picked, new_folder_id},
+    edit::{Picked, is_picked, new_folder_id},
     error::CoreError,
     grid::GridSpec,
     item::ItemId,
@@ -41,8 +41,10 @@ pub(crate) fn make_room(
     folder_name: &str,
 ) -> Result<Layout, CoreError> {
     let mut seen = BTreeSet::new();
+    let mut layout = known_once(layout, snapshot, &mut seen);
+    put_widgets_back(&mut layout, snapshot, &mut seen);
     let mut work = Repair {
-        layout: known_once(layout, snapshot, &mut seen),
+        layout,
         moved,
         snapshot,
         grid,
@@ -52,13 +54,9 @@ pub(crate) fn make_room(
     work.fix_dock();
     work.fix_screens();
     let end = work.layout.pages.len().saturating_sub(1);
-    for id in snapshot.layout().item_ids().filter(|id| !seen.contains(id)) {
-        let entry = Entry::item(id.clone());
-        // Only a person puts a widget on a screen. An app may have got there on its own.
-        let mut pages = snapshot.layout().pages.iter();
-        let chosen = pages.position(|page| work.is_a_widget(&entry) && page.contains(&entry));
-        work.waiting.push((chosen.unwrap_or(end).min(end), entry));
-    }
+    let forgotten = snapshot.layout().item_ids().filter(|id| !seen.contains(id));
+    let forgotten = forgotten.map(|id| (end, Entry::item(id.clone())));
+    work.waiting.extend(forgotten);
     work.settle_waiting();
     work.fold_extra_screens();
 
@@ -86,6 +84,25 @@ fn known_once(layout: &Layout, snapshot: &Snapshot, seen: &mut BTreeSet<ItemId>)
         });
     }
     known.normalized()
+}
+
+/// Puts the forgotten widgets where they were. Only a person puts a widget on a screen, while an
+/// app may have got there on its own.
+fn put_widgets_back(layout: &mut Layout, snapshot: &Snapshot, seen: &mut BTreeSet<ItemId>) {
+    let screens = snapshot.layout().pages.iter().zip(&mut layout.pages);
+    for (before, now) in screens {
+        for (index, entry) in before.iter().enumerate() {
+            let Entry::Item { id } = entry else { continue };
+            if is_widget(snapshot, id) && seen.insert(id.clone()) {
+                now.insert(index.min(now.len()), entry.clone());
+            }
+        }
+    }
+}
+
+fn is_widget(snapshot: &Snapshot, id: &ItemId) -> bool {
+    let item = snapshot.item(id);
+    item.is_some_and(|item| item.kind().is_widget())
 }
 
 struct Repair<'a> {
@@ -133,8 +150,9 @@ impl Repair<'_> {
 
     fn rebuild_pages(&mut self, folder: &mut Folder, screen: usize) {
         let items = std::mem::take(&mut folder.pages).concat();
-        let (widgets, apps): (Vec<_>, Vec<_>) =
-            items.into_iter().partition(|id| self.is_widget(id));
+        let (widgets, apps): (Vec<_>, Vec<_>) = items
+            .into_iter()
+            .partition(|id| is_widget(self.snapshot, id));
         folder.pages = self.grid.folder_pages(&apps);
         let most = usize::from(self.grid.folder_max_pages).min(folder.pages.len());
         let too_many = folder.pages.split_off(most).concat();
@@ -217,11 +235,7 @@ impl Repair<'_> {
     }
 
     fn was_moved(&self, entry: &Entry) -> bool {
-        self.moved.iter().any(|moved| match (moved, entry) {
-            (Picked::Item { id }, Entry::Item { id: other }) => id == other,
-            (Picked::Folder { id }, Entry::Folder(folder)) => *id == folder.id,
-            _ => false,
-        })
+        self.moved.iter().any(|moved| is_picked(entry, moved))
     }
 
     fn settle_waiting(&mut self) {
@@ -270,11 +284,6 @@ impl Repair<'_> {
     }
 
     fn is_a_widget(&self, entry: &Entry) -> bool {
-        matches!(entry, Entry::Item { id } if self.is_widget(id))
-    }
-
-    fn is_widget(&self, id: &ItemId) -> bool {
-        let item = self.snapshot.item(id);
-        item.is_some_and(|item| item.kind().is_widget())
+        matches!(entry, Entry::Item { id } if is_widget(self.snapshot, id))
     }
 }

@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::{
-    check::{Problem, problems},
+    check::{Problem, problems, size_of},
     error::CoreError,
-    grid::GridSpec,
+    grid::{Cell, GridSpec},
     item::ItemId,
     layout::{Entry, Folder, FolderId, Layout},
     order::as_listed,
@@ -249,7 +249,10 @@ impl Editor<'_> {
 
     fn nudge(&mut self, picked: &Picked, by: i32) -> Result<(), EditError> {
         let before = as_listed(&self.layout, self.snapshot, self.grid);
-        let (here, beyond) = self.places_onward(picked, by)?;
+        let start = self.slot_of(&before, picked);
+        // Where the places are known, they are what counts, and a widget takes many of them.
+        let step = if start.is_some() { by.signum() } else { by };
+        let (here, beyond) = self.places_onward(picked, step)?;
         let here = here.into_iter().map(|to| (to, true));
         for (to, has_to_fit) in here.chain(beyond.into_iter().map(|to| (to, false))) {
             let mut tried = Self {
@@ -259,13 +262,32 @@ impl Editor<'_> {
             tried.move_to(slice::from_ref(picked), &to)?;
             let after = as_listed(&tried.layout, self.snapshot, self.grid);
             let fits = || problems(self.snapshot, &after, self.grid).is_empty();
+            let is_far = || match (start, self.slot_of(&after, picked)) {
+                (Some(start), Some(end)) => (end - start) * by.signum() >= by.saturating_abs(),
+                _ => true,
+            };
             // The person has to know that the next screen is full, and can make room there.
-            if after != before && (!has_to_fit || fits()) {
+            if after != before && (!has_to_fit || (is_far() && fits())) {
                 self.layout = tried.layout;
                 break;
             }
         }
         Ok(())
+    }
+
+    /// The place of one thing on its screen, or `None` out of the screens and where nobody can
+    /// tell what is where.
+    fn slot_of(&self, layout: &Layout, picked: &Picked) -> Option<i32> {
+        let mut pages = layout.pages.iter();
+        let (page, index) = pages.find_map(|page| {
+            let index = page.iter().position(|entry| is_picked(entry, picked))?;
+            Some((page, index))
+        })?;
+        let sizes = page.iter().map(|entry| size_of(self.snapshot, entry));
+        let cells = self.grid.arrange(sizes).into_iter();
+        let cells: Vec<Cell> = cells.collect::<Option<_>>()?;
+        let slot = self.grid.slot(cells[index].column, cells[index].row);
+        i32::try_from(slot).ok()
     }
 
     /// Where one thing may go in a direction, in order: on the list where it is, and past its edge.
@@ -274,11 +296,7 @@ impl Editor<'_> {
         picked: &Picked,
         by: i32,
     ) -> Result<(Vec<Place>, Vec<Place>), EditError> {
-        let loose = self.position_of(|entry| match (entry, picked) {
-            (Entry::Item { id }, Picked::Item { id: wanted }) => id == wanted,
-            (Entry::Folder(folder), Picked::Folder { id }) => folder.id == *id,
-            _ => false,
-        });
+        let loose = self.position_of(|entry| is_picked(entry, picked));
         if let Some(Position { screen, index }) = loose {
             let here = onward(index, by, self.entries(screen).len());
             let here = here.map(|index| match screen {
@@ -502,6 +520,14 @@ impl Editor<'_> {
             Some(id) => Err(EditError::WidgetOutsideScreen(id.clone())),
             None => Ok(()),
         }
+    }
+}
+
+pub(crate) fn is_picked(entry: &Entry, picked: &Picked) -> bool {
+    match (entry, picked) {
+        (Entry::Item { id }, Picked::Item { id: wanted }) => id == wanted,
+        (Entry::Folder(folder), Picked::Folder { id }) => folder.id == *id,
+        _ => false,
     }
 }
 

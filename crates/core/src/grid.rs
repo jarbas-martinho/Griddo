@@ -225,7 +225,8 @@ impl GridSpec {
         })
     }
 
-    fn slot(&self, column: u8, row: u8) -> usize {
+    /// The number of a place, counted by row from the top left corner.
+    pub(crate) fn slot(&self, column: u8, row: u8) -> usize {
         usize::from(row) * usize::from(self.columns) + usize::from(column)
     }
 

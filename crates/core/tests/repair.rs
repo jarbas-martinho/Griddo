@@ -199,6 +199,29 @@ fn nothing_joins_a_widget_of_unknown_size() {
     );
 }
 
+/// Where the layout left no room for it, the last icons are the ones that go on.
+#[test]
+fn a_forgotten_widget_stays_on_its_screen_even_when_it_is_full() {
+    let mut first = vec![widget("W", "a0", "w", "medium")];
+    first.extend(apps("a", 16));
+    let snapshot = Snapshot::from_raw(&state(vec![vec![], first, apps("b", 10)]));
+    let full = (0..16).map(|n| format!("a{n}"));
+    let full = full.chain((0..8).map(|n| format!("b{n}")));
+    let layout = Layout {
+        dock: vec![],
+        pages: vec![
+            full.map(|name| entry(&name)).collect(),
+            vec![entry("b8"), entry("b9")],
+        ],
+    };
+
+    let layout = fixed(&snapshot, &layout);
+
+    assert!(layout.pages[0].contains(&entry("widget:W")));
+    assert_eq!(layout.pages[0].len(), 17);
+    assert_eq!(layout.pages[1].len(), 10);
+}
+
 #[test]
 fn too_many_screens_are_folded_into_the_first_ones() {
     let snapshot = Snapshot::from_raw(&state(vec![vec![], apps("a", 20)]));

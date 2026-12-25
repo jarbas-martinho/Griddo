@@ -16,7 +16,7 @@ Primeira versão. Ainda não há instalador publicado.
 - **Gravar.** Mostra tudo o que muda, guarda uma cópia se a última não for igual, grava, lê de novo e compara. Avisa o que o iPhone fez por conta própria: apps que voltaram da Biblioteca, widgets que mudaram de lugar ou perderam os ajustes. Se ele não aceita as telas novas, o desenho continua como estava, com o desfazer. Se a conexão cai no meio, só lê e compara: gravar de novo pede outro sim.
 - **Restaurar.** Leva uma cópia para o desenho, sem os apps que já saíram do iPhone, e passa pela mesma revisão antes de gravar. Diz antes o que a cópia não traz de volta.
 - **Ajustes e ajuda.** Português do Brasil e inglês dos Estados Unidos, claro e escuro, menos movimento, o que proteger, quanto esperar pelo iPhone, qual IA usar e quanto ela pensa. Uma chave nova só fica no lugar da antiga se passar no teste.
-- **Acessibilidade.** Tudo o que se faz com o mouse também se faz pelo teclado, com o lugar dele sempre à vista. A interface segue o alto contraste e o menos movimento do sistema, e diz a quem usa leitor de tela o que muda. Um clique duplo vale por um.
+- **Acessibilidade.** Tudo o que se faz com o mouse também se faz pelo teclado, com o lugar dele sempre à vista, e as setas para cima e para baixo andam uma linha, mesmo com widgets na tela. A interface segue o alto contraste e o menos movimento do sistema, e diz a quem usa leitor de tela o que muda. Um clique duplo vale por um.
 
 ### Para quem desenvolve
 

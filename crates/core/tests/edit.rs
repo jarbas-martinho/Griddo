@@ -410,6 +410,24 @@ fn what_would_come_back_to_its_place_goes_further() {
 }
 
 /// A dock and screens with this many apps, called `d0`, `a0`, `b0` and so on.
+/// Up and down ask for a row, and a widget is one thing that takes many places.
+#[test]
+fn a_row_up_or_down_counts_the_places_that_a_widget_takes() {
+    let goes = |names, picked, by| {
+        let mut draft = screen_of(names);
+        draft.apply(&nudge(picked, by)).unwrap();
+        let drawn = draw(draft.layout()).replace("widget:", "");
+        drawn.trim_start_matches(" | ").to_owned()
+    };
+    let wide = Picked::Item {
+        id: ItemId::new("widget:M"),
+    };
+
+    // `c` is right below `a`, and the large widget is right below the wide one.
+    assert_eq!(goes("S a b c d", item("c"), -4), "S c a b d");
+    assert_eq!(goes("M L", wide, 4), "L M");
+}
+
 fn full_of<const N: usize>(counts: [(&str, usize); N]) -> Draft {
     let apps = counts.map(|(prefix, count)| -> Vec<Value> {
         let name = |number| format!("{prefix}{number}");

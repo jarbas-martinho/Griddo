@@ -546,6 +546,7 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   border-top-color: currentColor;
   animation: spin .8s linear infinite;
 }
+.btn .spin { display: inline-block; margin-right: 9px; vertical-align: -2px; }
 @keyframes spin { to { rotate: 360deg; } }
 .facts { display: grid; border-top: 1px solid var(--line); }
 .facts > div {

@@ -78,6 +78,15 @@ describe('the AI', () => {
     expect(get().dialog).toBe('key');
   });
 
+  test('with a key that works and no model asks for the model, not for a key', () => {
+    set({ ai: { ...AI, hasKey: true, model: null } });
+    show();
+    const ai = region('Sugestão por IA');
+    expect(ai.getByText('One')).toBeVisible();
+    expect(ai.getByText('Chave guardada. Falta escolher o modelo.')).toBeVisible();
+    expect(ai.getByRole('button', { name: 'Trocar' })).toBeVisible();
+  });
+
   test('thinks as much as the person wants', async () => {
     set({ ai: CLAUDE });
     show();
@@ -123,7 +132,7 @@ describe('a number', () => {
 describe('the cleanup', () => {
   test('counts the weeks and may leave the offloaded apps out', async () => {
     show();
-    await userEvent.selectOptions(screen.getByRole('combobox'), '56');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Considerar parado depois de' }), '56');
     await userEvent.click(toggle('Sugerir também os descarregados'));
     expect(saved()?.cleanup).toEqual({ unusedDays: 56, offloaded: false });
   });
@@ -142,6 +151,13 @@ describe('the cleanup', () => {
     await userEvent.click(button('Tirar a palavra clínica'));
     expect(saved()?.protections.words).toEqual(['Escola']);
     expect(field('Nova palavra')).toHaveFocus();
+  });
+
+  test('takes several words at once, with a comma between them', async () => {
+    showProtections({ bundleIds: [], words: ['clínica'] });
+    await userEvent.type(field('Nova palavra'), 'escola, , voo; Escola,clínica{Enter}');
+    expect(saved()?.protections.words).toEqual(['clínica', 'escola', 'voo']);
+    expect(service.requests('saveSettings')).toHaveLength(1);
   });
 
   test('protects an app of this iPhone, or lets one of another iPhone go', async () => {

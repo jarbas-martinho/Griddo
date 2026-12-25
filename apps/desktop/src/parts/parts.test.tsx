@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
@@ -73,7 +73,7 @@ test('details open and close', async () => {
 
 test('a path on the iPhone reads as one sentence', () => {
   render(<PathLine text="Settings > General" />);
-  expect(screen.getByText('Settings').parentElement).toHaveTextContent('Settings General');
+  expect(screen.getByText('Settings').parentElement).toHaveTextContent('Settings, General');
 });
 
 test('an icon that was not read yet leaves its place, and says nothing to a screen reader', async () => {
@@ -115,6 +115,26 @@ describe('a dialog', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  test('keeps the focus when the button that has it turns off', async () => {
+    const Busy = () => {
+      const [busy, setBusy] = useState(false);
+      return <Dialog title="Test" onClose={vi.fn()} foot={<button type="button" disabled={busy} onClick={() => { setBusy(true); }}>Go</button>}><p>Text</p></Dialog>;
+    };
+    render(<Busy />);
+    await userEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(screen.getByRole('dialog')).toHaveFocus();
+  });
+
+  test('starts on the option that is chosen, and not on the first of the group', () => {
+    render(
+      <Dialog title="Which?" onClose={vi.fn()} foot={null}>
+        <button type="button" role="radio" aria-checked="false" tabIndex={-1}>One</button>
+        <button type="button" role="radio" aria-checked="true">Two</button>
+      </Dialog>,
+    );
+    expect(screen.getByRole('radio', { name: 'Two' })).toHaveFocus();
+  });
+
   test('may start on another button', () => {
     render(<Case safe />);
     expect(screen.getByRole('button', { name: 'Go' })).toHaveFocus();
@@ -129,5 +149,13 @@ describe('a dialog', () => {
     expect(close).toHaveBeenCalledTimes(1);
     await userEvent.click(container.querySelector('.scrim') ?? document.body);
     expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  test('stays when it was opened by the first of two clicks', () => {
+    const close = vi.fn();
+    const { container } = render(<Case onClose={close} />);
+    fireEvent.mouseDown(container.querySelector('.scrim') ?? document.body, { detail: 2 });
+    expect(close).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Name')).toHaveFocus();
   });
 });

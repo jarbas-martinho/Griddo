@@ -34,7 +34,7 @@ test('says that the settings were lost, and takes the person to them', async () 
   expect(document.querySelector('.toast')).toHaveTextContent('Não deu para ler os seus ajustes');
   await userEvent.click(screen.getByRole('button', { name: 'Ver ajustes' }));
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ajustes');
-  expect(screen.getByRole('main')).toHaveTextContent('Confira os apps e as palavras que você protegeu');
+  expect(screen.getByRole('main')).toHaveTextContent('confira os apps e as palavras que você protegeu');
 });
 
 test('says nothing about settings that were read', async () => {

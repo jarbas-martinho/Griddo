@@ -17,7 +17,7 @@ test('says what Griddo does not do, and the way to do it on the iPhone', () => {
   render(<HelpStep />);
   const [first] = screen.getAllByRole('listitem');
   expect(first).toHaveTextContent('Trocar o papel de parede');
-  expect(first).toHaveTextContent('Ajustes Imagem de Fundo');
+  expect(first).toHaveTextContent('Ajustes, Imagem de Fundo');
   expect(screen.getAllByRole('listitem')).toHaveLength(5);
 });
 

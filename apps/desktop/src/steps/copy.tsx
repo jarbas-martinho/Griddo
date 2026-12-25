@@ -49,10 +49,10 @@ function Paper({ home }: { home: Home }) {
 }
 
 /** "In Finder: General > Back Up Now" is a place and then a way through its menus. */
-function Way({ text, short = false }: { text: string; short?: boolean }) {
+function Way({ text }: { text: string }) {
   const [place = '', way] = text.split(/: (.*)/s);
   if (way === undefined) return text;
-  return <>{!short && `${place}: `}<PathLine text={way} /></>;
+  return <>{place}: <PathLine text={way} /></>;
 }
 
 export function CopyStep() {
@@ -72,7 +72,7 @@ export function CopyStep() {
         {!home && <NeedIphone />}
         <Note icon="warning" tone="warn" title={t('copy.warnT')}>{t('copy.warn')}</Note>
         <dl className="how">
-          <dt><Icon name="cloud-check" size={17} />{t('copy.icloudT')}</dt><dd><Way text={t('copy.icloud')} short /></dd>
+          <dt><Icon name="cloud-check" size={17} />{t('copy.icloudT')}</dt><dd><Way text={t('copy.icloud')} /></dd>
           <dt><Icon name="desktop" size={17} />{t('copy.pcT')}</dt><dd><Way text={t(`copy.pc.${platform()}`)} /></dd>
         </dl>
         <Check className="big" on={complete} onChange={(on) => { set({ fullBackup: on }); }}>{t('copy.have')}</Check>

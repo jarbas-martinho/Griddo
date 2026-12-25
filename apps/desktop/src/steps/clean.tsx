@@ -186,7 +186,7 @@ function Paper({ locked, children }: { locked: boolean; children: ReactNode }) {
   const { t } = useTexts();
   return (
     <main className="stage is-pad">
-      <div className="paper table-paper"><header><span>{t('clean.since')}</span><WeekPick disabled={locked} /></header>{children}</div>
+      <div className="paper table-paper"><header><span>{t('clean.since')}</span><WeekPick label={t('clean.since')} disabled={locked} /></header>{children}</div>
     </main>
   );
 }

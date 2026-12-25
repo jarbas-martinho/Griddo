@@ -37,7 +37,10 @@ export function Details({ title, children, startOpen = false }: { title: string;
 export const PathLine = ({ text }: { text: string }) => (
   <span className="path">
     {text.split(' > ').map((part, index) => (
-      <Fragment key={part}>{index > 0 && ' '}<span>{index > 0 && <Icon name="caret-right" size={11} />}{part}</span></Fragment>
+      <Fragment key={part}>
+        {index > 0 && <><span className="sr">,</span>{' '}</>}
+        <span>{index > 0 && <Icon name="caret-right" size={11} />}{part}</span>
+      </Fragment>
     ))}
   </span>
 );

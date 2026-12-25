@@ -108,10 +108,11 @@ function Ai() {
   const limited = useApp(takesLimits);
   const { name, here } = aiPlace(ai, settings);
   const inUse = [ai.model, here ? t('key.local') : null].filter(Boolean).join('. ');
+  const started = ai.ready || ai.hasKey;
   return (
     <Section title={t('st.ai')}>
-      <Row title={ai.ready ? name : t('st.noKey')} sub={ai.ready ? inUse : t('st.aiS')}>
-        <Button size="sm" icon="key" onClick={() => { set({ dialog: 'key' }); }}>{t(ai.ready ? 'g.change' : 'ai.addKey')}</Button>
+      <Row title={started ? name : t('st.noKey')} sub={ai.ready ? inUse : t(started ? 'st.noModel' : 'st.aiS')}>
+        <Button size="sm" icon="key" onClick={() => { set({ dialog: 'key' }); }}>{t(started ? 'g.change' : 'ai.addKey')}</Button>
       </Row>
       {limited && (
         <Row title={t('st.effort')} sub={t('st.effortS')}>
@@ -151,9 +152,12 @@ function Words() {
   const keep = (list: string[]) => void saveSettings({ protections: { ...get().settings.protections, words: list } });
   const add = (event: SubmitEvent) => {
     event.preventDefault();
-    const typed = word.trim();
-    const known = words.some((other) => other.toLocaleLowerCase() === typed.toLocaleLowerCase());
-    if (typed && !known) keep([...words, typed]);
+    // Several may come at once, with a comma between them, as in any list.
+    const list = [...words];
+    for (const typed of word.split(/[,;]/).map((part) => part.trim())) {
+      if (typed && !list.some((other) => other.toLocaleLowerCase() === typed.toLocaleLowerCase())) list.push(typed);
+    }
+    if (list.length > words.length) keep(list);
     setWord('');
   };
   return (
@@ -187,7 +191,7 @@ function Cleanup() {
   const elsewhere = protections.bundleIds.filter((id) => !apps?.some(({ bundleId }) => bundleId === id));
   return (
     <Section title={t('st.clean')}>
-      <Row title={t('st.weeks')}><WeekPick /></Row>
+      <Row title={t('st.weeks')}><WeekPick label={t('st.weeks')} /></Row>
       <Row title={t('st.off')} sub={t('st.offS')}>
         <Switch label={t('st.off')} on={cleanup.offloaded} onChange={(offloaded) => void saveSettings({ cleanup: { ...cleanup, offloaded } })} />
       </Row>

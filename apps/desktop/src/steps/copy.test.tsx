@@ -29,6 +29,11 @@ describe('the copy made on connecting', () => {
     expect(screen.getByText('/copies')).toBeVisible();
   });
 
+  test('is not a backup, and the way to one says that it is on the iPhone', async () => {
+    await show();
+    expect(screen.getByText(/^No iPhone:/)).toHaveTextContent('No iPhone: Ajustes, seu nome, iCloud, Backup do iCloud, Fazer Backup Agora');
+  });
+
   test('is in a folder that can be opened', async () => {
     let opened = 0;
     connectBridge(Object.assign(service, { openCopiesFolder: () => { opened += 1; return Promise.resolve(); } }));

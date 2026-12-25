@@ -1,6 +1,6 @@
 # Griddo
 
-Organiza as telas do iPhone pelo computador, com o cabo USB. O Griddo lê as telas, guarda uma cópia, ajuda a tirar os apps sem uso, monta um desenho novo e só grava no iPhone depois do seu sim. Funciona no Windows, no Linux e no macOS, em português e em inglês.
+Organiza as telas do iPhone pelo computador, com o cabo USB. O Griddo lê as telas, guarda uma cópia, ajuda a tirar os apps sem uso, monta um desenho novo e só grava no iPhone depois do seu sim. É feito para Windows, Linux e macOS, em português e em inglês.
 
 > Versão 0.1.0, em desenvolvimento. Ainda não há instalador publicado.
 
@@ -11,7 +11,7 @@ Organiza as telas do iPhone pelo computador, com o cabo USB. O Griddo lê as tel
 1. **Conectar.** Encontra o iPhone no cabo e diz o que falta: plugar, desbloquear ou confiar no computador.
 2. **Copiar.** Guarda as telas em um arquivo antes de qualquer mudança, sem nunca escrever por cima de uma cópia antiga.
 3. **Entender o uso.** O iPhone não conta ao computador quando cada app foi aberto. O Griddo lê isso nos seus prints de "Armazenamento do iPhone", com IA, ou nas suas respostas, sem ela.
-4. **Limpar.** Mostra os apps parados, com tamanho e último uso. Bancos, senhas, documentos, saúde, mensagens, fotos e notas nunca são sugeridos.
+4. **Limpar.** Mostra os apps parados, com tamanho e último uso. Apps que ele reconhece como de banco, senha, documento, saúde, mensagem, foto, vídeo ou nota não são sugeridos, e você pode proteger outros.
 5. **Organizar.** Arraste e solte entre telas, pastas e a barra de baixo. Ou peça uma sugestão: por regras, no próprio computador, ou por IA, com a sua chave.
 6. **Gravar.** Mostra tudo o que vai mudar, espera o seu sim, grava, lê de novo e compara.
 7. **Restaurar.** Traz uma cópia de volta, pelo mesmo caminho e com a mesma revisão.
@@ -19,11 +19,11 @@ Organiza as telas do iPhone pelo computador, com o cabo USB. O Griddo lê as tel
 ## O que ele não faz
 
 - Não troca o papel de parede, não cria widgets, não muda ajustes do iPhone e não apaga dados de dentro dos apps. A ajuda do programa mostra como fazer cada um no iPhone.
-- A cópia guarda as telas, não os apps nem os dados deles. Antes de remover apps, faça um backup do iPhone.
+- Não traz um app de volta. Remover um app apaga também os dados dele, e isso não tem volta: a cópia guarda as telas, não os apps nem os dados deles. Antes de remover apps, faça um backup do iPhone.
 
 ## Os seus dados
 
-Tudo o que o Griddo lê fica no seu computador. O projeto não tem servidor e não coleta nada. A IA é opcional: você escolhe o provedor, usa a sua chave e pode ver o texto inteiro antes de enviar uma sugestão. Os detalhes estão em [docs/SECURITY.md](docs/SECURITY.md).
+Sem a IA, tudo o que o Griddo lê fica no seu computador. O projeto não tem servidor e não coleta nada. A IA é opcional: você escolhe o provedor e usa a sua chave. Quando você a usa, os nomes dos apps, a arrumação das telas e os prints que você escolher vão para esse provedor. Antes de pedir uma sugestão, dá para ler o texto inteiro que será enviado. Os detalhes estão em [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Experimentar sem iPhone
 
@@ -41,7 +41,8 @@ Para abrir a janela de verdade, com o iPhone no cabo, veja [docs/DEPLOYMENT.md](
 
 | Parte | Onde |
 |---|---|
-| Ler, gravar e restaurar as telas | iPhone com iOS 27.3, no Windows 11 |
+| Ler, gravar e restaurar as telas | iPhone com iOS 27.3, no Windows 11, sem a janela do programa |
+| A janela do programa | Usada só no Linux, com o iPhone simulado. O programa instalado abre nos três sistemas, em computadores do GitHub e sem iPhone |
 | Remover apps e o primeiro "Confiar neste computador?" | Só no iPhone simulado |
 | Sugestão e leitura de prints por IA | Só com servidores que imitam os provedores |
 
@@ -57,6 +58,6 @@ Ainda está sendo escolhida. Até lá, o código pode ser lido, mas ninguém tem
 
 ## In English
 
-Griddo organizes your iPhone home screens from a computer, over USB. It reads the screens, saves a copy, helps you find unused apps, builds a new layout (by hand, by simple rules or with your own AI key) and writes it only after you approve every change. It runs on Windows, Linux and macOS, in English and Brazilian Portuguese.
+Griddo organizes your iPhone home screens from a computer, over USB. It reads the screens, saves a copy, helps you find unused apps, builds a new layout (by hand, by simple rules or with your own AI key) and writes it only after you approve every change. It is built for Windows, Linux and macOS, in English and Brazilian Portuguese.
 
 It is under development and has no release yet. To try it with a made-up iPhone, run `docker compose up --build` and open http://127.0.0.1:5173. The documents are in Portuguese. Code, comments and commits are in English.

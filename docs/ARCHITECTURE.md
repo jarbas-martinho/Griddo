@@ -79,9 +79,9 @@ Uma pasta não é um item: ela é uma entrada do layout (`Entry::Folder`), com n
 
 ### Mudar o desenho
 
-O `Draft` é o desenho em que a pessoa trabalha. Ele começa como o iPhone estava na leitura e guarda os passos para desfazer e refazer.
+O `Draft`, chamado de rascunho em [API.md](API.md), é o desenho em que a pessoa trabalha. Ele começa como o iPhone estava na leitura e guarda os passos para desfazer e refazer.
 
-Enquanto a pessoa arrasta, a interface pede `preview` e recebe como as telas ficariam. Ao soltar, ela pede `edit` com um `Edit`: mover itens, criar, renomear ou desfazer uma pasta, ou mover uma tela. Pelo teclado, um `Edit` próprio (`nudge`) leva o item alguns lugares adiante, e é o Rust que acha o próximo lugar que muda a ordem. Uma mudança que não cabe é recusada e o desenho fica como estava. Se a pessoa escolher "Abrir espaço", o que sobra vai para a próxima tela com lugar.
+Enquanto a pessoa arrasta, a interface pede `preview` e recebe como as telas ficariam. Ao soltar, ela pede `edit` com um `Edit`: mover itens ou pastas, criar, renomear ou desfazer uma pasta, ou mover uma tela. Pelo teclado, um `Edit` próprio (`nudge`) leva o item alguns lugares adiante, e é o Rust que acha o próximo lugar que muda a ordem. Uma mudança que não cabe é recusada e o desenho fica como estava. Se a pessoa escolher "Abrir espaço", o que sobra vai para a próxima tela com lugar.
 
 Nada disso chega ao iPhone.
 
@@ -134,14 +134,16 @@ O iPhone não aplica as telas ao pé da letra. O núcleo conhece esses casos par
 
 - **Apps que estavam só na Biblioteca de Apps voltam.** Toda gravação os põe no fim da última tela. `Snapshot::only_in_library()` diz antes quais são, e `came_back` diz depois quais voltaram. Apps do próprio iOS também podem voltar, sem que dê para saber quais.
 - **Widgets mudam de lugar.** Se os ícones ficaram na ordem pedida, a tela entra em `adjusted`, que não é uma diferença.
-- **Widgets perdem escolhas**, como a cidade da previsão do tempo. Eles entram em `reset`, para a pessoa escolher de novo.
+- **Um widget pode voltar ao padrão** e esquecer o que a pessoa escolheu, como a cidade da previsão do tempo. `crates/device` devolve a escolha no campo onde o iPhone a procura, e desde então nenhuma gravação em um iPhone real a perdeu. Se ainda assim algum voltar ao padrão, ele entra em `reset`, para a pessoa escolher de novo.
 - **Identificadores são renovados.** Um item é reconhecido primeiro pelo identificador e depois pelo que ele é (`signature()`). O que pode ser trocado entre si, como dois widgets iguais, é ligado na ordem que foi pedida.
 - **Pastas não têm identificador que dure.** De uma leitura para outra, a pasta é reconhecida pelo conteúdo e, na falta dele, pelo nome.
-- **Espaços vazios se fecham.** A leitura não mostra os buracos entre os ícones, então nem o desenho nem a cópia os guardam.
+- **Espaços vazios se fecham.** A leitura não mostra os buracos entre os ícones, então nem o desenho nem a cópia os guardam. O núcleo só percebe um buraco quando ele empurra um widget para baixo.
 
 ## Restaurar uma cópia
 
 Restaurar não é um caminho à parte. `carry::carry_over()` refaz o layout da cópia com os itens que o iPhone tem hoje: o que já saiu fica de fora (`gone`), e o que é novo (`added`) vai para o fim, a não ser um widget, que fica na tela onde está. O resultado vira um passo do desenho e segue a mesma revisão e a mesma gravação.
+
+Uma cópia pode ser igual às telas de agora, menos por um espaço vazio que a pessoa deixou no iPhone. Como ela pediu aquelas telas, fechar o espaço conta como mudança (`Draft::ask_for`), e a cópia pode ser gravada. Em uma mudança comum isso não conta, para o Griddo não propor uma gravação que ninguém pediu.
 
 O formato e o lugar dos arquivos estão em [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
@@ -176,12 +178,12 @@ O que é enviado, os provedores e as chaves estão em [INTEGRATIONS.md](INTEGRAT
 
 A interface está em `apps/desktop/src`, em React e TypeScript.
 
-- **Estado.** Um só estado em zustand (`state/store.ts`). As funções de `state/` fazem os pedidos e mudam o estado, e os componentes leem dele com `useApp`. As mudanças do desenho vão em fila, na ordem em que a pessoa as fez.
+- **Estado.** Um estado em zustand (`state/store.ts`), com os ícones em outro à parte (`state/icons.ts`). As funções de `state/` fazem os pedidos e mudam o estado, e os componentes leem dele com `useApp`. As mudanças do desenho vão em fila, na ordem em que a pessoa as fez.
 - **Duas pontes.** `service/bridge.ts` define como se fala com o serviço. `service/tauri.ts` fala com a janela e `service/browser.ts` fala com o `dev-server`. O resto da interface não sabe qual está em uso.
 - **Nenhum cálculo de layout em TypeScript.** O Rust devolve o layout e a célula de cada item, e o CSS desenha. A interface só traduz a posição do ponteiro em um `Place` (`board/aim.ts`). Com a regra escrita duas vezes, o que se vê e o que se grava poderiam divergir.
 - **Tipos gerados.** `src/bindings` sai dos tipos do Rust, pela biblioteca `ts-rs`. Ninguém edita essa pasta: `scripts/check-bindings.sh` a refaz e falha se ela estava velha.
 - **Textos.** `i18n/pt-BR.json` e `i18n/en-US.json` têm as mesmas chaves. Um `code` de falha vira a chave `fail.<code>`, e um teste confere se todo código do Rust tem texto.
-- **Estilos.** CSS comum em `styles/`: `tokens.css` tem cores, medidas e movimento, `app.css` tem o desenho e `griddo.css` tem o que só o programa precisa. Claro e escuro saem do mesmo token, com `light-dark()`.
+- **Estilos.** CSS comum em `styles/`: `tokens.css` tem cores, medidas e movimento, `app.css` tem a aparência das peças, `griddo.css` tem o que só o programa precisa e `font.css` tem a letra. Claro e escuro saem do mesmo token, com `light-dark()`.
 
 As cores têm significado:
 

@@ -9,7 +9,8 @@ Para contar uma falha de segurança, vá direto a [Como relatar uma falha](#como
 | Dado | Para que serve | Onde fica | Até quando |
 |---|---|---|---|
 | Nome, modelo e versão do iPhone | Mostrar qual aparelho está no cabo | Memória e ficha de cada cópia | A pessoa apagar a cópia |
-| Identificador do iPhone (UDID) | Conferir que é o mesmo aparelho e separar as cópias | Memória. No disco, só um resumo, no nome da pasta das cópias | A pessoa apagar a pasta |
+| Identificador do iPhone (UDID) | Conferir que é o mesmo aparelho e separar as cópias | Memória. Na pasta do Griddo, só um resumo, no nome da pasta das cópias. O serviço USB do sistema guarda o identificador inteiro, no registro de confiança | A pessoa apagar a pasta e desfazer a confiança |
+| Chaves de pareamento, criadas no primeiro "Confiar neste computador?" | Provar ao iPhone que ele confia neste computador | Registro de confiança, no serviço USB do sistema | A pessoa desfazer a confiança |
 | Bateria, espaço e se a tela está bloqueada | Mostrar o estado do aparelho | Memória | Fechar o programa |
 | Telas, pastas e widgets | Organizar, comparar e restaurar | Memória e cópias | A pessoa apagar a cópia |
 | Apps instalados, versões, tamanhos e gênero | Sugerir limpeza e assuntos | Memória | Fechar o programa |
@@ -33,16 +34,16 @@ Nada é enviado sem um clique: "Montar sugestão" ou "Ler", na leitura dos print
 
 | Pedido | O que vai |
 |---|---|
-| Sugestão das telas | Nome, tipo e assunto de cada item, como as telas estão, os limites do aparelho, os itens mais usados e o texto da pessoa |
+| Sugestão das telas | Nome, tipo e assunto de cada item, os nomes das pastas, como as telas estão, os limites do aparelho, as escolhas de como organizar, os itens da barra, os de todo dia e os do trabalho, e o que a pessoa escreveu no pedido e em "Com o que você trabalha?" |
 | Leitura dos prints | Os prints, os nomes dos apps instalados e a data de hoje |
 
-Nunca vão os identificadores dos apps (`bundle id`), as datas de último uso já lidas, o UDID, o nome do iPhone, a conta Apple nem o retrato da primeira tela. Um print mostra o que a pessoa fotografou: datas, tamanhos e o que mais estiver na imagem.
+Nunca vão os identificadores dos apps (`bundle id`), as datas de último uso já lidas, o UDID, o nome do iPhone, a conta Apple nem o retrato da primeira tela. Quando o iPhone não informa o nome de um app, vai no lugar só o fim do identificador, como `tradutor` em `com.example.tradutor`. Um print mostra o que a pessoa fotografou: datas, tamanhos e o que mais estiver na imagem.
 
-Antes de pedir uma sugestão, "O que é enviado?" e depois "Ler o texto inteiro" mostram o pedido completo, sem enviar nada. Na leitura dos prints não há essa prévia, mas a tela avisa que os nomes dos apps vão junto. Os prints são redesenhados antes de sair, no máximo do tamanho escolhido nos ajustes, o que também tira os metadados da imagem.
+Antes de pedir uma sugestão, "O que é enviado?" e depois "Ler o texto inteiro" mostram as instruções e tudo o que vai sobre o iPhone, sem enviar nada. Só ficam de fora os detalhes técnicos do pedido, como o formato da resposta e o sistema operacional. Na leitura dos prints não há essa prévia, mas a tela avisa que os nomes dos apps vão junto. Os prints são redesenhados antes de sair, no máximo do tamanho escolhido nos ajustes, o que também tira os metadados da imagem.
 
 O provedor pode guardar o que recebe, pelas regras dele. O modelo inicial do Claude exige retenção de 30 dias. Para nada sair do computador, use as regras simples ou um modelo local. Os provedores e os endereços estão em [INTEGRATIONS.md](INTEGRATIONS.md#provedores-de-ia).
 
-A resposta da IA só muda o desenho na tela do computador. Ela não grava nem remove nada.
+A resposta da IA só muda o desenho na tela do computador ou traz datas de último uso, que a pessoa confere antes de o Griddo usá-las na limpeza. Ela não grava nem remove nada.
 
 ## Chaves de IA
 
@@ -59,7 +60,7 @@ O log ajuda a entender um erro. São no máximo dois arquivos de até 1 MB, o at
 | Tem | Não tem |
 |---|---|
 | Versão do Griddo e sistema | Identificador ou nome do iPhone |
-| Nome dos pedidos que falharam | Nomes de apps |
+| Nome dos pedidos que falharam e a hora em que a busca por iPhones deu um resultado diferente | Nomes de apps |
 | Códigos de erro e avisos | Chaves e conteúdo das telas |
 
 Só as partes do próprio Griddo escrevem mensagens comuns. As bibliotecas escrevem apenas avisos e erros, porque a `idevice` põe as chaves de pareamento nos registros de `debug`. O teste `apps/desktop/src-tauri/tests/logs.rs` confere essa regra.
@@ -77,7 +78,7 @@ Só as partes do próprio Griddo escrevem mensagens comuns. As bibliotecas escre
 **Remoção.** Remover um app apaga os dados dele, e não há volta. Por isso:
 
 - só entram apps que a pessoa instalou, nunca os do iOS;
-- bancos, senhas, documentos, saúde, mensagens, fotos, vídeos e notas nunca são sugeridos, e essa proteção não pode ser desligada. A pessoa ainda pode incluir um deles por conta própria, depois de um aviso;
+- apps de banco, senha, documento, saúde, mensagem, foto, vídeo e nota nunca são sugeridos, e essa proteção não pode ser desligada. O Griddo os reconhece pelo identificador, pelo nome ou pelo gênero na App Store. Um app que ele não reconhece pode aparecer na lista, por isso a pessoa confere cada um. Ela também pode proteger outros nos ajustes, ou incluir um protegido por conta própria, depois de um aviso;
 - a lista aprovada vale uma vez, e uma cópia das telas é guardada antes;
 - os apps saem um por vez. Se o iPhone recusa um, os outros seguem. Qualquer outro erro para tudo;
 - no fim, a lista de apps é lida de novo. O que não pôde ser confirmado aparece como desconhecido.
@@ -92,7 +93,7 @@ A cópia guarda as telas, não os apps nem os dados deles. A remoção só foi t
 
 **Servidor de desenvolvimento.** Ele só conhece iPhones simulados e, no uso comum, só atende este computador. Também recusa pedidos em que o `Host` não é `localhost` nem um endereço numérico. Sem isso, um site aberto no navegador poderia alcançá-lo por um nome que aponta para o computador (DNS rebinding).
 
-**Dependências.** `cargo audit` e `npm audit` rodam toda semana. Duas falhas conhecidas são aceitas em `.cargo/audit.toml`. As duas vêm da `idevice`, a biblioteca que fala com o iPhone:
+**Dependências.** `cargo audit` e `npm audit` rodam toda semana. Dois avisos conhecidos são aceitos em `.cargo/audit.toml`: uma falha ainda sem correção e uma biblioteca sem manutenção. Os dois vêm da `idevice`, a biblioteca que fala com o iPhone:
 
 | Aviso | O que é | Por que é aceito |
 |---|---|---|
@@ -107,9 +108,14 @@ A LGPD dá à pessoa o direito de ver, corrigir, levar e apagar os próprios dad
 
 Para apagar tudo:
 
-1. Em "Ajustes", use "Remover chave" em cada provedor. O botão remove a chave do endereço atual. Se você usou "Outro endereço" com mais de um, apague as outras no cofre de senhas, onde o serviço se chama `Griddo`. Desinstalar o programa não apaga as chaves.
+1. Em "Ajustes", use "Remover chave" em cada provedor. O botão remove a chave do endereço atual. Se você usou "Outro endereço" com mais de um, apague as outras no cofre de senhas:
+   - **Windows:** o nome da entrada termina em `.Griddo`, como `ai:other@https://ia.example.com.Griddo`.
+   - **macOS:** procure o serviço `Griddo`.
+   - **Linux:** ela costuma aparecer como `keyring:ai:other@https://ia.example.com@Griddo`.
+
+   Desinstalar o programa não apaga as chaves.
 2. Feche o Griddo e apague as [pastas de dados e de log](DEPLOYMENT.md#pastas-e-arquivos). As cópias das telas vão junto.
-3. Se quiser, desfaça a confiança entre o iPhone e o computador. Esse registro é do serviço da Apple, e o app da Apple usa o mesmo: sem ele, o iPhone volta a perguntar "Confiar neste computador?" também para esse app. O Griddo não o apaga.
+3. Se quiser, desfaça a confiança entre o iPhone e o computador. Esse registro é do serviço USB do sistema. No Windows e no macOS, esse serviço é o da Apple, e o app dela usa o mesmo registro: sem ele, o iPhone volta a perguntar "Confiar neste computador?" também para esse app. O Griddo não o apaga.
 
 ## Como relatar uma falha
 

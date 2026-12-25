@@ -10,7 +10,7 @@ O Griddo organiza as telas de um iPhone pelo cabo USB. Ele mexe em um aparelho r
 - As proteções da limpeza (`crates/core/data/protected.json`) não têm como ser desligadas. Um app protegido só sai se a pessoa o escolher depois do aviso.
 - A IA só sugere. A resposta dela passa por `repair()` e pela revisão da pessoa.
 - Nada de um iPhone real entra no repositório: telas, cópias, listas de apps, quantidades, identificadores. Exemplos são inventados.
-- Nunca escreva no log chaves, o identificador do iPhone (UDID), nomes de apps ou o `detail` de uma falha. O limite `warn` para bibliotecas de fora em `src-tauri/src/logs.rs` fica: em `debug`, a `idevice` escreve chaves.
+- Nunca escreva no log chaves, o identificador do iPhone (UDID), nomes de apps ou o `detail` de uma falha. O limite `warn` para bibliotecas de fora em `apps/desktop/src-tauri/src/logs.rs` fica: em `debug`, a `idevice` escreve chaves.
 
 ## Comandos
 
@@ -24,7 +24,7 @@ cargo fmt --all --check                              # só confere
 bash scripts/check-bindings.sh                       # refaz src/bindings e falha se estava velho
 node scripts/check-versions.mjs                      # a versão é a mais nova do registro de mudanças
 docker compose up --build                            # interface em http://127.0.0.1:5173, sem Rust nem Node
-docker build --target checks .                       # todas as conferências, como na CI
+docker build --target checks .                       # as conferências da CI que rodam no Linux, sem os instaladores
 ```
 
 Em `apps/desktop` (Node 22.12 ou mais novo, `npm ci` antes):
@@ -34,7 +34,7 @@ npm run typecheck
 npm run lint
 npm test                      # um arquivo: npm test -- src/state/draft.test.ts
 npm run build
-npm run e2e                   # testes no navegador, depois de npm run build e npx playwright install
+npm run e2e                   # testes no navegador, depois de npm run build e npx playwright install. Precisa do Rust e do griddo-dev-server fechado
 ```
 
 Para trabalhar na interface com iPhones simulados, deixe `cargo run -p griddo-dev-server` aberto na raiz e `npm run dev` em `apps/desktop`. Abra http://127.0.0.1:5173.
@@ -48,10 +48,10 @@ A janela real sai de `npm run tauri -- dev`, em `apps/desktop`. Ela usa o iPhone
 | O que | Onde |
 |---|---|
 | Regra sobre telas, limpeza, gravação ou cópias | `crates/core/src` |
-| Assuntos, apps protegidos, provedores de IA | `crates/core/data`, `crates/ai/data` |
+| Assuntos, apps protegidos, nomes dos apps do iOS, provedores de IA | `crates/core/data`, `crates/ai/data` |
 | Conversa com o iPhone | `crates/device/src` |
 | Falhas e hábitos do iPhone, para os testes | `crates/simulator/src` |
-| Textos enviados à IA | `crates/ai/prompts` |
+| Textos enviados à IA | Instruções em `crates/ai/prompts`, o resto em `crates/ai/src/organize.rs` e `usage.rs` |
 | Pedido novo da interface | `request.rs`, `service.rs` ou `ai.rs`, `view.rs`, em `crates/service/src` |
 | Ajuste novo | `crates/service/src/settings.rs`, com limites, e `apps/desktop/src/steps/settings.tsx` |
 | Estado e ações da interface | `apps/desktop/src/state` |
@@ -70,7 +70,7 @@ A janela real sai de `npm run tauri -- dev`, em `apps/desktop`. Ela usa o iPhone
 - **Nada fixo no código que possa ser escolha da pessoa.** Um limite, um prazo ou um endereço é um ajuste, com valor inicial, limites e lugar na interface.
 - **Teste primeiro.** Escreva o teste que falha e depois o código. Um hábito novo do iPhone vira antes uma falha (`Fault`) do simulador.
 - **Layout só no Rust.** A interface desenha o que recebe e não calcula onde as coisas cabem.
-- **Cores.** Laranja só para o cabo. Botão vermelho só para o que não tem volta. Cores e medidas vêm de `styles/tokens.css`.
+- **Cores.** Laranja só para o cabo. Botão vermelho só para o que não tem volta. Cores e medidas vêm de `apps/desktop/src/styles/tokens.css`.
 
 ## Pronto quer dizer
 

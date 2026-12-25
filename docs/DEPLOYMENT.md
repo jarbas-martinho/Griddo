@@ -20,7 +20,12 @@ Ainda não há uma versão publicada. Quando houver, os instaladores ficam na [p
 
 O `.exe` instala só para a conta atual. O programa para Linux é montado no Ubuntu 22.04 e não abre em sistemas com uma `glibc` mais antiga que a dele.
 
-**O que já foi testado.** Com um iPhone real, no iOS 27.3 e no Windows 11: encontrar, ler, gravar e restaurar as telas. A remoção de apps e o primeiro "Confiar neste computador?" só foram testados no iPhone simulado. A janela foi aberta no Linux, com o iPhone simulado. Ainda ninguém a abriu no Windows nem no macOS.
+**O que já foi testado:**
+
+- Com um iPhone real, no iOS 27.3 e no Windows 11, sem a janela do programa: encontrar, ler, gravar e restaurar as telas.
+- Só no iPhone simulado: a remoção de apps e o primeiro "Confiar neste computador?".
+- A janela, com o iPhone simulado: usada só no Linux.
+- O programa instalado, sem iPhone: abre no Windows Server 2025, no Ubuntu 22.04 e no macOS 26, em computadores do GitHub. O instalador para Intel foi aberto em um Mac com Apple Silicon, pela Rosetta.
 
 ### Instaladores sem assinatura
 
@@ -58,7 +63,7 @@ A pasta de dados guarda os ajustes (`settings.json`) e as cópias das telas (`ba
 |---|---|
 | `docker compose up --build` | Abre a interface em `http://127.0.0.1:5173` |
 | `docker compose up --build --watch` | O mesmo, e refaz as imagens quando muda algo fora de `src` |
-| `docker build --target checks .` | Faz todas as conferências, inclusive os testes no navegador |
+| `docker build --target checks .` | Faz as conferências que rodam no Linux, inclusive os testes no navegador |
 
 Uma mudança em `apps/desktop/src` aparece na hora. O programa que as pessoas instalam não roda no Docker, porque precisa da janela e do cabo.
 
@@ -73,7 +78,7 @@ Instale:
 - **O que o Tauri pede em cada sistema**, na [lista oficial](https://v2.tauri.app/start/prerequisites/). No Ubuntu:
 
 ```text
-sudo apt-get install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+sudo apt-get install build-essential libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
 ```
 
 No Windows sem o NASM, defina `AWS_LC_SYS_PREBUILT_NASM=1` antes de compilar. A biblioteca que cifra a conversa com a IA (`aws-lc-sys`) tem partes em assembly, e a variável manda usar as que já vêm prontas.
@@ -99,7 +104,7 @@ npm run dev
 
 A interface abre em `http://127.0.0.1:5173`. O endereço aceita `?desk=NOME`: cada nome é um computador à parte, com iPhones e ajustes próprios.
 
-Para abrir a janela de verdade, rode os comandos abaixo em `apps/desktop`. Ela alcança o iPhone que estiver no cabo e usa a mesma pasta de dados do programa instalado, com os ajustes e as cópias de quem já o usa.
+Para abrir a janela de verdade, feche o programa instalado, porque só uma cópia do Griddo roda por vez, e use os comandos abaixo em `apps/desktop`. A janela alcança o iPhone que estiver no cabo e usa a mesma pasta de dados do programa instalado, com os ajustes e as cópias de quem já o usa.
 
 | Comando | O que faz |
 |---|---|
@@ -131,9 +136,22 @@ npm run e2e
 
 `check-bindings.sh` compara os tipos da interface com os do Rust. Se eles mudaram, o script deixa os novos no lugar, prontos para o commit. No Windows, rode-o no Git Bash.
 
-Os testes no navegador usam a interface montada por `npm run build`. Eles ligam o servidor de desenvolvimento sozinhos ou aproveitam um que já esteja no mesmo endereço.
-
 Nenhum desses testes precisa de um iPhone. O que lê um aparelho real está em [crates/device/README.md](../crates/device/README.md#testes).
+
+### Testes no navegador
+
+Os testes de `apps/desktop/e2e` percorrem a interface com o serviço de verdade e iPhones simulados. Eles rodam em dois motores: o Chromium, que é o da janela no Windows, e o WebKit, que é o dela no Linux e no macOS. Cada teste usa uma [mesa](API.md#mesas) só dele.
+
+| Comando, em `apps/desktop` | O que faz |
+|---|---|
+| `npm run e2e` | Roda todos, nos dois motores |
+| `npm run e2e -- --project=webkit e2e/board.spec.ts` | Roda um arquivo, em um motor |
+| `npm run e2e -- -g "parte do nome"` | Roda os testes com essas palavras no nome |
+| `npx playwright show-report` | Abre o relatório da última execução |
+
+- **Antes, rode `npm run build`.** Os testes usam a interface montada em `dist`, não os arquivos de `src`.
+- **Eles precisam do Rust**, porque ligam o servidor de desenvolvimento sozinhos.
+- **Feche antes o `cargo run -p griddo-dev-server` e o Docker Compose**, que usam o mesmo endereço, ou escolha outro com `GRIDDO_DEV_ADDRESS`. Um servidor já ligado só serve se tiver sido aberto com `GRIDDO_DEV_SITE`.
 
 ### Variáveis de ambiente
 
@@ -162,11 +180,11 @@ As rotinas estão em `.github/workflows`.
 | `ci.yml`, `rust` | Pull request e `main` | O Rust compila e passa nos testes no Windows, no Linux e no macOS, e os tipos da interface estão em dia |
 | `ci.yml`, `interface` | Pull request e `main` | As versões combinam, e a interface passa nos testes e é montada |
 | `ci.yml`, `browser` | Pull request e `main` | A interface funciona no Chromium e no WebKit, com o serviço de verdade e iPhones simulados |
-| `ci.yml`, `installers` | Pull request e `main` | Os instaladores são montados nos três sistemas |
+| `ci.yml`, `installers` | Pull request e `main` | Os instaladores são montados nos três sistemas, e o programa instalado abre em cada um, sem iPhone |
 | `release.yml` | Tag `v*` | A tag combina com a versão. Cria o rascunho com os instaladores |
 | `audit.yml` | Toda segunda-feira, ou à mão | Nenhuma dependência tem falha conhecida fora das [exceções](SECURITY.md#o-que-protege-o-programa) |
 
-Os instaladores de cada pull request ficam disponíveis por 7 dias na página da execução. Montar um instalador não prova que ele abre: isso só se vê instalando.
+Os instaladores de cada pull request ficam disponíveis por 7 dias na página da execução, junto com uma imagem da tela e o log de cada programa aberto. A rotina instala e abre o `.deb`, o `.AppImage`, os dois `.dmg`, o `.exe` e o `.msi` em inglês. O `.rpm` e o `.msi` em português só são montados. No Linux e no macOS, ela também confere se a pasta das cópias está fechada para as outras contas do computador.
 
 **Limite conhecido.** O instalador do Linux usa `ubuntu-22.04`, o sistema mais antigo que o GitHub oferece, para abrir em mais distribuições. O GitHub o retira em abril de 2027. Depois disso, o lugar dele é do `ubuntu-24.04`, e sistemas com a `glibc` mais antiga que a dele deixam de ser atendidos.
 

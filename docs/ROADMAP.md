@@ -1,6 +1,6 @@
 # Planejamento
 
-O estado de cada parte em 24 de dezembro de 2026, o que falta para a primeira versão publicada e o que pode vir depois. O que já mudou está em [CHANGELOG.md](CHANGELOG.md).
+O estado de cada parte em 25 de dezembro de 2026, o que falta para a primeira versão publicada e o que pode vir depois. O que já mudou está em [CHANGELOG.md](CHANGELOG.md).
 
 ## Estado por parte
 
@@ -12,8 +12,8 @@ O estado de cada parte em 24 de dezembro de 2026, o que falta para a primeira ve
 | IA (`crates/ai`) | Cinco provedores e qualquer outro que fale o mesmo protocolo, testados contra servidores que os imitam | Uma conversa de verdade com cada provedor |
 | Serviço (`crates/service`) | Pronta | |
 | Interface (`apps/desktop/src`) | As seis etapas, as cópias, os ajustes e a ajuda, em dois idiomas | |
-| Janela (`apps/desktop/src-tauri`) | Compila e passa nos testes nos três sistemas. Foi usada no Linux | Uso por uma pessoa no Windows e no macOS |
-| Instaladores | Montados no GitHub para Windows, Linux e macOS (Intel e Apple) | Assinatura |
+| Janela (`apps/desktop/src-tauri`) | Passa nos testes nos três sistemas. Foi usada no Linux, com o iPhone simulado | Uso por uma pessoa no Windows e no macOS, e com um iPhone real |
+| Instaladores | Montados no GitHub para Windows, Linux e macOS (Intel e Apple). O programa instalado abre em cada um, sem iPhone | Assinatura |
 
 ## Antes da primeira versão publicada
 
@@ -21,7 +21,7 @@ O estado de cada parte em 24 de dezembro de 2026, o que falta para a primeira ve
 2. Conversar com cada provedor de IA usando uma chave de verdade.
 3. Remover um app em um iPhone de testes, com apps que ninguém usa.
 4. Fazer o primeiro "Confiar neste computador?" pelo próprio Griddo, em um iPhone que ainda não confia no computador.
-5. Instalar e usar o programa em cada sistema.
+5. Usar o programa instalado em cada sistema, com um iPhone.
 6. Decidir se a primeira versão sai assinada. Sem assinatura, o Windows e o macOS avisam que a origem é desconhecida.
 
 ## Depois
@@ -31,7 +31,7 @@ O estado de cada parte em 24 de dezembro de 2026, o que falta para a primeira ve
 - **Pegar os prints pelo cabo**, sem passar os arquivos à mão.
 - **Comparar um print depois de gravar.** Hoje o programa mostra a primeira tela como o iPhone a desenha.
 - **Trazer de volta a escolha de um widget**, como a cidade da previsão do tempo, a partir de uma cópia.
-- **Criar widgets ao gravar.** O iPhone aceita, mas o caminho ainda precisa ser provado.
+- **Criar widgets ao gravar.** O iPhone aceita, e isso já foi visto com um widget e com uma pilha. Falta o caminho na interface.
 - **Escolher a pasta das cópias.**
 - **Esquecer as chaves de IA de endereços antigos** em um só lugar. Hoje elas saem pelo cofre de senhas do sistema.
 - **Barra de título própria**, com o desenho do programa.
@@ -40,5 +40,5 @@ O estado de cada parte em 24 de dezembro de 2026, o que falta para a primeira ve
 
 - O iPhone não diz ao computador quando um app foi usado, e não mostra os espaços vazios entre os ícones.
 - Ao gravar, o iPhone põe no fim da última tela os apps que estavam só na Biblioteca de Apps. O programa avisa antes quais são.
-- Gravar pode apagar a escolha feita em alguns widgets. O programa avisa antes e mostra depois quais foram.
-- Duas falhas conhecidas da biblioteca que fala com o iPhone ainda não têm correção. Elas estão explicadas em [SECURITY.md](SECURITY.md#o-que-protege-o-programa).
+- Um widget pode voltar ao padrão ao gravar, sem a cidade ou a lista que a pessoa escolheu nele. O programa devolve a escolha junto com as telas, e desde então isso não foi mais visto em um iPhone real. Mesmo assim ele avisa antes e mostra depois se algum voltou.
+- A biblioteca que fala com o iPhone traz uma falha conhecida, ainda sem correção, e uma dependência sem manutenção. As duas estão explicadas em [SECURITY.md](SECURITY.md#o-que-protege-o-programa).

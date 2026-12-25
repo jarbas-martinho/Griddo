@@ -1,6 +1,6 @@
 # Interfaces internas
 
-A tela do Griddo fala com o Rust por pedidos em JSON. O mesmo pedido serve na janela do app e no navegador, com iPhones simulados. Não existe API pública: estes formatos mudam junto com o app.
+A interface do Griddo fala com o Rust por pedidos em JSON. O mesmo pedido serve na janela do programa e no navegador, com iPhones simulados. Não existe API pública: estes formatos mudam junto com o programa.
 
 - [Como um pedido viaja](#como-um-pedido-viaja)
 - [Pedidos](#pedidos)
@@ -26,7 +26,7 @@ A resposta é o valor da tabela abaixo, sem envelope. Uma falha traz `code` e `d
 { "code": "edit.unknownScreen", "detail": "there is no screen 9" }
 ```
 
-`code` é estável e escolhe o texto que a pessoa lê. `detail` é técnico, em inglês, e pode citar apps e pastas: ele pode aparecer na tela, mas nunca vai para o log.
+`code` é estável e escolhe o texto que a pessoa lê. `detail` é técnico, em inglês, e pode citar apps e pastas: nunca vai para o log, e hoje a interface também não o mostra.
 
 Os pedidos são declarados em um só lugar, a macro `requests!` em `crates/service/src/request.rs`. Cada linha liga um pedido a um método de `Service` e ao tipo da resposta. Os tipos TypeScript em `apps/desktop/src/bindings` são gerados a partir dos tipos em Rust. `Request.ts` tem os pedidos e `Replies.ts` tem a resposta de cada um.
 
@@ -49,7 +49,7 @@ Os campos de cada tipo estão em `apps/desktop/src/bindings`, com comentários. 
 | `firstScreen` | | `string \| null` | Retrato da primeira tela como o iPhone a desenha agora |
 | `condition` | | `Condition` | Bateria, espaço total e espaço vazio neste momento |
 
-`Home` é tudo o que a tela precisa para começar: o aparelho, os limites da grade, os itens, os apps que estão só na Biblioteca de Apps, as telas de agora, o rascunho e a cópia. `copy` vem `null` quando a cópia não pôde ser guardada.
+`Home` é tudo o que a interface precisa para começar: o aparelho, os limites da grade, os itens, os apps que estão só na Biblioteca de Apps, as telas de agora, o rascunho e a cópia. `copy` vem `null` quando a cópia não pôde ser guardada.
 
 ### Rascunho
 
@@ -118,13 +118,13 @@ O resultado de uma gravação vem em `outcome`:
 
 O iPhone não informa ao computador quando um app foi usado. Por isso `uses` vem da pessoa: cada `bundleId` leva `{ "type": "on", "date": "2026-01-31" }`, `{ "type": "never" }` ou `null`, que esquece a informação.
 
-`measureData` é lento. Peça poucos apps por vez: a tela pede oito. Quem não tem medida fica fora da resposta.
+`measureData` é lento. Peça poucos apps por vez: a interface pede oito. Quem não tem medida fica fora da resposta.
 
-Um app protegido só entra na lista de `planRemoval` quando também está em `warned`. É assim que a tela afirma que a pessoa leu o motivo da proteção.
+Um app protegido só entra na lista de `planRemoval` quando também está em `warned`. É assim que a interface afirma que a pessoa leu o motivo da proteção.
 
-`Removed.apps` diz o destino de cada app em `fate`: `removed`, `stillThere`, `notTried` ou `unknown`. O último quer dizer que a remoção pode ter chegado e não foi possível confirmar. `stoppedBy` traz o código da falha que interrompeu o trabalho.
+`Removed.apps` diz o destino de cada app em `fate.type`: `removed`, `stillThere`, `notTried` ou `unknown`. O último quer dizer que a remoção pode ter chegado e não foi possível confirmar. Em `stillThere`, `fate.code` traz o código da recusa ou `null`. `stoppedBy` traz o código da falha que interrompeu o trabalho.
 
-### App e ajustes
+### Programa e ajustes
 
 | Pedido | Parâmetros | Responde | O que faz |
 |---|---|---|---|
@@ -148,9 +148,9 @@ Um app protegido só entra na lista de `planRemoval` quando também está em `wa
 | `aiReadUsage` | `files` | `UsageReading` | Pede à IA o último uso dos apps em imagens da tela de armazenamento |
 | `aiCancel` | | `null` | Desiste do que a IA está fazendo |
 
-Provedor, modelo e endereço são ajustes: mudam por `saveSettings`. A chave não é, e nenhum pedido a devolve. Com `keep: false` ela vale até o app fechar.
+Provedor, modelo e endereço são ajustes: mudam por `saveSettings`. A chave não é, e nenhum pedido a devolve. Ela vale para o provedor no endereço em uso: outro endereço começa sem chave, e `forgetAiKey` só apaga a do endereço de agora. Com `keep: false`, ela vale até o Griddo fechar, e a que estava no cofre de senhas é apagada.
 
-`aiReadUsage` só devolve a leitura. Ela passa a valer quando a pessoa confere e a tela envia `setLastUses`. Junto com as imagens vão os nomes dos apps instalados.
+`aiReadUsage` só devolve a leitura. Ela passa a valer quando a pessoa confere e a interface envia `setLastUses`. Junto com as imagens vão os nomes dos apps instalados.
 
 ## Regras para quem chama
 
@@ -161,14 +161,14 @@ Gravar e remover exigem duas chamadas. A primeira (`propose` ou `planRemoval`) d
 | Acontecimento | Proposta de gravação | Lista de remoção |
 |---|---|---|
 | Uma mudança no rascunho | Cai | Continua |
-| `connect`, `startDemo`, `refresh` ou `disconnect` | Cai | Cai |
+| `connect`, `startDemo`, `refresh`, `disconnect` ou o fim de um `remove` | Cai | Cai |
 | `saveSettings` | Continua | Cai, porque um app pode ter virado protegido |
 | Um pedido igual mais novo (`propose` ou `planRemoval`) | É trocada | É trocada |
 | Usar uma vez | Cai, menos quando a gravação é recusada | Cai sempre |
 
-Uma gravação recusada, como a que encontra a tela bloqueada, não derruba a proposta: o mesmo sim vale outra vez. Depois de um `refresh` é preciso chamar `propose` de novo. Se nada mudou, a `fingerprint` é a mesma, e a tela pode repetir a gravação sem outra pergunta.
+Uma gravação recusada, como a que encontra a tela bloqueada, não derruba a proposta: o mesmo sim vale outra vez. Depois de um `refresh` é preciso chamar `propose` de novo. Se nada mudou, a `fingerprint` é a mesma, e a interface pode tentar outra vez uma gravação que não chegou a ser enviada, sem outra pergunta.
 
-Uma gravação ou uma remoção nunca é reenviada pelo serviço. Em `write.unconfirmed` o desenho pode já estar no iPhone: leia de novo e mostre o que encontrou. Gravar outra vez pede um novo sim.
+Uma gravação ou uma remoção nunca é reenviada pelo serviço. Em `write.unconfirmed` o desenho pode já estar no iPhone, e a proposta cai: leia de novo, chame `propose` e mostre o que encontrou. Gravar outra vez pede um novo sim. O serviço não sabe se ele houve, então cabe a quem chama perguntar.
 
 ### Uma mudança por vez
 
@@ -177,7 +177,7 @@ Os pedidos que usam o rascunho ou as telas lidas esperam uns pelos outros. Duran
 - **respondem:** `devices`, `icon`, `firstScreen`, `condition`, `about`, `settings`, `ai`, `setAiKey`, `forgetAiKey`, `testAiKey`, `aiModels`, `aiCancel` e `stopRemoval`;
 - **esperam o fim:** todos os outros, inclusive `connect` e `disconnect`. `saveSettings` grava o arquivo na hora, e a resposta dele espera.
 
-Os que vão ao iPhone ainda esperam a vez no cabo, que atende um pedido por serviço. Por isso a tela pede no máximo quatro ícones ao mesmo tempo.
+Os que vão ao iPhone ainda esperam a vez no cabo, que atende um pedido por serviço. Por isso a interface pede no máximo quatro ícones ao mesmo tempo.
 
 A espera pela IA e a medição dos dados não travam o rascunho. Se a pessoa mudar algo enquanto a IA pensa, a sugestão é montada com os itens que o iPhone tem no fim. Se outro iPhone for aberto nesse meio-tempo, a sugestão é descartada com `ai.cancelled`.
 
@@ -214,7 +214,7 @@ Arquivos vão para o Rust como base64 puro, sem o prefixo `data:`. `aiReadUsage`
 { "type": "removal", "step": { "type": "removing", "number": 2, "total": 5, "name": "Lanterna Pro" } }
 ```
 
-Não há aviso de fim: quem diz que acabou é a resposta do pedido. Uma tela muito atrasada perde os avisos mais antigos, então não guarde estado a partir deles.
+Não há aviso de fim: quem diz que acabou é a resposta do pedido. Uma interface que se atrasa perde os avisos mais antigos, então não guarde estado a partir deles.
 
 ## Falhas
 
@@ -376,7 +376,7 @@ O corpo aceita quatro campos. O que ele não diz fica como estava.
 - `connected`: `false` tira o cabo e `true` põe de volta.
 - `readiness`: `ready`, `locked` ou `needsTrust`. É o que aparece ao procurar iPhones e o que impede de abrir.
 - `delayMs`: quanto cada resposta demora, em milissegundos. No começo, vale `GRIDDO_DEV_DELAY_MS`.
-- `faults`: os defeitos a imitar daqui em diante. A lista nova toma o lugar da anterior, e `[]` conserta tudo.
+- `faults`: os defeitos a imitar daqui em diante. A lista nova toma o lugar da anterior, e `[]` tira todos. O cabo que um defeito tirou só volta com `connected: true`.
 
 | Defeito | O que imita |
 |---|---|

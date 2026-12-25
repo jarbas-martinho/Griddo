@@ -22,7 +22,7 @@ Pelo serviço, o Griddo usa estas partes do iPhone:
 | `springboardservices` | Ler e gravar as telas, ler os ícones e o retrato da primeira tela |
 | `installation_proxy` | Listar os apps, medir os dados deles e remover um app |
 
-O registro de confiança é do serviço da Apple, e o app da Apple usa o mesmo. Por isso um computador em que o iPhone já confia não pergunta de novo.
+O registro de confiança é do serviço USB do sistema. No Windows e no macOS, esse serviço é o da Apple, e o app dela usa o mesmo registro. Por isso um computador em que o iPhone já confia não pergunta de novo.
 
 Quem implementa a conversa é `crates/device`, sobre a biblioteca `idevice`. O comportamento do iPhone, os tempos medidos e os limites conhecidos estão em [crates/device/README.md](../crates/device/README.md).
 
@@ -49,7 +49,15 @@ Os dois usos da IA são sugerir as telas (`crates/ai/src/organize.rs`) e ler os 
 
 **Claude.** Usa a biblioteca oficial, `anthropic`. Antes de cada pedido, o Griddo pergunta à API o que o modelo sabe fazer: ver imagens, seguir um formato e aceitar um nível de esforço. A troca em caso de recusa (`fallbacks`) fica ligada nos modelos que a oferecem: se um modelo se nega a responder, a própria API tenta outro. O modelo inicial exige que a conta permita guardar dados por 30 dias. Em uma conta sem retenção, escolha outro modelo.
 
-**Os demais.** O pedido é um `POST` em `{endereço}/chat/completions`, com o formato em `response_format`. Se o servidor não conhece esse campo, o Griddo pede mais uma vez, com o formato escrito nas instruções. Os ajustes "Quanto a IA pensa" e "Tamanho máximo" não vão nesse protocolo, só no do Claude. Por isso a tela de ajustes só os mostra quando o provedor é ele.
+**Os demais.** O pedido é um `POST` em `{endereço}/chat/completions`, com três campos que nem todo servidor ou modelo aceita:
+
+| Campo | O que leva | Se for recusado |
+|---|---|---|
+| `response_format` | O formato da resposta | O formato vai escrito nas instruções |
+| `reasoning_effort` | O ajuste "Quanto a IA pensa" | Vale o padrão do modelo |
+| `max_completion_tokens` | O ajuste "Tamanho máximo" | Vale o limite do modelo |
+
+Quando a recusa fala de um desses campos, o Griddo pergunta de novo sem ele. São no máximo quatro pedidos, e a espera escolhida nos ajustes vale para todos juntos. Por enquanto, a interface só mostra os dois ajustes quando o provedor é o Claude.
 
 O botão "Testar e salvar" pede a lista de modelos, o que confere a chave sem gerar texto.
 

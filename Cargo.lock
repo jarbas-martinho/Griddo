@@ -1965,6 +1965,7 @@ dependencies = [
  "griddo-device",
  "griddo-simulator",
  "keyring",
+ "keyring-core",
  "plist",
  "pretty_assertions",
  "serde",

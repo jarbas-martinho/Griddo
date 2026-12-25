@@ -52,8 +52,20 @@ pub struct SystemVault;
 
 impl SystemVault {
     fn entry(name: &str) -> Result<keyring::Entry, VaultError> {
-        Ok(keyring::Entry::new(PROGRAM, &format!("ai:{name}"))?)
+        let name = format!("ai:{name}");
+        let entry = keyring::Entry::new(PROGRAM, &name)?;
+        #[cfg(windows)]
+        let entry = on_this_computer(entry, &name)?;
+        Ok(entry)
     }
+}
+
+/// Windows would take the key along to every computer of a company where the person signs in.
+#[cfg(windows)]
+fn on_this_computer(mut entry: keyring::Entry, name: &str) -> Result<keyring::Entry, VaultError> {
+    let modifiers = [("persistence", "local")].into();
+    entry.inner = keyring_core::Entry::new_with_modifiers(PROGRAM, name, &modifiers)?;
+    Ok(entry)
 }
 
 impl Vault for SystemVault {

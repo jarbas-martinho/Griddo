@@ -23,7 +23,7 @@ Para contar uma falha de segurança, vá direto a [Como relatar uma falha](#como
 
 O que fica na memória sobre um iPhone também some quando outro é aberto.
 
-As cópias não são cifradas. Elas têm o nome do iPhone, os apps e os sites das telas e o que foi escolhido em alguns widgets. O Griddo nunca apaga nem substitui nenhuma. No Linux e no macOS, só a conta da pessoa abre a pasta e os arquivos. No Windows, vale a permissão da pasta de dados da conta. A demonstração também deixa cópias ali, de um iPhone inventado. O caminho em cada sistema está em [DEPLOYMENT.md](DEPLOYMENT.md#pastas-e-arquivos).
+As cópias não são cifradas. Elas têm o nome do iPhone, os apps e os sites das telas e o que foi escolhido em alguns widgets. O Griddo nunca apaga nem substitui nenhuma. No Linux e no macOS, só a conta da pessoa abre a pasta e os arquivos. No Windows, vale a permissão da pasta de dados da conta. Em uma empresa, nem a pasta nem a chave de IA vão junto quando a pessoa entra em outro computador. A demonstração também deixa cópias ali, de um iPhone inventado. O caminho em cada sistema está em [DEPLOYMENT.md](DEPLOYMENT.md#pastas-e-arquivos).
 
 O campo `iTunesMetadata`, que o iPhone manda com cada app, traz também dados da conta Apple. O núcleo lê só os números de gênero e descarta o resto na leitura.
 

@@ -40,15 +40,15 @@ Antes de abrir, compare o arquivo com a linha dele em `SHA256SUMS.txt`, que vem 
 
 | Sistema | Dados | Log |
 |---|---|---|
-| Windows | `%APPDATA%\ID` | `%LOCALAPPDATA%\ID\logs` |
+| Windows | `%LOCALAPPDATA%\ID` | `%LOCALAPPDATA%\ID\logs` |
 | Linux | `~/.local/share/ID` | `~/.local/share/ID/logs` |
 | macOS | `~/Library/Application Support/ID` | `~/Library/Logs/ID` |
 
-No Linux, `XDG_DATA_HOME` muda o começo dos dois caminhos. O componente que desenha a janela também guarda arquivos: em `%LOCALAPPDATA%\ID`, no Windows, e na pasta de dados, no Linux.
+No Linux, `XDG_DATA_HOME` muda o começo dos dois caminhos. No Windows e no Linux, o componente que desenha a janela também guarda arquivos na pasta de dados.
 
 A pasta de dados guarda os ajustes (`settings.json`) e as cópias das telas (`backups/`). O conteúdo de cada arquivo está em [DATA_DICTIONARY.md](DATA_DICTIONARY.md#onde-cada-coisa-fica).
 
-**Ao desinstalar no Windows**, o desinstalador do `.exe` oferece "Remover dados do programa". Essa opção apaga as duas pastas da tabela, com todas as cópias das telas. Para guardar as cópias, deixe a opção desmarcada ou copie `backups` antes. As chaves de IA e o registro de confiança não são apagados: veja [como apagar tudo](SECURITY.md#os-direitos-da-pessoa).
+**Ao desinstalar no Windows**, o desinstalador do `.exe` oferece "Remover dados do programa". Essa opção apaga a pasta de dados, com todas as cópias das telas. Para guardar as cópias, deixe a opção desmarcada ou copie `backups` antes. As chaves de IA e o registro de confiança não são apagados: veja [como apagar tudo](SECURITY.md#os-direitos-da-pessoa).
 
 ## Desenvolver
 

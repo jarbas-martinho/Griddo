@@ -8,7 +8,7 @@
 // the screen stays in the second folder, and also goes to the log, small, for who can only read that.
 
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -37,6 +37,7 @@ const installer = (kind, ending) => {
   return join(folder, file);
 };
 
+const dataOnLinux = join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local/share'), identifier);
 const onWindows = (folder) => join(folder ?? '', productName, `${mainBinaryName}.exe`);
 const PICTURE_OF_WINDOWS = `
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -61,7 +62,8 @@ const SYSTEMS = {
         open: () => start(installer('appimage', '.AppImage'), [], { APPIMAGE_EXTRACT_AND_RUN: '1' }),
       },
     },
-    logs: join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local/share'), identifier, 'logs'),
+    copies: dataOnLinux,
+    logs: join(dataOnLinux, 'logs'),
     look: (picture, small) => {
       run('import', '-window', 'root', picture);
       run('convert', picture, '-resize', `${SMALL_WIDTH}x`, '-quality', '60', small);
@@ -80,6 +82,7 @@ const SYSTEMS = {
         open: () => start('open', ['-W', `/Applications/${productName}.app`]),
       },
     },
+    copies: join(homedir(), 'Library/Application Support', identifier),
     logs: join(homedir(), 'Library/Logs', identifier),
     look: (picture, small) => {
       run('screencapture', '-x', picture);
@@ -113,6 +116,12 @@ const written = () => (existsSync(log) ? readFileSync(log, 'utf8') : '');
 
 const show = (title, text) => { console.log(`::group::${title}\n${text}\n::endgroup::`); };
 
+/** Windows has no such thing: there, the folder of a person is already closed to the others. */
+function checkWhoCanOpen(folder) {
+  const mode = statSync(folder).mode & 0o777;
+  if (mode & 0o077) throw new Error(`others can open the folder of the copies: ${mode.toString(8)}`);
+}
+
 async function check(name, { install, open }) {
   rmSync(system.logs, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   install();
@@ -136,6 +145,7 @@ async function check(name, { install, open }) {
 
   if (ended) throw new Error(`it did not stay open: ${ended}`);
   if (!talked) throw new Error('the page never talked to the program');
+  if (system.copies) checkWhoCanOpen(system.copies);
   griddo.kill();
   await Promise.race([wait(TIME_TO_DRAW), end]);
 }
@@ -151,4 +161,6 @@ for (const [name, way] of Object.entries(system.ways)) {
     console.log(`::error::${name}: ${error.message}`);
   }
 }
+// On macOS, leaving at once would cut what is still on its way to a log this long.
+await new Promise((done) => { process.stdout.write('', done); });
 process.exit(failed ? 1 : 0);

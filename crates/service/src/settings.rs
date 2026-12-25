@@ -12,8 +12,8 @@ use std::{
 
 use griddo_ai::AiSettings;
 use griddo_core::{
-    cleanup::CleanupPolicy, organize::OrganizeOptions, protect::OwnProtections, topics::Language,
-    write::Patience,
+    backup::create_private_folder, cleanup::CleanupPolicy, organize::OrganizeOptions,
+    protect::OwnProtections, topics::Language, write::Patience,
 };
 use griddo_device::UsbConfig;
 use serde::{Deserialize, Serialize};
@@ -233,13 +233,7 @@ impl SettingsFile {
 
     fn replace(&self, settings: &Settings) -> io::Result<()> {
         let mut unread = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
-        // Only the owner can open them, where the system has such a thing.
-        let mut folder = fs::DirBuilder::new();
-        folder.recursive(true);
-        #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut folder, 0o700);
-        folder.create(&self.folder)?;
-
+        create_private_folder(&self.folder)?;
         let path = self.folder.join("settings.json");
         let new = self.folder.join("settings.new.json");
         let mut file = fs::OpenOptions::new();

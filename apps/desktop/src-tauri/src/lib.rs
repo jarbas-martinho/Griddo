@@ -12,6 +12,7 @@ mod window;
 
 use std::{sync::Arc, thread, time::Duration};
 
+use griddo_core::backup::create_private_folder;
 use griddo_service::{Computer, Event, Service, Settings};
 use tauri::{
     App, AppHandle, Builder, Context, Manager, RunEvent, Runtime, Wry, async_runtime,
@@ -24,10 +25,16 @@ pub fn run() -> tauri::Result<()> {
     let one_copy = tauri_plugin_single_instance::init(|app, _, _| window::bring_to_front(app));
     let app = builder(Builder::<Wry>::new().plugin(one_copy))
         .setup(|app| {
+            // In a company, Windows takes the other data folder from one computer to the next.
+            let folder = app.path().app_local_data_dir()?;
+            // On Linux the log goes inside, and would create it for everyone to open.
+            let private = create_private_folder(&folder);
             if let Err(error) = logs::start(app.handle()) {
                 eprintln!("the log could not be opened: {error}");
             }
-            let folder = app.path().app_data_dir()?;
+            if let Err(error) = private {
+                tracing::warn!(%error, "the folder of the copies could not be created");
+            }
             start(app, Computer::with_cable(folder)).inspect_err(|error| {
                 tracing::error!(%error, "the window could not be opened");
             })?;

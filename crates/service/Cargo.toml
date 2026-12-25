@@ -26,6 +26,10 @@ tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
 ts-rs = { workspace = true, optional = true }
 
+[target.'cfg(windows)'.dependencies]
+# What `keyring` is made of. Only it can keep a key from leaving the computer.
+keyring-core = "1.1"
+
 [dev-dependencies]
 plist.workspace = true
 pretty_assertions.workspace = true

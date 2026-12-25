@@ -178,7 +178,7 @@ impl BackupStore {
 
     /// Folder with the copies of every iPhone, created when there is none yet.
     pub fn ready_root(&self) -> Result<&Path, BackupError> {
-        create_folder(&self.root)?;
+        create_private_folder(&self.root).map_err(in_file(&self.root))?;
         Ok(&self.root)
     }
 
@@ -204,7 +204,7 @@ impl BackupStore {
         now: OffsetDateTime,
     ) -> Result<Backup, BackupError> {
         let folder = self.folder_of(&device.id);
-        create_folder(&folder)?;
+        create_private_folder(&folder).map_err(in_file(&folder))?;
         let bytes = screens.to_plist_bytes()?;
         let id = self.save_screens(device, &bytes, now)?;
         let backup = Backup {
@@ -363,12 +363,12 @@ fn in_file(path: &Path) -> impl Fn(io::Error) -> BackupError + use<> {
 }
 
 /// Creates a folder that only the owner can open, where the system has such a thing.
-fn create_folder(path: &Path) -> Result<(), BackupError> {
+pub fn create_private_folder(path: &Path) -> io::Result<()> {
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(path).map_err(in_file(path))
+    builder.create(path)
 }
 
 /// Writes a file that does not exist yet, and waits until it is on the disk.

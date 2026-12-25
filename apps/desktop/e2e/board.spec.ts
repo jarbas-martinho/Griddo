@@ -269,6 +269,16 @@ test('inside a folder and out of it', async ({ griddo, page }) => {
   });
 });
 
+test('two quick clicks open a folder, and do nothing to what is in it', async ({ griddo, page }) => {
+  await griddo.lookAt(3);
+  await griddo.folder('Jogos').dblclick();
+  await expect(griddo.dialog).toBeVisible();
+  await expect(page.getByRole('menu')).toBeHidden();
+  await griddo.dialog.getByRole('button', { name: griddo.t('g.close') }).dblclick();
+  await expect(griddo.dialog).toBeHidden();
+  await expect(page.locator('.board .is-sel')).toHaveCount(0);
+});
+
 test('the menu of the right button', async ({ griddo }) => {
   const app = griddo.app('Duolingo');
   await griddo.lookAt(4);

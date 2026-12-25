@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useLayoutEffect } from 'react';
 import { Ghost } from './board/ghost';
 import { Menu } from './board/menu';
+import { onQuickClick } from './frame/clicks';
 import { onShortcut } from './frame/shortcuts';
 import { Side } from './frame/side';
 import { Spoken, Toast } from './frame/toast';
@@ -80,7 +81,13 @@ export function App() {
   useArrival();
   useEffect(() => {
     window.addEventListener('keydown', onShortcut);
-    return () => { window.removeEventListener('keydown', onShortcut); };
+    window.addEventListener('mousedown', onQuickClick, true);
+    window.addEventListener('click', onQuickClick, true);
+    return () => {
+      window.removeEventListener('keydown', onShortcut);
+      window.removeEventListener('mousedown', onQuickClick, true);
+      window.removeEventListener('click', onQuickClick, true);
+    };
   }, []);
 
   const full = FULL.includes(step);

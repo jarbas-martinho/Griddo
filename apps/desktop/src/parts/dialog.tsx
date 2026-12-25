@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react';
 import { cx } from './cx';
 import { giveFocus } from './keyboard';
 
@@ -51,15 +51,8 @@ export function Dialog({ title, onClose, foot, children, className }: DialogProp
     giveFocus(other);
   };
 
-  /** The second click of a double one may only be the rest of what opened the box. */
-  const onOutside = (event: MouseEvent) => {
-    if (event.target !== event.currentTarget) return;
-    if (event.detail > 1) event.preventDefault();
-    else onClose();
-  };
-
   return (
-    <div className="scrim" onMouseDown={onOutside}>
+    <div className="scrim" onMouseDown={({ target, currentTarget }) => { if (target === currentTarget) onClose(); }}>
       {/* It takes the focus of a click on its own text, or the keys would go to the page behind it. */}
       <div ref={box} className={cx('dialog', className)} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKeyDown}>
         <h2>{title}</h2>

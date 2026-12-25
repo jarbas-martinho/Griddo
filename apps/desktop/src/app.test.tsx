@@ -238,6 +238,60 @@ describe('the messages', () => {
   });
 });
 
+describe('the second of two quick clicks', () => {
+  /** A press and its click, as the browser counts them. */
+  const click = async (element: Element, detail: number) => {
+    fireEvent.mouseDown(element, { detail });
+    fireEvent.click(element, { detail });
+    await act(settle);
+  };
+
+  test('does not take away the next word that protects an app', async () => {
+    service.answers.saveSettings = ({ settings }) => settings;
+    set({ settings: { ...SETTINGS, protections: { ...SETTINGS.protections, words: ['banco', 'saúde', 'voo'] } } });
+    await show();
+    act(() => { go('settings'); });
+    await click(screen.getByRole('button', { name: 'Tirar a palavra banco' }), 1);
+    await click(screen.getByRole('button', { name: 'Tirar a palavra saúde' }), 2);
+    expect(get().settings.protections.words).toEqual(['saúde', 'voo']);
+    await click(screen.getByRole('button', { name: 'Tirar a palavra saúde' }), 1);
+    expect(get().settings.protections.words).toEqual(['voo']);
+  });
+
+  test('leaves alone the folder that the first one opened, and what is in it', async () => {
+    await show();
+    act(() => { set({ step: 'screens' }); });
+    await click(document.body, 1);
+    act(() => { patch('board', { folder: 'Play#1' }); });
+    const folder = screen.getByRole('dialog');
+    await click(folder.parentElement ?? folder, 2);
+    await click(within(folder).getByRole('button', { name: /^Chess/ }), 2);
+    expect(get().board).toMatchObject({ folder: 'Play#1', menu: null });
+    await click(folder.parentElement ?? folder, 1);
+    expect(get().board.folder).toBeNull();
+  });
+
+  test('leaves alone the box that the first one opened', async () => {
+    await show();
+    act(() => { go('settings'); });
+    await click(screen.getByRole('button', { name: 'Ajustes' }), 1);
+    act(() => { set({ dialog: 'key' }); });
+    const box = screen.getByRole('dialog');
+    await click(box.parentElement ?? box, 2);
+    expect(get().dialog).toBe('key');
+  });
+
+  test('counts on the same thing, as with the numbers that go up', async () => {
+    await show();
+    act(() => { set({ step: 'screens' }); });
+    const more = screen.getByRole('button', { name: /^Aumentar/ });
+    await click(more, 1);
+    const once = get().board.zoom;
+    await click(more.querySelector('svg') ?? more, 2);
+    expect(get().board.zoom).toBeGreaterThan(once);
+  });
+});
+
 describe('the choices of the person', () => {
   test('reach the whole page', () => {
     set({ settings: { ...SETTINGS, language: 'en-US', theme: 'dark' } });

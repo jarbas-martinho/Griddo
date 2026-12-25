@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
@@ -159,13 +159,5 @@ describe('a dialog', () => {
     expect(close).toHaveBeenCalledTimes(1);
     await userEvent.click(container.querySelector('.scrim') ?? document.body);
     expect(close).toHaveBeenCalledTimes(2);
-  });
-
-  test('stays when it was opened by the first of two clicks', () => {
-    const close = vi.fn();
-    const { container } = render(<Case onClose={close} />);
-    fireEvent.mouseDown(container.querySelector('.scrim') ?? document.body, { detail: 2 });
-    expect(close).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Name')).toHaveFocus();
   });
 });

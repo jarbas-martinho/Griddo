@@ -3,4 +3,4 @@
 /**
  * Why a copy was made.
  */
-export type BackupReason = "opened" | "asked" | "beforeWrite" | "beforeRemoval" | "imported";
+export type BackupReason = "opened" | "asked" | "beforeWrite" | "afterWrite" | "beforeRemoval" | "afterRemoval" | "imported";

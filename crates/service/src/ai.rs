@@ -1,7 +1,8 @@
 //! The AI of each person. It only suggests: what it says goes to the draft or to the screen.
 
 use griddo_ai::{
-    AiError, ApiKey, Assistant, ModelChoice, Picture, Request, UsageReading, organize_question,
+    AiError, AiSettings, ApiKey, Assistant, ModelChoice, Picture, Request, UsageReading,
+    organize_question,
 };
 use griddo_core::organize::Wishes;
 
@@ -59,6 +60,23 @@ impl Service {
         self.passing_keys.forget(&name)?;
         self.ask_vault(move |vault| vault.forget(&name)).await?;
         self.ai().await
+    }
+
+    /// Asks the provider about a key and gives the models that it opens. The key is not kept, and
+    /// the one in use stays.
+    pub async fn test_ai_key(
+        &self,
+        provider: String,
+        key: String,
+    ) -> Result<Vec<ModelChoice>, Failure> {
+        let key = ApiKey::new(&key).ok_or(AiError::NoKey)?;
+        let settings = AiSettings {
+            provider,
+            ..self.chosen().ai
+        };
+        let assistant = griddo_ai::connect(&settings, Some(&key))?;
+        self.unless_given_up(async { Ok(assistant.models().await?) })
+            .await
     }
 
     /// The models that the key gives access to.

@@ -6,22 +6,25 @@ mod common;
 
 use std::time::Duration;
 
-use common::{Desk, app, move_to_last_screen, screens_of};
+use common::{Desk, app, move_to_last_screen, screens_of, with_an_update, without_item};
 use griddo_core::{
-    backup::BackupReason,
+    backup::{BackupId, BackupReason},
     compare::{Change, Spot},
     device::DeviceId,
     edit::{Edit, Picked, Place},
-    item::ItemId,
+    item::{ItemId, ItemKind},
     layout::Entry,
     raw::RawIconState,
     write::WriteStep,
 };
-use griddo_service::{Event, WriteOutcome};
+use griddo_service::{Event, Home, WriteOutcome};
 use griddo_simulator::{Fault, SimulatedIphone};
 use plist::Value;
 use pretty_assertions::assert_eq;
 
+const FLASHLIGHT: &str = "com.example.lanternapro";
+const MAPS: &str = "com.apple.Maps";
+const QR: &str = "com.example.leitordeqr";
 const WAZE: &str = "com.waze.iphone";
 
 /// An open iPhone with one app moved in the draft.
@@ -116,6 +119,8 @@ async fn a_write_shows_what_the_iphone_has_now() {
     assert_eq!(written.outcome, WriteOutcome::Done);
     assert_eq!(written.backup.reason, BackupReason::Opened);
     let home = &written.home;
+    let copy = home.copy.as_ref().unwrap();
+    assert_eq!(copy.reason, BackupReason::AfterWrite);
     assert!(!home.draft.changed && !home.draft.can_undo);
     assert_eq!(screens_of(&home.draft.layout, WAZE), [4]);
     assert_eq!(written.came_back.len(), 4);
@@ -339,6 +344,13 @@ fn widget(id: &str, city: &str) -> Value {
     ])
 }
 
+/// The same thing with another value in one field.
+fn with(mut item: Value, key: &str, value: &str) -> Value {
+    let fields = item.as_dictionary_mut().unwrap();
+    fields.insert(key.to_owned(), value.into());
+    item
+}
+
 fn fields<const N: usize>(fields: [(&str, &str); N]) -> Value {
     let fields = fields.map(|(key, value)| (key.to_owned(), Value::from(value)));
     Value::Dictionary(fields.into_iter().collect())
@@ -422,6 +434,151 @@ async fn a_copy_can_be_seen_before_it_goes_to_the_draft() {
     assert_eq!(look.screens.layout, restored.draft.layout);
     assert_eq!(look.screens.cells, restored.draft.cells);
     assert_eq!((look.gone, look.added), (restored.gone, restored.added));
+}
+
+/// The id of the widget with this name.
+fn widget_named(home: &Home, name: &str) -> ItemId {
+    let mut items = home.items.iter();
+    let widget = items.find(|item| item.kind == ItemKind::Widget && item.name == name);
+    widget.unwrap().id.clone()
+}
+
+#[tokio::test]
+async fn a_copy_tells_what_left_the_iphone_from_what_only_left_the_screens() {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let copy = home.copy.as_ref().unwrap().id.clone();
+    let weather = widget_named(&home, "Tempo");
+    for id in [weather, app(MAPS), app(FLASHLIGHT)] {
+        desk.iphone.set_screens(without_item(&desk.iphone, &id));
+    }
+    let plan = desk.service.plan_removal(vec![QR.into()], Vec::new()).await;
+    let fingerprint = plan.unwrap().fingerprint;
+    desk.service.remove(fingerprint).await.unwrap();
+
+    let look = desk.service.look_at_backup(copy.clone()).await.unwrap();
+    let restored = desk.service.restore(copy).await.unwrap();
+
+    assert_eq!(look.gone, ["Leitor de QR"]);
+    assert_eq!(look.away, ["Tempo", "Lanterna Pro", "Mapas"]);
+    assert_eq!((look.gone, look.away), (restored.gone, restored.away));
+}
+
+#[tokio::test]
+async fn a_copy_says_when_the_iphone_is_already_like_it() {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let copy = home.copy.unwrap().id;
+    let is_same = async || {
+        let look = desk.service.look_at_backup(copy.clone()).await;
+        look.unwrap().same
+    };
+
+    assert!(is_same().await);
+    // The draft is not what counts.
+    let edit = move_to_last_screen(&desk.connect().await, WAZE);
+    desk.service.edit(edit, false).await.unwrap();
+    assert!(is_same().await);
+
+    let mut lists = desk.iphone.screens().to_value().into_array().unwrap();
+    lists.swap(1, 2);
+    let swapped = RawIconState::from_value(Value::Array(lists)).unwrap();
+    desk.iphone.set_screens(swapped);
+    desk.service.refresh().await.unwrap();
+    assert!(!is_same().await);
+}
+
+/// An iPhone with a widget over four apps, and the copy of its screens. Then the person pulls the
+/// widget down and leaves a whole row empty over it.
+async fn desk_with_an_empty_row() -> (Desk, BackupId) {
+    let apps = ["a", "b", "c", "d"].map(icon);
+    let medium = with(widget("1", "Rome"), "gridSize", "medium");
+    let screens = |first: Vec<Value>| {
+        let lists = [vec![], first].map(Value::Array);
+        RawIconState::from_value(Value::Array(lists.to_vec())).unwrap()
+    };
+    let over = screens([vec![medium.clone()], apps.to_vec()].concat());
+    let under = screens([apps.to_vec(), vec![medium]].concat());
+    let desk = Desk::with([SimulatedIphone::with_screens(over).into_shared()]);
+    let home = desk.service.connect(equals_id()).await.unwrap();
+    desk.iphone.set_screens(under);
+    desk.service.refresh().await.unwrap();
+    (desk, home.copy.unwrap().id)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_copy_without_the_empty_places_of_the_iphone_can_be_written() {
+    let (desk, copy) = desk_with_an_empty_row().await;
+
+    let look = desk.service.look_at_backup(copy.clone()).await.unwrap();
+    let restored = desk.service.restore(copy.clone()).await.unwrap();
+    let proposal = desk.service.propose().await.unwrap();
+    let written = desk.service.write(proposal.fingerprint).await.unwrap();
+
+    assert!(!look.same && restored.draft.changed);
+    let at = Spot::Screen { screen: 0 };
+    assert_eq!(proposal.changes, [Change::Reordered { at }]);
+    assert_eq!(written.outcome, WriteOutcome::Done);
+    assert!(!written.home.draft.changed);
+    assert!(desk.service.look_at_backup(copy).await.unwrap().same);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_change_of_empty_places_is_kept_until_the_iphone_has_it() {
+    for (fault, arrived) in [
+        (Fault::DropsAfterWrite, true),
+        (Fault::DropsBeforeWrite, false),
+    ] {
+        let (desk, copy) = desk_with_an_empty_row().await;
+        desk.service.restore(copy).await.unwrap();
+        desk.iphone.add_fault(fault);
+        let proposal = desk.service.propose().await.unwrap();
+        desk.service.write(proposal.fingerprint).await.unwrap_err();
+        desk.iphone.clear_faults();
+        desk.iphone.set_connected(true);
+        desk.iphone.set_screens(with_an_update(&desk.iphone, "a"));
+
+        let home = desk.service.connect(equals_id()).await.unwrap();
+
+        assert_eq!(home.draft.changed, !arrived);
+        assert_eq!(desk.service.propose().await.is_ok(), !arrived);
+    }
+}
+
+#[tokio::test]
+async fn a_change_that_is_taken_back_after_a_new_read_leaves_nothing_to_write() {
+    let (desk, _) = desk_with_an_empty_row().await;
+    let place = async |index| {
+        let picked = vec![Picked::Item { id: app("a") }];
+        let to = Place::Screen { screen: 0, index };
+        let edit = Edit::Move { picked, to };
+        desk.service.edit(edit, false).await.unwrap()
+    };
+    assert!(place(3).await.changed);
+    desk.iphone.set_screens(with_an_update(&desk.iphone, "b"));
+    assert!(desk.service.refresh().await.unwrap().draft.changed);
+
+    // The empty places of the iPhone were never what the person was asking about.
+    assert!(!place(0).await.changed);
+}
+
+#[tokio::test]
+async fn a_widget_that_changed_places_in_the_draft_is_kept_after_a_new_read() {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let id = widget_named(&home, "Tempo");
+    let picked = vec![Picked::Item { id }];
+    let (screen, index) = (0, 12);
+    let to = Place::Screen { screen, index };
+    let edit = Edit::Move { picked, to };
+    let draft = desk.service.edit(edit, false).await.unwrap();
+    assert!(draft.changed);
+
+    desk.iphone.set_screens(with_an_update(&desk.iphone, WAZE));
+    let home = desk.service.refresh().await.unwrap();
+
+    assert!(home.draft.changed);
+    assert_eq!(home.draft.layout, draft.layout);
 }
 
 #[tokio::test]

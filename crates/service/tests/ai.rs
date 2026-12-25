@@ -168,6 +168,40 @@ async fn an_ai_on_the_computer_needs_no_password_manager() {
 }
 
 #[tokio::test]
+async fn a_key_can_be_tested_before_it_takes_the_place_of_another() {
+    let server = MockServer::start().await;
+    let models = json!({ "data": [{ "id": "model-1" }] });
+    Mock::given(method("GET"))
+        .and(path("/models"))
+        .and(header("authorization", "Bearer sk-newer"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(models))
+        .mount(&server)
+        .await;
+    let refusal = json!({ "error": { "code": "invalid_api_key", "message": "Wrong" } });
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(401).set_body_json(refusal))
+        .with_priority(9)
+        .mount(&server)
+        .await;
+    let desk = Desk::new();
+    let mut settings = settings_for(server.uri());
+    settings.ai.provider = CLAUDE.into();
+    desk.service.save_settings(settings).await.unwrap();
+    set_key(&desk.service, "other", KEY, true).await;
+    let name = format!("other@{}", server.uri());
+    let test = async |key: &str| desk.service.test_ai_key("other".into(), key.into()).await;
+
+    let code = async |key: &str| test(key).await.unwrap_err().code;
+    assert_eq!(code(" ").await, "ai.noKey");
+    assert_eq!(code("sk-wrong").await, "ai.wrongKey");
+    let models = test("sk-newer").await.unwrap();
+
+    assert_eq!(models[0].id, "model-1");
+    assert_eq!(desk.vault.get(&name).unwrap(), ApiKey::new(KEY));
+    assert_eq!(desk.service.ai().await.unwrap().provider, CLAUDE);
+}
+
+#[tokio::test]
 async fn the_key_of_an_address_never_goes_to_another() {
     let model = json!({ "data": [{ "id": "model-1" }] });
     let mut servers = Vec::new();

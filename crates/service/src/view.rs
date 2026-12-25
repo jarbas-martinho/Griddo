@@ -177,8 +177,13 @@ pub struct BackupsView {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct BackupLook {
     pub screens: ScreensView,
-    /// Names of what the copy has and the iPhone no longer has.
+    /// Whether the iPhone already lists its screens like this, which leaves nothing to write.
+    pub same: bool,
+    /// Names of the apps of the copy that the iPhone no longer has.
     pub gone: Vec<String>,
+    /// Names of what else the copy has and the screens do not, such as a widget that was taken off
+    /// or an app that is only in the App Library.
+    pub away: Vec<String>,
     /// What the copy does not have. It goes to the end.
     pub added: Vec<ItemId>,
 }
@@ -189,8 +194,10 @@ pub struct BackupLook {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Restored {
     pub draft: DraftView,
-    /// Names of what the copy had and the iPhone no longer has.
+    /// The same as in [`BackupLook`].
     pub gone: Vec<String>,
+    /// The same as in [`BackupLook`].
+    pub away: Vec<String>,
     /// What the copy did not have. It went to the end.
     pub added: Vec<ItemId>,
 }

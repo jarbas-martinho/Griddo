@@ -199,6 +199,8 @@
   "cp.no3": "A configuração de alguns widgets, que podem voltar vazios",
   "cp.no4": "Espaços vazios entre os ícones, que a cópia não guarda",
   "cp.orig": "Original",
+  "cp.r.afterRemoval": "Depois de remover apps",
+  "cp.r.afterWrite": "Depois de gravar",
   "cp.r.asked": "Guardada por você",
   "cp.r.beforeRemoval": "Antes de remover apps",
   "cp.r.beforeWrite": "Antes de gravar",

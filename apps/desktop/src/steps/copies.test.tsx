@@ -17,7 +17,9 @@ const COPIES = [
   copyOf('copy-2', { createdAt: '2026-12-24T14:00:00Z', reason: 'beforeWrite', contents: { screens: 9, folders: 0, apps: 209, webClips: 1, widgets: 2 } }),
   COPY,
 ];
-const look = (change: Partial<BackupLook> = {}): BackupLook => ({ screens: viewOf(PAST), gone: [], added: [], ...change });
+const look = (change: Partial<BackupLook> = {}): BackupLook => ({
+  screens: viewOf(PAST), same: false, gone: [], away: [], added: [], ...change,
+});
 
 let service: FakeService;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -28,7 +30,7 @@ const list = (name: string) => within(screen.getByRole('list', { name })).getAll
 beforeEach(() => {
   service = new FakeService({
     devices: [], backups: { folder: '/copies', backups: COPIES, unreadable: [] }, lookAtBackup: look(),
-    restore: { draft: draftOf(PAST, { changed: true, canUndo: true }), gone: [], added: [] },
+    restore: { draft: draftOf(PAST, { changed: true, canUndo: true }), gone: [], away: [], added: [] },
     propose: { fingerprint: 'yes-1', changes: [], widgets: [], comingBack: [], after: viewOf(PAST) },
     saveBackup: copyOf('copy-4', { reason: 'asked' }), importBackup: copyOf('copy-5', { reason: 'imported' }),
   });

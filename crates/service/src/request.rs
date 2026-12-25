@@ -109,6 +109,7 @@ requests! {
     Ai => ai -> AiView;
     SetAiKey { provider: String, key: String, keep: bool } => set_ai_key -> AiView;
     ForgetAiKey { provider: String } => forget_ai_key -> AiView;
+    TestAiKey { provider: String, key: String } => test_ai_key -> Vec<ModelChoice>;
     AiModels => ai_models -> Vec<ModelChoice>;
     AiPreview { wishes: Wishes, words: String } => ai_preview -> AiPreview;
     AiOrganize { wishes: Wishes, words: String } => ai_organize -> AiSuggestion;

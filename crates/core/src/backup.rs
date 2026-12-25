@@ -76,7 +76,10 @@ pub enum BackupReason {
     /// The person asked for it.
     Asked,
     BeforeWrite,
+    /// The iPhone answered a write with screens that no copy had.
+    AfterWrite,
     BeforeRemoval,
+    AfterRemoval,
     /// It came from a file, such as the `backup-telas.plist` of the original script.
     Imported,
 }
@@ -263,6 +266,9 @@ impl BackupStore {
             return Err(CoreError::InvalidPlist(problem.into()).into());
         }
         let screens = RawIconState::from_plist_bytes(bytes)?;
+        if Snapshot::from_raw(&screens).items().next().is_none() {
+            return Err(CoreError::InvalidPlist("there is nothing on the screens".into()).into());
+        }
         self.save(device, &screens, BackupReason::Imported, now)
     }
 

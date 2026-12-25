@@ -52,7 +52,6 @@ impl Default for Patience {
 pub struct Proposal {
     before: Snapshot,
     grid: GridSpec,
-    original: Layout,
     layout: Layout,
     fingerprint: String,
 }
@@ -75,7 +74,6 @@ impl Proposal {
         Ok(Self {
             before,
             grid: draft.grid().clone(),
-            original: draft.original().clone(),
             layout: draft.layout().clone(),
             fingerprint: content_hash(&Value::Array(both.to_vec())),
         })
@@ -90,8 +88,10 @@ impl Proposal {
         &self.layout
     }
 
+    /// From the screens as the iPhone lists them now, since a write also closes the empty places
+    /// that it has.
     pub fn changes(&self) -> Vec<Change> {
-        changes(&self.original, &self.layout)
+        changes(self.before.layout(), &self.layout)
     }
 
     /// Widgets, whose settings the iPhone may forget when the screens are written.

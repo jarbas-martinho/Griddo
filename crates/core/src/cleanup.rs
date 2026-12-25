@@ -11,6 +11,7 @@ use time::Date;
 use crate::{
     device::{AppSource, DataSizes, InstalledApp},
     protect::{Protection, Protections},
+    snapshot::Snapshot,
     topics::{Language, Topic},
 };
 
@@ -75,6 +76,8 @@ pub struct CleanupApp {
     /// Name of its subject, such as "Finance".
     pub subject: String,
     pub offloaded: bool,
+    /// Widgets and stacks on the screens with something of this app, which leaves with it.
+    pub widgets: usize,
     pub app_bytes: Option<u64>,
     /// Size of the documents and data, which are lost with the app.
     pub data_bytes: Option<u64>,
@@ -94,23 +97,41 @@ impl CleanupApp {
     }
 }
 
+/// What is known about the apps of an iPhone.
+#[derive(Clone, Copy, Debug)]
+pub struct Inventory<'a> {
+    pub apps: &'a [InstalledApp],
+    pub screens: &'a Snapshot,
+    /// Size of the documents and data, for the apps that were measured.
+    pub data_sizes: &'a DataSizes,
+    pub last_uses: &'a LastUses,
+}
+
+impl Inventory<'_> {
+    fn widgets_of(&self, app: &InstalledApp) -> usize {
+        let items = self.screens.items();
+        let widgets = items.filter(|item| item.kind().is_widget());
+        widgets
+            .filter(|widget| widget.owners().contains(&app.bundle_id))
+            .count()
+    }
+}
+
 /// Goes over the apps that the person installed: suggestions first, then the largest ones.
 ///
 /// Apps that are part of iOS are left out, since they cannot be removed from here.
 pub fn review(
-    apps: &[InstalledApp],
-    data_sizes: &DataSizes,
-    last_uses: &LastUses,
+    inventory: Inventory<'_>,
     protections: &Protections,
     policy: CleanupPolicy,
     today: Date,
     language: Language,
 ) -> Vec<CleanupApp> {
+    let apps = inventory.apps.iter();
     let mut review: Vec<CleanupApp> = apps
-        .iter()
         .filter(|app| app.source == AppSource::User)
         .map(|app| {
-            let last_use = last_uses.get(&app.bundle_id).copied();
+            let last_use = inventory.last_uses.get(&app.bundle_id).copied();
             let protection = protections.of(app);
             let idle = idle(app, last_use, policy, today);
             let suggestion = idle.filter(|_| protection.is_none());
@@ -119,8 +140,9 @@ pub fn review(
                 name: app.name.clone(),
                 subject: Topic::of(app).name(language).to_owned(),
                 offloaded: app.offloaded,
+                widgets: inventory.widgets_of(app),
                 app_bytes: app.app_bytes,
-                data_bytes: data_sizes.get(&app.bundle_id).copied(),
+                data_bytes: inventory.data_sizes.get(&app.bundle_id).copied(),
                 last_use,
                 protection,
                 idle,
@@ -144,12 +166,16 @@ fn idle(
     policy: CleanupPolicy,
     today: Date,
 ) -> Option<CleanupReason> {
+    // The person asked to leave these alone, however long ago they were used.
+    if app.offloaded && !policy.offloaded {
+        return None;
+    }
     match last_use {
         Some(LastUse::On { date }) => {
             let days = (today - date).whole_days();
             (days > i64::from(policy.unused_days)).then_some(CleanupReason::NotUsedFor { days })
         }
         Some(LastUse::Never) => Some(CleanupReason::NeverUsed),
-        None => (policy.offloaded && app.offloaded).then_some(CleanupReason::Offloaded),
+        None => app.offloaded.then_some(CleanupReason::Offloaded),
     }
 }

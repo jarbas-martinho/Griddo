@@ -37,8 +37,6 @@ test('with the key held, the arrows carry the icon, also to the next screen', as
 });
 
 test('a widget moves on too', async ({ griddo }) => {
-  // The screen rounds the place of a widget to whole rows, so `nudge` of src/state/draft.ts asks for a place where it already is.
-  test.fail();
   await griddo.lookAt(4);
   await griddo.widget('Música').focus();
   await griddo.press('ControlOrMeta+ArrowDown');

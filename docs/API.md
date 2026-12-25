@@ -85,6 +85,16 @@ Com `makeRoom: false`, uma mudança que não cabe é recusada. Com `true`, o que
 
 `restore` não grava: depois dele vêm `propose` e `write`, como em qualquer mudança. O formato das cópias está em [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
+`BackupLook` e `Restored` dizem o que a cópia não traz de volta:
+
+| Campo | O que tem |
+|---|---|
+| `gone` | Nomes dos apps que saíram do iPhone |
+| `away` | Nomes do resto que não está mais nas telas: um widget retirado, um site apagado, um app que ficou só na Biblioteca de Apps. Também um app do iOS, porque o iPhone não informa quais deles ainda tem |
+| `added` | Itens que a cópia não tem. Eles vão para o fim |
+
+`BackupLook.same` diz se o iPhone já lista as telas como a cópia. A comparação é com a última leitura, não com o rascunho. Espaços vazios contam: quando um widget fica abaixo de um deles, gravar a cópia ainda muda a tela, e `same` é `false`.
+
 O resultado de uma gravação vem em `outcome`:
 
 | Valor | Significado |
@@ -99,7 +109,7 @@ O resultado de uma gravação vem em `outcome`:
 
 | Pedido | Parâmetros | Responde | O que faz |
 |---|---|---|---|
-| `cleanup` | | `CleanupApp[]` | Apps instalados pela pessoa: primeiro os sugeridos, depois os maiores |
+| `cleanup` | | `CleanupApp[]` | Apps instalados pela pessoa: primeiro os sugeridos, depois os maiores. `widgets` conta os widgets que saem das telas junto com o app |
 | `setLastUses` | `uses` | `CleanupApp[]` | Guarda o último uso informado de cada app |
 | `measureData` | `bundleIds` | tamanho em bytes por `bundleId` | Mede os dados de alguns apps |
 | `planRemoval` | `chosen`, `warned` | `PlanView` | Confere a lista a remover e dá a impressão digital dela |
@@ -131,7 +141,8 @@ Um app protegido só entra na lista de `planRemoval` quando também está em `wa
 | `ai` | | `AiView` | Provedores, o que está em uso e o que falta configurar |
 | `setAiKey` | `provider`, `key`, `keep` | `AiView` | Recebe uma chave |
 | `forgetAiKey` | `provider` | `AiView` | Apaga a chave |
-| `aiModels` | | `ModelChoice[]` | Modelos que a chave alcança. Serve também para testar a chave |
+| `testAiKey` | `provider`, `key` | `ModelChoice[]` | Pergunta ao provedor se uma chave serve. Não guarda a chave nem mexe na que está em uso |
+| `aiModels` | | `ModelChoice[]` | Modelos que a chave em uso alcança |
 | `aiPreview` | `wishes`, `words` | `AiPreview` | Mostra o texto inteiro que `aiOrganize` enviaria. Nada é enviado |
 | `aiOrganize` | `wishes`, `words` | `AiSuggestion` | Pede um desenho à IA e o leva para o rascunho |
 | `aiReadUsage` | `files` | `UsageReading` | Pede à IA o último uso dos apps em imagens da tela de armazenamento |
@@ -163,7 +174,7 @@ Uma gravação ou uma remoção nunca é reenviada pelo serviço. Em `write.unco
 
 Os pedidos que usam o rascunho ou as telas lidas esperam uns pelos outros. Durante uma gravação ou uma remoção:
 
-- **respondem:** `devices`, `icon`, `firstScreen`, `condition`, `about`, `settings`, `ai`, `setAiKey`, `forgetAiKey`, `aiModels`, `aiCancel` e `stopRemoval`;
+- **respondem:** `devices`, `icon`, `firstScreen`, `condition`, `about`, `settings`, `ai`, `setAiKey`, `forgetAiKey`, `testAiKey`, `aiModels`, `aiCancel` e `stopRemoval`;
 - **esperam o fim:** todos os outros, inclusive `connect` e `disconnect`. `saveSettings` grava o arquivo na hora, e a resposta dele espera.
 
 Os que vão ao iPhone ainda esperam a vez no cabo, que atende um pedido por serviço. Por isso a tela pede no máximo quatro ícones ao mesmo tempo.

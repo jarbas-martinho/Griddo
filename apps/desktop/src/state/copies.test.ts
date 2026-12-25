@@ -9,12 +9,12 @@ import { get, set } from './store';
 const later: Backup = { ...COPY, id: 'copy-2', createdAt: '2026-12-24T13:00:00Z', reason: 'beforeWrite' };
 const view: BackupsView = { folder: '/copies', backups: [later, COPY], unreadable: [] };
 const past = layoutOf(['phone'], ['maps', 'mail'], ['bank']);
-const restored: Restored = { draft: draftOf(past, { changed: true, canUndo: true }), gone: ['Old'], added: [] };
+const restored: Restored = { draft: draftOf(past, { changed: true, canUndo: true }), gone: ['Old'], away: [], added: [] };
 let service: FakeService;
 
 beforeEach(async () => {
   service = new FakeService({
-    backups: view, lookAtBackup: { screens: viewOf(past), gone: ['Old'], added: [] }, restore: restored, undo: draftOf(homeOf().draft.layout),
+    backups: view, lookAtBackup: { screens: viewOf(past), same: false, gone: ['Old'], away: [], added: [] }, restore: restored, undo: draftOf(homeOf().draft.layout),
     propose: { fingerprint: 'yes-1', changes: [], widgets: [], comingBack: [], after: viewOf(layoutOf([])) }, aiCancel: null,
   });
   arrive(homeOf());
@@ -42,7 +42,7 @@ describe('the list', () => {
     service.answers.lookAtBackup = fails('backup.damaged');
     await openCopies();
     expect(get().copies.looks['copy-2']).toMatchObject({ code: 'backup.damaged' });
-    service.answers.lookAtBackup = { screens: viewOf(past), gone: [], added: [] };
+    service.answers.lookAtBackup = { screens: viewOf(past), same: false, gone: [], away: [], added: [] };
     await pickCopy('copy-1');
     expect(get().copies.looks['copy-1']).toMatchObject({ gone: [] });
   });

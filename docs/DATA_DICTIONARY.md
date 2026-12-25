@@ -124,12 +124,12 @@ O `.plist` é uma lista de propriedades em XML com o que o iPhone enviou, no [fo
 | `reason` | Quando |
 |---|---|
 | `opened` | O iPhone foi aberto ou lido de novo |
-| `beforeWrite` | Antes de gravar |
-| `beforeRemoval` | Antes de remover apps |
+| `beforeWrite`, `afterWrite` | Antes e depois de gravar |
+| `beforeRemoval`, `afterRemoval` | Antes e depois de remover apps |
 | `asked` | A pessoa pediu |
 | `imported` | Veio de um arquivo |
 
-As três primeiras são automáticas e não se repetem: se a cópia mais nova já tem as mesmas telas, vale ela. Por isso a cópia citada depois de uma gravação pode ter `reason` igual a `opened`.
+As automáticas, que são todas menos as duas últimas, não se repetem: se a cópia mais nova já tem as mesmas telas, vale ela. Por isso a cópia citada antes de uma gravação costuma ter `reason` igual a `opened`.
 
 Regras que o código garante:
 

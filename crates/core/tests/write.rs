@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use common::{app, chosen, sample, stack, state, widget};
 use griddo_core::{
     backup::BackupStore,
-    compare::Change,
+    compare::{Change, Spot},
     device::{DeviceId, DeviceSession},
     draft::Draft,
     edit::{Edit, Picked, Place},
@@ -168,6 +168,39 @@ async fn a_screen_with_widgets_is_done_when_it_looks_as_it_was_drawn() {
     assert_eq!(report.result, WriteResult::Done);
     let after = Snapshot::from_raw(&day.iphone.screens());
     assert_eq!(after.layout(), draft.layout());
+}
+
+#[tokio::test]
+async fn closing_the_empty_places_may_be_all_there_is_to_write() {
+    let mut page = ["a", "b", "c", "d"].map(|name| app(name, name)).to_vec();
+    page.push(widget("wide", "a", "kind", "medium"));
+    for (fault, expected) in [
+        (None, WriteResult::Done),
+        (Some(Fault::IgnoresWrites), WriteResult::Ignored),
+    ] {
+        let mut day = Day::new();
+        day.iphone = SimulatedIphone::with_screens(state(vec![vec![], page.clone()]));
+        if let Some(fault) = fault {
+            day.iphone.add_fault(fault);
+        }
+        let snapshot = Snapshot::from_raw(&day.iphone.screens());
+        let mut draft = Draft::new(snapshot, GridSpec::default());
+        let closed = draft.layout().clone();
+        assert!(matches!(
+            Proposal::new(&draft),
+            Err(WriteError::NothingChanged)
+        ));
+        draft.ask_for(&closed).unwrap();
+
+        let proposal = Proposal::new(&draft).unwrap();
+        let report = day.write(&proposal).await.unwrap();
+
+        let at = Spot::Screen { screen: 0 };
+        assert_eq!(proposal.changes(), [Change::Reordered { at }]);
+        assert_eq!(report.result, expected);
+        let after = Snapshot::from_raw(&day.iphone.screens());
+        assert_eq!(*after.layout() == closed, expected == WriteResult::Done);
+    }
 }
 
 /// A day that starts with a small widget, two apps and a wide widget, and the proposal to have the

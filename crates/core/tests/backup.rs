@@ -149,6 +149,19 @@ fn imports_the_file_of_the_original_script() {
 }
 
 #[test]
+fn a_file_with_nothing_on_the_screens_is_not_a_copy() {
+    let (_folder, store) = store();
+    let iphone = iphone("UDID-1");
+
+    for lists in [vec![vec![]], vec![vec![], vec![]]] {
+        let file = state(lists).to_plist_bytes().unwrap();
+        let error = store.import(&iphone, &file, NOW).unwrap_err();
+        assert_eq!(error.code(), "core.invalidPlist");
+    }
+    assert!(store.list(&iphone.id).unwrap().backups.is_empty());
+}
+
+#[test]
 fn refuses_files_that_could_fill_the_memory() {
     let (_folder, store) = store();
     let iphone = iphone("UDID-1");

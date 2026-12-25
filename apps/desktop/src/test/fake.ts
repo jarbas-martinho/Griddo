@@ -149,5 +149,5 @@ export const settle = () => new Promise((resolve) => { setTimeout(resolve, 0); }
 /** An installed app without anything known about its use. */
 export const installed = (name: string, change: Partial<CleanupApp> = {}): CleanupApp => ({
   bundleId: `com.example.${name}`, name: name.charAt(0).toUpperCase() + name.slice(1), subject: 'Outros', offloaded: false,
-  appBytes: 100e6, dataBytes: null, lastUse: null, protection: null, idle: change.suggestion ?? null, suggestion: null, ...change,
+  appBytes: 100e6, dataBytes: null, widgets: 0, lastUse: null, protection: null, idle: change.suggestion ?? null, suggestion: null, ...change,
 });

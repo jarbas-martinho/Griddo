@@ -6,7 +6,7 @@ mod common;
 
 use common::{app, chosen, chosen_as, folder, stack, state, widget};
 use griddo_core::{
-    compare::{Outcome, outcome},
+    compare::{Outcome, has_arrived, outcome},
     item::ItemId,
     snapshot::Snapshot,
 };
@@ -72,18 +72,19 @@ fn seen_on_screens(pages: Vec<Vec<Value>>, now: Vec<Vec<Value>>) -> Outcome {
     outcome(before.layout(), &before, &now)
 }
 
+/// A screen by letters: a small widget, a medium one, a folder and any other letter for an app.
+fn page(things: &str) -> Vec<Value> {
+    let thing = |letter| match letter {
+        'S' => widget("small", "a", "kind", "small"),
+        'M' => widget("medium", "a", "kind", "medium"),
+        'F' => folder("Games", vec![vec![app("c", "c")]]),
+        letter => app(&letter.to_string(), "App"),
+    };
+    things.chars().map(thing).collect()
+}
+
 #[test]
 fn widgets_in_another_place_of_the_same_screen_are_told_apart() {
-    // Two apps, a folder, a small widget and a medium one.
-    let page = |things: &str| -> Vec<Value> {
-        let thing = |letter| match letter {
-            'S' => widget("small", "a", "kind", "small"),
-            'M' => widget("medium", "a", "kind", "medium"),
-            'F' => folder("Games", vec![vec![app("c", "c")]]),
-            letter => app(&letter.to_string(), "App"),
-        };
-        things.chars().map(thing).collect()
-    };
     let asked = |answer| seen(page("SaFMb"), page(answer));
 
     assert!(asked("SaFMb").is_exact());
@@ -99,6 +100,37 @@ fn widgets_in_another_place_of_the_same_screen_are_told_apart() {
     let different = asked("SFaMb");
     assert!(!different.is_as_asked());
     assert!(different.adjusted.is_empty());
+}
+
+#[test]
+fn what_the_iphone_already_had_is_not_taken_for_what_was_asked_for() {
+    let read = |screens: &str| {
+        let pages = screens.split(' ').map(page);
+        Snapshot::from_raw(&state([vec![vec![]], pages.collect()].concat()))
+    };
+    let before = read("SaMb cd");
+    let arrived = |asked: &str, now| has_arrived(read(asked).layout(), &before, &read(now));
+
+    // A widget that only changes places among the same icons.
+    assert!(!arrived("aSMb cd", "SaMb cd"));
+    assert!(arrived("aSMb cd", "aSMb cd"));
+    // The iPhone put it in a third place, as it may do.
+    assert!(arrived("aSMb cd", "MaSb cd"));
+    // An app that goes to the other screen says it all, wherever the widgets are.
+    assert!(!arrived("SaM cdb", "SaMb cd"));
+    assert!(arrived("SaM cdb", "MaS cdb"));
+}
+
+#[test]
+fn a_widget_moved_by_hand_on_another_screen_does_not_mean_that_the_change_arrived() {
+    let read = |first: &str, second: &str| {
+        Snapshot::from_raw(&state(vec![vec![], page(first), page(second)]))
+    };
+    let before = read("Sab", "Mcd");
+    let asked = read("aSb", "Mcd");
+
+    assert!(!has_arrived(asked.layout(), &before, &read("Sab", "cMd")));
+    assert!(has_arrived(asked.layout(), &before, &read("aSb", "cMd")));
 }
 
 #[test]

@@ -14,6 +14,7 @@ use griddo_core::{
 };
 use griddo_service::{Computer, Home, MemoryVault, Service, Vault};
 use griddo_simulator::{SimulatedGateway, SimulatedIphone};
+use plist::Value;
 use tempfile::TempDir;
 
 pub struct Desk {
@@ -92,17 +93,41 @@ pub fn move_to_last_screen(home: &Home, bundle_id: &str) -> Edit {
 
 /// The screens as they would be if the person took one app off with a finger.
 pub fn without(iphone: &SimulatedIphone, bundle_id: &str) -> RawIconState {
+    without_item(iphone, &app(bundle_id))
+}
+
+/// The same for anything that is on a screen and not in a folder.
+pub fn without_item(iphone: &SimulatedIphone, id: &ItemId) -> RawIconState {
+    with_each(iphone, id, |_| None)
+}
+
+/// The screens after an app was updated, which leaves everything where it was.
+pub fn with_an_update(iphone: &SimulatedIphone, bundle_id: &str) -> RawIconState {
+    with_each(iphone, &app(bundle_id), |mut icon| {
+        let fields = icon.as_dictionary_mut().unwrap();
+        fields.insert("bundleVersion".into(), "2.0".into());
+        Some(icon)
+    })
+}
+
+/// The screens with something else, or with nothing, where an item was.
+fn with_each(
+    iphone: &SimulatedIphone,
+    id: &ItemId,
+    change: impl Fn(Value) -> Option<Value>,
+) -> RawIconState {
     let snapshot = Snapshot::from_raw(&iphone.screens());
-    let raw = snapshot.item(&app(bundle_id)).unwrap().raw();
+    let raw = snapshot.item(id).unwrap().raw();
     let lists = iphone.screens().to_value().into_array().unwrap();
     let lists = lists.into_iter().map(|list| {
-        let list = list.into_array().unwrap();
-        list.into_iter().filter(|value| value != raw).collect()
+        let list = list.into_array().unwrap().into_iter();
+        let changed = |value| match value == *raw {
+            true => change(value),
+            false => Some(value),
+        };
+        Value::Array(list.filter_map(changed).collect())
     });
-    RawIconState::from_value(plist::Value::Array(
-        lists.map(plist::Value::Array).collect(),
-    ))
-    .unwrap()
+    RawIconState::from_value(Value::Array(lists.collect())).unwrap()
 }
 
 /// Numbers of the screens where the app is loose.

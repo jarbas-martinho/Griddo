@@ -10,7 +10,11 @@ export type CleanupApp = { bundleId: string, name: string,
 /**
  * Name of its subject, such as "Finance".
  */
-subject: string, offloaded: boolean, appBytes: number | null, 
+subject: string, offloaded: boolean, 
+/**
+ * Widgets and stacks on the screens with something of this app, which leaves with it.
+ */
+widgets: number, appBytes: number | null, 
 /**
  * Size of the documents and data, which are lost with the app.
  */

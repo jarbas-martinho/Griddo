@@ -199,6 +199,8 @@
   "cp.no3": "The settings of some widgets, which may come back empty",
   "cp.no4": "Empty spaces between icons, which the snapshot doesn’t keep",
   "cp.orig": "Original",
+  "cp.r.afterRemoval": "After removing apps",
+  "cp.r.afterWrite": "After applying",
   "cp.r.asked": "Saved by you",
   "cp.r.beforeRemoval": "Before removing apps",
   "cp.r.beforeWrite": "Before applying",

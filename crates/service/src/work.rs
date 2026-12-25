@@ -7,10 +7,10 @@ use griddo_core::{
     backup::{Backup, BackupReason, BackupStore},
     carry::{Carried, carry_over, carry_written},
     cleanup::LastUses,
-    compare::outcome,
+    compare::has_arrived,
     device::{DataSizes, DeviceError, DeviceInfo, DeviceSession, InstalledApp},
     draft::Draft,
-    item::Item,
+    item::{Item, ItemKind},
     layout::Layout,
     raw::RawIconState,
     removal::RemovalPlan,
@@ -43,6 +43,7 @@ impl Work {
     pub(crate) async fn read(
         iphone: Arc<dyn DeviceSession>,
         copies: &BackupStore,
+        reason: BackupReason,
         now: OffsetDateTime,
     ) -> Result<Self, DeviceError> {
         let device = iphone.info().await?;
@@ -60,7 +61,7 @@ impl Work {
             proposal: None,
             plan: None,
         };
-        work.make_copy(&screens, copies, now);
+        work.make_copy(&screens, copies, reason, now);
         Ok(work)
     }
 
@@ -69,17 +70,24 @@ impl Work {
         &mut self,
         screens: &RawIconState,
         copies: &BackupStore,
+        reason: BackupReason,
         now: OffsetDateTime,
     ) {
         self.draft = Draft::new(Snapshot::from_raw(screens), self.draft.grid().clone());
         self.proposal = None;
-        self.make_copy(screens, copies, now);
+        self.make_copy(screens, copies, reason, now);
     }
 
     /// Looking at the screens does not depend on the copy. Writing and removing do, and both
     /// check it by themselves.
-    fn make_copy(&mut self, screens: &RawIconState, copies: &BackupStore, now: OffsetDateTime) {
-        let copy = copies.save_if_new(&self.device, screens, BackupReason::Opened, now);
+    fn make_copy(
+        &mut self,
+        screens: &RawIconState,
+        copies: &BackupStore,
+        reason: BackupReason,
+        now: OffsetDateTime,
+    ) {
+        let copy = copies.save_if_new(&self.device, screens, reason, now);
         if let Err(error) = &copy {
             tracing::warn!(code = error.code(), "the screens could not be copied");
         }
@@ -93,10 +101,14 @@ impl Work {
             self.draft = old.draft.clone();
         } else if old.draft.is_changed()
             // It may have been written before the cable was pulled, and then nothing is left to do.
-            && !outcome(layout, from, self.draft.snapshot()).is_as_asked()
+            && !has_arrived(layout, from, self.draft.snapshot())
         {
             let layout = self.carry(layout, from, folder_name)?.layout;
-            self.draft.replace(&layout)?;
+            if old.draft.closes_gaps() {
+                self.draft.ask_for(&layout)?;
+            } else {
+                self.draft.replace(&layout)?;
+            }
         }
         self.data_sizes.clone_from(&old.data_sizes);
         self.last_uses.clone_from(&old.last_uses);
@@ -124,8 +136,19 @@ impl Work {
         let draft = &self.draft;
         let (now, grid) = (draft.snapshot(), draft.grid());
         let layout = carry_written(asked, before, now, grid, folder_name)?.layout;
-        self.draft.replace(&layout)?;
+        self.draft.ask_for(&layout)?;
         Ok(())
+    }
+
+    /// Whether an app of an older read is not on the iPhone any more, and not only off its screens.
+    ///
+    /// The iPhone does not tell which of its own apps it still has.
+    pub(crate) fn has_lost(&self, item: &Item) -> bool {
+        let is_lost = |bundle_id: &str| {
+            let mut apps = self.apps.iter();
+            !bundle_id.starts_with("com.apple.") && apps.all(|app| app.bundle_id != bundle_id)
+        };
+        item.kind() == ItemKind::App && item.bundle_id().is_some_and(is_lost)
     }
 
     /// Tells the new draft, and takes back what was shown for approval.

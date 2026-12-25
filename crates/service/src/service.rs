@@ -14,12 +14,12 @@ use std::{
 
 use griddo_core::{
     backup::{Backup, BackupId, BackupReason, BackupStore},
-    carry::Carried,
-    cleanup::{self, CleanupApp, LastUse},
+    cleanup::{self, CleanupApp, Inventory, LastUse},
     device::{Condition, DataSizes, DetectedDevice, DeviceGateway, DeviceId, DeviceSession},
     edit::Edit,
     grid::GridSpec,
     item::ItemId,
+    layout::Layout,
     organize::{self, OrganizeOptions, Wishes},
     protect::Protections,
     removal::{self, RemovalError, RemovalPlan, RemovalStep},
@@ -198,7 +198,7 @@ impl Service {
     pub async fn connect(&self, id: DeviceId) -> Result<Home, Failure> {
         let iphone = Steady::connect(self.gateway(), id).await?;
         let mut open = self.work.lock().await;
-        let mut work = Work::read(iphone, &self.copies, now()).await?;
+        let mut work = Work::read(iphone, &self.copies, BackupReason::Opened, now()).await?;
         if let Some(old) = open.as_ref().filter(|old| old.device.id == work.device.id) {
             work.keep_from(old, self.folder_name())?;
         }
@@ -209,7 +209,7 @@ impl Service {
     pub async fn start_demo(&self) -> Result<Home, Failure> {
         let iphone = SimulatedIphone::demo(DEMO_DELAY).into_shared();
         let mut open = self.work.lock().await;
-        let mut work = Work::read(iphone, &self.copies, now()).await?;
+        let mut work = Work::read(iphone, &self.copies, BackupReason::Opened, now()).await?;
         let today = now().date();
         let uses = SimulatedIphone::demo_last_used().into_iter();
         work.last_uses = uses
@@ -237,11 +237,11 @@ impl Service {
     /// Reads the open iPhone again and brings the draft along.
     pub async fn refresh(&self) -> Result<Home, Failure> {
         let mut work = self.work().await?;
-        self.read_again(&mut work).await
+        self.read_again(&mut work, BackupReason::Opened).await
     }
 
-    async fn read_again(&self, work: &mut Work) -> Result<Home, Failure> {
-        let mut new = Work::read(work.iphone.clone(), &self.copies, now()).await?;
+    async fn read_again(&self, work: &mut Work, reason: BackupReason) -> Result<Home, Failure> {
+        let mut new = Work::read(work.iphone.clone(), &self.copies, reason, now()).await?;
         new.keep_from(work, self.folder_name())?;
         *work = new;
         Ok(work.home())
@@ -365,7 +365,7 @@ impl Service {
         let report = report?;
 
         let before = work.draft.snapshot().clone();
-        work.see(&report.after, &self.copies, now());
+        work.see(&report.after, &self.copies, BackupReason::AfterWrite, now());
         if report.result != WriteResult::Done {
             work.keep_asking(proposal.layout(), &before, self.folder_name())?;
         }
@@ -418,34 +418,52 @@ impl Service {
     /// Shows a copy as it would be on the iPhone of now. The draft stays as it is.
     pub async fn look_at_backup(&self, id: BackupId) -> Result<BackupLook, Failure> {
         let work = self.work().await?;
-        let (carried, gone) = self.bring_back(&work, &id)?;
+        let back = self.bring_back(&work, &id)?;
         Ok(BackupLook {
-            screens: work.screens(carried.layout),
-            gone,
-            added: carried.added,
+            same: work.draft.is_on_the_iphone(&back.layout),
+            screens: work.screens(work.draft.as_listed(&back.layout)),
+            gone: back.gone,
+            away: back.away,
+            added: back.added,
         })
     }
 
     /// Takes a copy to the draft, for the person to look at before writing.
     pub async fn restore(&self, id: BackupId) -> Result<Restored, Failure> {
         let mut work = self.work().await?;
-        let (carried, gone) = self.bring_back(&work, &id)?;
-        work.draft.replace(&carried.layout)?;
+        let back = self.bring_back(&work, &id)?;
+        work.draft.ask_for(&back.layout)?;
         Ok(Restored {
             draft: work.after_a_change(),
-            gone,
-            added: carried.added,
+            gone: back.gone,
+            away: back.away,
+            added: back.added,
         })
     }
 
-    /// A copy made of what the iPhone has now, and the names of what it no longer has.
-    fn bring_back(&self, work: &Work, id: &BackupId) -> Result<(Carried, Vec<String>), Failure> {
-        let copy = self.copies.read(&work.device.id, id)?;
-        let copy = Snapshot::from_raw(&copy);
+    fn bring_back(&self, work: &Work, id: &BackupId) -> Result<BroughtBack, Failure> {
+        let copy = Snapshot::from_raw(&self.copies.read(&work.device.id, id)?);
         let carried = work.carry(copy.layout(), &copy, self.folder_name())?;
-        let gone = names_of(&carried.gone, &copy, work);
-        Ok((carried, gone))
+        let is_lost = |id: &ItemId| copy.item(id).is_some_and(|item| work.has_lost(item));
+        let (gone, away): (Vec<_>, Vec<_>) = carried.gone.into_iter().partition(is_lost);
+        let [gone, away] = [gone, away].map(|ids| names_of(&ids, &copy, work));
+        Ok(BroughtBack {
+            layout: carried.layout,
+            gone,
+            away,
+            added: carried.added,
+        })
     }
+}
+
+/// A copy made of what the iPhone has now.
+struct BroughtBack {
+    layout: Layout,
+    /// Names of the apps that the iPhone no longer has.
+    gone: Vec<String>,
+    /// Names of what else is not on the screens now.
+    away: Vec<String>,
+    added: Vec<ItemId>,
 }
 
 /// Finding and removing what is not used.
@@ -462,17 +480,14 @@ impl Service {
             ..
         } = self.chosen();
         let protections = Protections::new(&protections);
-        let (sizes, uses, today) = (&work.data_sizes, &work.last_uses, now().date());
-        let language = self.language();
-        cleanup::review(
-            &work.apps,
-            sizes,
-            uses,
-            &protections,
-            policy,
-            today,
-            language,
-        )
+        let inventory = Inventory {
+            apps: &work.apps,
+            screens: work.draft.snapshot(),
+            data_sizes: &work.data_sizes,
+            last_uses: &work.last_uses,
+        };
+        let (today, language) = (now().date(), self.language());
+        cleanup::review(inventory, &protections, policy, today, language)
     }
 
     /// Takes in what the person told about the last use of some apps. `None` forgets it.
@@ -542,7 +557,7 @@ impl Service {
         let change = Change::begin(&self.changing);
         let report = removal::remove(&*iphone, &self.copies, approved, now(), &progress).await?;
         drop(change);
-        let home = self.read_again(&mut work).await;
+        let home = self.read_again(&mut work, BackupReason::AfterRemoval).await;
         Ok(Removed {
             apps: report.apps,
             backup: report.backup,

@@ -473,6 +473,32 @@ fn what_does_not_fit_can_go_to_the_next_screen_with_room() {
 }
 
 #[test]
+fn what_was_picked_stays_on_the_screen_that_was_asked_for() {
+    let mut draft = full_of([("d", 1), ("a", 24), ("b", 24), ("c", 1)]);
+    let screen = Place::Screen {
+        screen: 0,
+        index: 9999,
+    };
+
+    draft
+        .apply_making_room(&move_to(vec![item("b0"), item("b1")], screen), "Pasta")
+        .unwrap();
+
+    let place_of = |name: &str| {
+        let entry = Entry::item(ItemId::new(format!("app:{name}")));
+        let mut pages = draft.layout().pages.iter();
+        pages.position(|page| page.contains(&entry))
+    };
+    assert_eq!((place_of("b0"), place_of("b1")), (Some(0), Some(0)));
+    // The last ones of the screen made room.
+    assert_eq!(
+        (place_of("a21"), place_of("a22"), place_of("a23")),
+        (Some(0), Some(1), Some(1))
+    );
+    assert_eq!(draft.problems(), []);
+}
+
+#[test]
 fn refuses_what_makes_no_sense() {
     let into_folder = Place::Folder {
         folder: pasta(),
@@ -601,6 +627,44 @@ fn a_change_that_moves_nothing_on_the_screen_is_not_a_step() {
     draft.apply(&move_to(vec![item("b")], to)).unwrap();
 
     assert!(!draft.is_changed() && !draft.can_undo());
+}
+
+/// Four apps, a row of empty places and a wide widget, as if the person had moved it down by hand.
+fn with_an_empty_row() -> Draft {
+    let mut page = ["a", "b", "c", "d"].map(|name| app(name, name)).to_vec();
+    page.push(widget("M", "a", "kind", "medium"));
+    let snapshot = Snapshot::from_raw(&state(vec![vec![], page]));
+    Draft::new(snapshot, GridSpec::default())
+}
+
+#[test]
+fn closing_the_empty_places_is_a_change_when_the_person_asks_for_it() {
+    let mut draft = with_an_empty_row();
+    let closed = draft.layout().clone();
+    assert_eq!(draw(&closed), " | widget:M a b c d");
+    assert!(!draft.is_changed());
+
+    draft.ask_for(&closed).unwrap();
+    assert!(draft.is_changed());
+    assert!(!draft.is_on_the_iphone(&closed));
+    assert!(draft.undo() && !draft.is_changed());
+    assert!(draft.redo() && draft.is_changed());
+
+    // Any other way to the same layout is about the order, and there is nothing to change in it.
+    assert!(draft.closes_gaps());
+    draft.replace(&closed).unwrap();
+    assert!(!draft.is_changed() && !draft.closes_gaps());
+}
+
+#[test]
+fn asking_for_what_the_iphone_already_shows_is_not_a_change() {
+    let mut draft = with_an_empty_row();
+    let now = draft.snapshot().layout().clone();
+    assert!(draft.is_on_the_iphone(&now));
+
+    draft.ask_for(&now).unwrap();
+
+    assert!(!draft.is_changed());
 }
 
 #[test]

@@ -7,9 +7,18 @@ import type { ScreensView } from "./ScreensView";
  */
 export type BackupLook = { screens: ScreensView, 
 /**
- * Names of what the copy has and the iPhone no longer has.
+ * Whether the iPhone already lists its screens like this, which leaves nothing to write.
+ */
+same: boolean, 
+/**
+ * Names of the apps of the copy that the iPhone no longer has.
  */
 gone: Array<string>, 
+/**
+ * Names of what else the copy has and the screens do not, such as a widget that was taken off
+ * or an app that is only in the App Library.
+ */
+away: Array<string>, 
 /**
  * What the copy does not have. It goes to the end.
  */

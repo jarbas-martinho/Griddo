@@ -31,8 +31,8 @@ const changes = () => within(screen.getByRole('region', { name: 'O que muda' }))
 beforeEach(() => {
   service = new FakeService({
     devices: [], refresh: homeOf(), propose: proposalOf(), write: writtenOf(), saveBackup: COPY, undo: draftOf(NOW),
-    restore: { draft: draftOf(NEXT, { changed: true, canUndo: true }), gone: [], added: [] },
-    lookAtBackup: { screens: viewOf(NEXT), gone: [], added: [] },
+    restore: { draft: draftOf(NEXT, { changed: true, canUndo: true }), gone: [], away: [], added: [] },
+    lookAtBackup: { screens: viewOf(NEXT), same: false, gone: [], away: [], added: [] },
     edit: draftOf(NEXT, { changed: true, canUndo: true }),
   });
 });

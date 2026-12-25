@@ -8,6 +8,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use common::{Desk, app, move_to_last_screen, screens_of};
 use griddo_core::{
+    backup::BackupReason,
     cleanup::{CleanupApp, CleanupReason, LastUse},
     protect::Protection,
     removal::{Fate, RemovalStep},
@@ -105,6 +106,8 @@ async fn removes_only_the_list_that_was_approved() {
     assert!(removed.apps.iter().all(|app| app.fate == Fate::Removed));
     assert_eq!(removed.stopped_by, None);
     let home = removed.home.unwrap();
+    let copy = home.copy.as_ref().unwrap();
+    assert_eq!(copy.reason, BackupReason::AfterRemoval);
     assert!(home.items.iter().all(|item| item.id != app(QR)));
     assert_eq!(screens_of(&home.draft.layout, WAZE), [4]);
     let apps = desk.service.cleanup().await.unwrap();

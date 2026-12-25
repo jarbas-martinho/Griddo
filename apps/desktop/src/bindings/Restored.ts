@@ -7,9 +7,13 @@ import type { ItemId } from "./ItemId";
  */
 export type Restored = { draft: DraftView, 
 /**
- * Names of what the copy had and the iPhone no longer has.
+ * The same as in [`BackupLook`].
  */
 gone: Array<string>, 
+/**
+ * The same as in [`BackupLook`].
+ */
+away: Array<string>, 
 /**
  * What the copy did not have. It went to the end.
  */

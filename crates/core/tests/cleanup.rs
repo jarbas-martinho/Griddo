@@ -1,9 +1,15 @@
 //! Choosing which apps may leave.
 
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use common::{stack, state, widget};
 use griddo_core::{
-    cleanup::{CleanupPolicy, CleanupReason, LastUse, LastUses, review},
+    cleanup::{CleanupApp, CleanupPolicy, CleanupReason, Inventory, LastUse, LastUses, review},
     device::{AppSource, DataSizes, InstalledApp},
     protect::{Protection, Protections},
+    snapshot::Snapshot,
     topics::Language,
 };
 use pretty_assertions::assert_eq;
@@ -27,26 +33,30 @@ fn used(name: &str, date: Date) -> (String, LastUse) {
     (format!("com.example.{name}"), LastUse::On { date })
 }
 
+/// The review of an iPhone with nothing on its screens.
+fn review_of(
+    apps: &[InstalledApp],
+    data_sizes: &DataSizes,
+    last_uses: &LastUses,
+    policy: CleanupPolicy,
+) -> Vec<CleanupApp> {
+    let inventory = Inventory {
+        apps,
+        screens: &Snapshot::from_raw(&state(vec![vec![]])),
+        data_sizes,
+        last_uses,
+    };
+    let protections = Protections::default();
+    review(inventory, &protections, policy, TODAY, Language::PtBr)
+}
+
 fn suggestions(
     apps: &[InstalledApp],
     last_uses: &LastUses,
     policy: CleanupPolicy,
 ) -> Vec<(String, Option<CleanupReason>)> {
-    let protections = Protections::default();
-    let sizes = DataSizes::new();
-    let language = Language::PtBr;
-    review(
-        apps,
-        &sizes,
-        last_uses,
-        &protections,
-        policy,
-        TODAY,
-        language,
-    )
-    .into_iter()
-    .map(|app| (app.name, app.suggestion))
-    .collect()
+    let review = review_of(apps, &DataSizes::new(), last_uses, policy).into_iter();
+    review.map(|app| (app.name, app.suggestion)).collect()
 }
 
 #[test]
@@ -88,15 +98,8 @@ fn never_suggests_a_protected_app_and_says_why() {
     let apps = [app("bank", 6015)];
     let last_uses = LastUses::from([("com.example.bank".to_owned(), LastUse::Never)]);
 
-    let review = review(
-        &apps,
-        &DataSizes::new(),
-        &last_uses,
-        &Protections::default(),
-        CleanupPolicy::default(),
-        TODAY,
-        Language::PtBr,
-    );
+    let policy = CleanupPolicy::default();
+    let review = review_of(&apps, &DataSizes::new(), &last_uses, policy);
 
     assert_eq!(review[0].protection, Some(Protection::Bank));
     assert_eq!(review[0].suggestion, None);
@@ -111,17 +114,20 @@ fn an_offloaded_app_is_a_candidate_unless_it_was_used_or_the_person_prefers_not(
         app.offloaded = true;
     }
     let last_uses = LastUses::from([used("used", TODAY)]);
+    let long_ago = LastUses::from([used("away", date!(2025 - 12 - 24))]);
 
     let suggested = suggestions(&apps, &last_uses, CleanupPolicy::default());
     let policy = CleanupPolicy {
         offloaded: false,
         ..CleanupPolicy::default()
     };
-    let without = suggestions(&apps, &last_uses, policy);
 
     assert_eq!(suggested[0].1, Some(CleanupReason::Offloaded));
     assert_eq!(suggested[1].1, None);
-    assert!(without.iter().all(|(_, suggestion)| suggestion.is_none()));
+    for uses in [last_uses, long_ago] {
+        let without = suggestions(&apps, &uses, policy);
+        assert!(without.iter().all(|(_, suggestion)| suggestion.is_none()));
+    }
 }
 
 #[test]
@@ -131,20 +137,39 @@ fn leaves_ios_apps_out_and_puts_the_largest_first() {
     let apps = [app("small", 6014), system, app("large", 6014)];
     let sizes = DataSizes::from([("com.example.large".to_owned(), 5_000)]);
 
-    let review = review(
-        &apps,
-        &sizes,
-        &LastUses::new(),
-        &Protections::default(),
-        CleanupPolicy::default(),
-        TODAY,
-        Language::PtBr,
-    );
+    let review = review_of(&apps, &sizes, &LastUses::new(), CleanupPolicy::default());
 
     let sizes = review.iter().map(|app| (&*app.name, app.total_bytes()));
     let sizes: Vec<_> = sizes.collect();
     assert_eq!(sizes, [("large", 5_100), ("small", 100)]);
     assert_eq!(review[1].data_bytes, None);
+}
+
+#[test]
+fn counts_the_widgets_that_leave_with_each_app() {
+    let apps = ["alone", "both", "none"].map(|name| app(name, 6014));
+    let [alone, both] = ["com.example.alone", "com.example.both"];
+    let screens = state(vec![
+        vec![],
+        vec![
+            widget("W-1", alone, "one", "small"),
+            widget("W-2", both, "one", "small"),
+        ],
+        vec![stack("W-3", "medium", &[(both, "one"), (both, "two")])],
+    ]);
+    let inventory = Inventory {
+        apps: &apps,
+        screens: &Snapshot::from_raw(&screens),
+        data_sizes: &DataSizes::new(),
+        last_uses: &LastUses::new(),
+    };
+
+    let (protections, policy) = (Protections::default(), CleanupPolicy::default());
+    let review = review(inventory, &protections, policy, TODAY, Language::PtBr);
+
+    let widgets = review.iter().map(|app| (&*app.name, app.widgets));
+    let widgets: Vec<_> = widgets.collect();
+    assert_eq!(widgets, [("alone", 1), ("both", 2), ("none", 0)]);
 }
 
 #[test]

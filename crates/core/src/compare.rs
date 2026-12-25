@@ -223,6 +223,18 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
     }
 }
 
+/// Whether the screens that were asked for are there `now`, when nobody saw how the write ended.
+///
+/// The iPhone may choose other places for the widgets, so the screens of `before` can look as asked
+/// too. They are only taken for an answer when some widget is not where it was.
+pub fn has_arrived(asked: &Layout, before: &Snapshot, now: &Snapshot) -> bool {
+    let asked = outcome(asked, before, now);
+    let nothing = outcome(before.layout(), before, now);
+    let is_as_before = |screen: &usize| !nothing.adjusted.contains(screen);
+    let was_ignored = nothing.is_as_asked() && asked.adjusted.iter().any(is_as_before);
+    asked.is_as_asked() && !was_ignored
+}
+
 /// Pairs what is there after a write with what was there before it.
 ///
 /// The id is only a clue when nothing else had the same one, since the numbers that tell equal ids

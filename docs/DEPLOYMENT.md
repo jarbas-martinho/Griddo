@@ -10,7 +10,7 @@ A interface abre em `http://127.0.0.1:5173`, com iPhones simulados. As outras fo
 
 ## Usar
 
-Ainda não há uma versão publicada. Quando houver, os instaladores ficam na [página de versões](https://github.com/jarbas-martinho/Griddo/releases).
+Os instaladores ficam na [página de versões](https://github.com/jarbas-martinho/Griddo/releases). As versões 0.x são de teste: faça antes um backup completo do iPhone.
 
 | Sistema | Instalador | O que mais é preciso |
 |---|---|---|
@@ -22,7 +22,7 @@ O `.exe` instala só para a conta atual. O programa para Linux é montado no Ubu
 
 **O que já foi testado:**
 
-- Com um iPhone real, no iOS 27.3 e no Windows 11, sem a janela do programa: encontrar, ler, gravar e restaurar as telas.
+- Com um iPhone real, no iOS 27.3 e no Windows 11: encontrar, ler, gravar e restaurar as telas. Uma pessoa também usou a janela instalada, que mostrou sozinha os prints novos.
 - Só no iPhone simulado: a remoção de apps e o primeiro "Confiar neste computador?".
 - A janela, com o iPhone simulado: o caminho inteiro, do conectar ao restaurar, no Windows, no macOS e no Linux, sem uma pessoa ao teclado. No Linux, também em um Ubuntu 26.04 de uso real, com o programa tirado do `.deb` e em uma tela virtual X11. O Wayland ainda não foi testado.
 - O programa instalado, sem iPhone: abre no Windows Server 2025, no Ubuntu 22.04 e no macOS 26, em computadores do GitHub. O instalador para Intel foi aberto em um Mac com Apple Silicon, pela Rosetta.
@@ -217,7 +217,7 @@ A versão é escrita só em `Cargo.toml`. A janela, os instaladores e a tela de 
 
 1. Mude `version` em `[workspace.package]`, no `Cargo.toml` da raiz.
 2. Rode `cargo update --workspace` para levar o número ao `Cargo.lock`. As rotinas usam `--locked` e falham se ele ficar para trás.
-3. Em [CHANGELOG.md](CHANGELOG.md), ponha a versão no alto, com a data, no formato que o arquivo já usa. Na primeira que for publicada, tire também os avisos de que ainda não há instalador, aqui, no README, em [inglês](../README.md) e em [português](../README.pt-BR.md), e no próprio registro.
+3. Em [CHANGELOG.md](CHANGELOG.md), ponha a versão no alto, com a data, no formato que o arquivo já usa.
 4. Rode `node scripts/check-versions.mjs`.
 5. Leve a mudança a `main` e espere a conferência automática passar.
 6. Crie a tag e a envie, com o número novo no lugar do exemplo:
@@ -229,7 +229,7 @@ git push origin v0.2.0
 
 7. Espere `release.yml`. Ele monta os instaladores do zero, sem reaproveitar compilações anteriores, e cria um rascunho com eles e o `SHA256SUMS.txt`.
 8. Baixe os instaladores do rascunho e abra cada um no sistema dele.
-9. Revise o texto e publique o rascunho. Até aí, ninguém de fora o vê.
+9. Revise o texto e publique o rascunho, marcado como versão de teste (pre-release) enquanto o [planejamento](ROADMAP.md) tiver pendências. Até aí, ninguém de fora o vê.
 
 ### Versões que mudam juntas
 

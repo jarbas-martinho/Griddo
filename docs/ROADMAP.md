@@ -1,6 +1,6 @@
 # Planejamento
 
-O estado de cada parte em 25 de dezembro de 2026, o que falta para a primeira versão publicada e o que pode vir depois. O que já mudou está em [CHANGELOG.md](CHANGELOG.md).
+O estado de cada parte em 25 de dezembro de 2026, o que falta para deixar de ser uma versão de teste e o que pode vir depois. O que já mudou está em [CHANGELOG.md](CHANGELOG.md).
 
 ## Estado por parte
 
@@ -9,19 +9,19 @@ O estado de cada parte em 25 de dezembro de 2026, o que falta para a primeira ve
 | Regras das telas, da limpeza e das cópias (`crates/core`) | Pronta | |
 | iPhone no cabo (`crates/device`) | Lê, grava e restaura em um iPhone com iOS 27.3, no Windows 11 | Provar em um iPhone a remoção de apps e o primeiro "Confiar neste computador?" |
 | iPhone simulado (`crates/simulator`) | Pronta | |
-| IA (`crates/ai`) | Cinco provedores e qualquer outro que fale o mesmo protocolo, testados contra servidores que os imitam | Uma conversa de verdade com cada provedor |
+| IA (`crates/ai`) | Cinco provedores e qualquer outro que fale o mesmo protocolo, testados contra servidores que os imitam. Com o ChatGPT (OpenAI), uma pessoa leu prints e recebeu uma sugestão de telas | Uma conversa de verdade com os outros provedores |
 | Serviço (`crates/service`) | Pronta | |
 | Interface (`apps/desktop/src`) | As seis etapas, as cópias, os ajustes e a ajuda, em dois idiomas | Uso por uma pessoa com um leitor de tela |
 | Janela (`apps/desktop/src-tauri`) | Passa nos testes nos três sistemas. No Windows, no macOS e no Linux, um roteiro automático percorreu o caminho inteiro, com o iPhone simulado. Uma pessoa a instalou e usou no Windows 11, com um iPhone real | Uso por uma pessoa no Linux e no macOS |
 | Instaladores | Montados no GitHub para Windows, Linux e macOS (Intel e Apple). O programa instalado abre em cada um, sem iPhone | Assinatura |
 
-## Antes da primeira versão publicada
+## Antes de deixar de ser uma versão de teste
 
-1. Conversar com cada provedor de IA usando uma chave de verdade.
+1. Conversar com cada provedor de IA usando uma chave de verdade. Com o ChatGPT já foi feito.
 2. Remover um app em um iPhone de testes, com apps que ninguém usa.
 3. Fazer o primeiro "Confiar neste computador?" pelo próprio Griddo, em um iPhone que ainda não confia no computador.
 4. Usar o programa instalado no Linux e no macOS, com um iPhone. No Windows já foi feito.
-5. Decidir se a primeira versão sai assinada. Sem assinatura, o Windows e o macOS avisam que a origem é desconhecida.
+5. Assinar os instaladores, ou decidir que ficam sem assinatura. Sem ela, o Windows e o macOS avisam que a origem é desconhecida.
 
 ## Depois
 

@@ -81,7 +81,7 @@ Uma pasta não é um item: ela é uma entrada do layout (`Entry::Folder`), com n
 
 O `Draft` é o desenho em que a pessoa trabalha. Ele começa como o iPhone estava na leitura e guarda os passos para desfazer e refazer.
 
-Enquanto a pessoa arrasta, a interface pede `preview` e recebe como as telas ficariam. Ao soltar, ela pede `edit` com um `Edit`: mover, criar, renomear ou desfazer uma pasta, ou mover uma tela. Uma mudança que não cabe é recusada e o desenho fica como estava. Se a pessoa escolher "Abrir espaço", o que sobra vai para a próxima tela com lugar.
+Enquanto a pessoa arrasta, a interface pede `preview` e recebe como as telas ficariam. Ao soltar, ela pede `edit` com um `Edit`: mover itens, criar, renomear ou desfazer uma pasta, ou mover uma tela. Pelo teclado, um `Edit` próprio (`nudge`) leva o item alguns lugares adiante, e é o Rust que acha o próximo lugar que muda a ordem. Uma mudança que não cabe é recusada e o desenho fica como estava. Se a pessoa escolher "Abrir espaço", o que sobra vai para a próxima tela com lugar.
 
 Nada disso chega ao iPhone.
 

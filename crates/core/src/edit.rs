@@ -1,16 +1,17 @@
 //! Changes that a person makes to a layout, one at a time.
 
-use std::{collections::BTreeSet, iter};
+use std::{collections::BTreeSet, iter, slice};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::{
-    check::Problem,
+    check::{Problem, problems},
     error::CoreError,
     grid::GridSpec,
     item::ItemId,
     layout::{Entry, Folder, FolderId, Layout},
+    order::as_listed,
     snapshot::Snapshot,
 };
 
@@ -58,6 +59,14 @@ pub enum Edit {
     Move {
         picked: Vec<Picked>,
         to: Place,
+    },
+    /// Takes one thing a few places on, or back with a negative number. It goes to the first place
+    /// that changes the order, because a widget only moves by whole rows and an icon fills the gap
+    /// before it. Past the edge it goes to the next screen, or to the next page of its folder.
+    /// Past the last one, nothing changes.
+    Nudge {
+        picked: Picked,
+        by: i32,
     },
     /// The new folder takes the place of the first item.
     CreateFolder {
@@ -153,6 +162,7 @@ pub(crate) fn preview(
     };
     match edit {
         Edit::Move { picked, to } => editor.move_to(picked, to)?,
+        Edit::Nudge { picked, by } => editor.nudge(picked, *by)?,
         Edit::CreateFolder { name, items } => editor.create_folder(name, items)?,
         Edit::RenameFolder { folder, name } => editor.folder(folder)?.name.clone_from(name),
         Edit::DissolveFolder { folder } => editor.dissolve(folder)?,
@@ -221,6 +231,80 @@ impl Editor<'_> {
             }
         }
         Ok(())
+    }
+
+    fn nudge(&mut self, picked: &Picked, by: i32) -> Result<(), EditError> {
+        let before = as_listed(&self.layout, self.snapshot, self.grid);
+        let (here, beyond) = self.places_onward(picked, by)?;
+        let here = here.into_iter().map(|to| (to, true));
+        for (to, has_to_fit) in here.chain(beyond.into_iter().map(|to| (to, false))) {
+            let mut tried = Self {
+                layout: self.layout.clone(),
+                ..*self
+            };
+            tried.move_to(slice::from_ref(picked), &to)?;
+            let after = as_listed(&tried.layout, self.snapshot, self.grid);
+            let fits = || problems(self.snapshot, &after, self.grid).is_empty();
+            // The person has to know that the next screen is full, and can make room there.
+            if after != before && (!has_to_fit || fits()) {
+                self.layout = tried.layout;
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Where one thing may go in a direction, in order: on the list where it is, and past its edge.
+    fn places_onward(
+        &self,
+        picked: &Picked,
+        by: i32,
+    ) -> Result<(Vec<Place>, Vec<Place>), EditError> {
+        let loose = self.position_of(|entry| match (entry, picked) {
+            (Entry::Item { id }, Picked::Item { id: wanted }) => id == wanted,
+            (Entry::Folder(folder), Picked::Folder { id }) => folder.id == *id,
+            _ => false,
+        });
+        if let Some(Position { screen, index }) = loose {
+            let here = onward(index, by, self.entries(screen).len());
+            let here = here.map(|index| match screen {
+                None => Place::Dock { index },
+                Some(screen) => Place::Screen { screen, index },
+            });
+            let beyond = screen.and_then(|screen| neighbor(screen, by, self.layout.pages.len()));
+            let index = if by > 0 { 0 } else { usize::MAX };
+            let beyond = beyond.map(|screen| Place::Screen { screen, index });
+            return Ok((here.collect(), beyond.into_iter().collect()));
+        }
+
+        let id = match picked {
+            Picked::Item { id } => id,
+            Picked::Folder { id } => return Err(EditError::UnknownFolder(id.clone())),
+        };
+        let found = self.layout.folders().find_map(|folder| {
+            let mut pages = folder.pages.iter().enumerate();
+            let place = |(page, items): (usize, &Vec<ItemId>)| {
+                Some((folder, page, items.iter().position(|item| item == id)?))
+            };
+            pages.find_map(place)
+        });
+        let (folder, page, index) = found.ok_or_else(|| EditError::UnknownItem(id.clone()))?;
+        let at = |page, index| Place::Folder {
+            folder: folder.id.clone(),
+            page,
+            index,
+        };
+        let here = onward(index, by, folder.pages[page].len()).map(|index| at(page, index));
+        let beyond = match neighbor(page, by, folder.pages.len()) {
+            None => vec![],
+            Some(page) if by > 0 => vec![at(page, 0)],
+            // When that page is full, the last one there gives its place.
+            Some(page) => {
+                let count = folder.pages[page].len();
+                vec![at(page, count), at(page, count.saturating_sub(1))]
+            }
+        };
+        Ok((here.collect(), beyond))
     }
 
     fn create_folder(&mut self, name: &str, items: &[ItemId]) -> Result<(), EditError> {
@@ -405,6 +489,22 @@ impl Editor<'_> {
             None => Ok(()),
         }
     }
+}
+
+fn shifted(index: usize, by: i32) -> Option<usize> {
+    index.checked_add_signed(isize::try_from(by).ok()?)
+}
+
+/// The positions of a list from a few places on up to its edge.
+fn onward(index: usize, by: i32, count: usize) -> impl Iterator<Item = usize> {
+    let step = by.signum();
+    iter::successors(shifted(index, by), move |index| shifted(*index, step))
+        .take_while(move |index| step != 0 && *index < count)
+}
+
+/// The list right after this one, or right before it.
+fn neighbor(list: usize, by: i32, count: usize) -> Option<usize> {
+    shifted(list, by.signum()).filter(|next| *next != list && *next < count)
 }
 
 fn insert<T>(list: &mut Vec<T>, index: usize, values: impl IntoIterator<Item = T>) {

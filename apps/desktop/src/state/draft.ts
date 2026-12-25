@@ -1,8 +1,8 @@
 import { capture, type Motion } from '../board/flip';
 import { ask, type ServiceError } from '../service';
-import type { DraftView, Edit, Folder, Layout, Place, ScreensView } from '../service/types';
-import { allItems, END, find, foldersOf, inOrder, itemsOf, keyOf, picked } from './layout';
-import { closeToast, complain, toast } from './messages';
+import type { DraftView, Edit, Layout, Place, ScreensView } from '../service/types';
+import { allItems, END, find, foldersOf, inOrder, itemKey, itemsOf, keyOf, picked } from './layout';
+import { closeToast, complain, say, toast } from './messages';
 import { get, patch, set, type State, texts } from './store';
 import { oneByOne } from './turns';
 
@@ -42,13 +42,17 @@ export interface EditOptions {
   motion?: Motion;
 }
 
+/** What the person is told about a change, which may only be known after it. */
+type Said = string | ((next: DraftView) => string);
+
 /** Changes the draft. Returns the new one, or `null` when the change was refused, which the person is told. */
-export async function edit(change: Edit, said = '', { makeRoom = false, motion }: EditOptions = {}): Promise<DraftView | null> {
+export async function edit(change: Edit, said: Said = '', { makeRoom = false, motion }: EditOptions = {}): Promise<DraftView | null> {
   if (!get().home) return null;
   try {
     const next = await inTurn(() => ask({ type: 'edit', edit: change, makeRoom }));
     showDraft(next, motion);
-    if (said) toast(said, { label: texts().t('g.undo'), run: () => void undo() });
+    const text = typeof said === 'string' ? said : said(next);
+    if (text) toast(text, { label: texts().t('g.undo'), run: () => void undo() });
     return next;
   } catch (error) {
     const problem = error as ServiceError;
@@ -138,37 +142,31 @@ export async function takeOut(key: string): Promise<void> {
   await move([key], found.place === 'dock' ? { type: 'dock', index } : { type: 'screen', screen: found.place, index });
 }
 
-/** The place of an item that goes a few places on inside its folder, or `null` at the first and at the last one. */
-function placeInside({ id, pages }: Folder, item: string, by: number): Place | null {
-  const page = pages.findIndex((items) => items.includes(item));
-  const wanted = (pages[page]?.indexOf(item) ?? 0) + by;
-  if (wanted >= 0 && wanted < (pages[page]?.length ?? 0)) return { type: 'folder', folder: id, page, index: wanted };
-  const next = pages[page + Math.sign(by)];
-  return next ? { type: 'folder', folder: id, page: page + Math.sign(by), index: by > 0 ? 0 : next.length - 1 } : null;
+/** Says where something is to who does not see it move. */
+function sayPlace(key: string): void {
+  const found = find(draft(), key);
+  if (!found) return;
+  const { t } = texts();
+  const { place, entry, folder } = found;
+  const [keys, b] = folder !== null && entry.type === 'folder' ? [entry.pages.flat().map(itemKey), entry.name]
+    : place === 'dock' ? [draft().dock.map(keyOf), t('g.dock')]
+      : [(draft().pages[place] ?? []).map(keyOf), t('g.screen', { n: place + 1 })];
+  say(t('scr.t.spot', { a: nameOf(key), i: keys.indexOf(key) + 1, n: keys.length, b }));
 }
 
 /**
- * Moves something a few places on, or back with a negative number. Past an edge, it goes to the next screen, or to the
- * next page of its folder.
+ * Moves something a few places on, or back with a negative number. The Rust side finds the place: the next one that
+ * changes the order, and past an edge the next screen, or the next page of its folder.
  */
 export async function nudge(key: string, by: number): Promise<void> {
-  const found = find(draft(), key);
-  if (!canEdit(get()) || !found) return;
-  if (found.entry.type === 'folder' && found.folder) {
-    const to = placeInside(found.entry, picked(key).id, by);
-    if (to) await move([key], to);
-    return;
-  }
-  const { place, index } = found;
-  const wanted = index + by;
-  const count = (place === 'dock' ? draft().dock : draft().pages[place])?.length ?? 0;
+  const before = find(draft(), key);
+  if (!canEdit(get()) || !before) return;
   patch('board', { focus: key });
-  if (wanted >= 0 && wanted < count) {
-    await move([key], place === 'dock' ? { type: 'dock', index: wanted } : { type: 'screen', screen: place, index: wanted });
-  } else if (place !== 'dock') {
-    const screen = place + Math.sign(by);
-    if (screen >= 0 && screen < draft().pages.length) await move([key], { type: 'screen', screen, index: by > 0 ? 0 : END });
-  }
+  const said = ({ layout }: DraftView) => {
+    const place = find(layout, key)?.place ?? before.place;
+    return place === before.place ? '' : wentTo([key], placeName(place));
+  };
+  if (await edit({ type: 'nudge', picked: picked(key), by }, said)) sayPlace(key);
 }
 
 export async function moveScreen(from: number, to: number): Promise<void> {

@@ -84,40 +84,55 @@ describe('moving', () => {
     expect(get().toast?.text).toBe('2 itens foram para a tela 3');
   });
 
-  test('one place at a time stays on the screen while there is where to go', async () => {
-    await nudge('item:mail', 1);
-    await nudge('item:mail', -1);
-    expect(edits()).toEqual<Edit[]>([
-      { type: 'move', picked: [{ type: 'item', id: 'mail' }], to: { type: 'screen', screen: 0, index: 1 } },
-      { type: 'move', picked: [{ type: 'item', id: 'mail' }], to: { type: 'screen', screen: 0, index: 0 } },
-    ]);
-  });
+  describe('of a few places, with the keyboard', () => {
+    test('asks the Rust side where it goes, says where it went and keeps the focus on it', async () => {
+      await nudge('item:mail', 1);
+      expect(edits()).toEqual<Edit[]>([{ type: 'nudge', picked: { type: 'item', id: 'mail' }, by: 1 }]);
+      expect(get()).toMatchObject({ spoken: 'Mail: posição 2 de 3, Tela 1', toast: null, board: { focus: 'item:mail' } });
+    });
 
-  test('one place at a time goes on to the next screen, and stops at the last one', async () => {
-    await nudge('folder:Play#1', 1);
-    await nudge('item:bank', -1);
-    await nudge('item:bank', 4);
-    await nudge('item:phone', -1);
-    expect(edits()).toEqual<Edit[]>([
-      { type: 'move', picked: [{ type: 'folder', id: 'Play#1' }], to: { type: 'screen', screen: 1, index: 0 } },
-      { type: 'move', picked: [{ type: 'item', id: 'bank' }], to: { type: 'screen', screen: 0, index: 9999 } },
-    ]);
-  });
+    test('tells of another screen, with a way back', async () => {
+      service.answers.edit = draftOf(layoutOf(['phone'], ['mail', 'maps'], [['Play', 'chess', 'cards'], 'bank']), { canUndo: true });
+      await nudge('folder:Play#1', 4);
+      expect(get().toast).toMatchObject({ text: 'Play foi para a tela 2', action: { label: 'Desfazer' } });
+      expect(get().spoken).toBe('Play: posição 1 de 2, Tela 2');
+    });
 
-  test('one place at a time also works inside a folder, and goes on to its next page', async () => {
-    const layout = layoutOf(['phone'], ['mail'], ['bank']);
-    layout.pages[0]?.push({ type: 'folder', id: 'Play#1', name: 'Play', pages: [['chess', 'cards'], ['maps', 'notes']] });
-    service.answers.edit = draftOf(layout);
-    arrive(homeOf({}, layout));
-    set({ step: 'screens' });
-    await settle();
-    await nudge('item:chess', 1);
-    await nudge('item:cards', 1);
-    await nudge('item:maps', -1);
-    await nudge('item:chess', -1);
-    await nudge('item:notes', 3);
-    const inside = (id: string, page: number, index: number): Edit => ({ type: 'move', picked: [{ type: 'item', id }], to: { type: 'folder', folder: 'Play#1', page, index } });
-    expect(edits()).toEqual<Edit[]>([inside('chess', 0, 1), inside('cards', 1, 0), inside('maps', 0, 1)]);
+    test('says the place in the dock too', async () => {
+      service.answers.edit = draftOf(layoutOf(['camera', 'phone'], ['mail']));
+      arrive(homeOf({}, layoutOf(['phone', 'camera'], ['mail'])));
+      await nudge('item:phone', 1);
+      expect(get().spoken).toBe('Phone: posição 2 de 2, Barra de baixo');
+    });
+
+    test('counts over all the pages of a folder, which stays open', async () => {
+      const inside = (...pages: string[][]) => {
+        const layout = layoutOf(['phone'], ['mail'], ['bank']);
+        layout.pages[0]?.push({ type: 'folder', id: 'Play#1', name: 'Play', pages });
+        return layout;
+      };
+      arrive(homeOf({}, inside(['chess', 'cards'], ['maps', 'notes'])));
+      patch('board', { folder: 'Play#1' });
+      service.answers.edit = draftOf(inside(['chess'], ['cards', 'maps', 'notes']));
+      await nudge('item:cards', 1);
+      // The order is the same, but it is on the other page now.
+      expect(get()).toMatchObject({ spoken: 'Cards: posição 2 de 4, Play', toast: null, board: { folder: 'Play#1' } });
+    });
+
+    test('says the same place when there is nowhere to go', async () => {
+      service.answers.edit = draftOf(homeOf().draft.layout);
+      await nudge('item:bank', 1);
+      expect(get()).toMatchObject({ spoken: 'Bank: posição 1 de 1, Tela 2', toast: null });
+    });
+
+    test('offers room on a full screen, and then tells the same', async () => {
+      service.answers.edit = ({ makeRoom }) => (makeRoom ? draftOf(layoutOf(['phone'], ['maps'], ['mail', 'bank'])) : fails('edit.screenTooFull')());
+      await nudge('item:mail', 4);
+      expect(get().toast?.action?.label).toBe('Abrir espaço');
+      get().toast?.action?.run();
+      await settle();
+      expect(get()).toMatchObject({ spoken: 'Mail foi para a tela 2', toast: { text: 'Mail foi para a tela 2' } });
+    });
   });
 
   test('a screen changes its place', async () => {

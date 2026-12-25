@@ -7,4 +7,4 @@ import type { Place } from "./Place";
 /**
  * One change. Empty screens, folders and folder pages disappear after it.
  */
-export type Edit = { "type": "move", picked: Array<Picked>, to: Place, } | { "type": "createFolder", name: string, items: Array<ItemId>, } | { "type": "renameFolder", folder: FolderId, name: string, } | { "type": "dissolveFolder", folder: FolderId, } | { "type": "moveScreen", from: number, to: number, };
+export type Edit = { "type": "move", picked: Array<Picked>, to: Place, } | { "type": "nudge", picked: Picked, by: number, } | { "type": "createFolder", name: string, items: Array<ItemId>, } | { "type": "renameFolder", folder: FolderId, name: string, } | { "type": "dissolveFolder", folder: FolderId, } | { "type": "moveScreen", from: number, to: number, };

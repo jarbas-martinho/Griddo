@@ -65,7 +65,9 @@ O rascunho é o desenho novo, que só existe no computador. Nada aqui chega ao i
 | `guessWishes` | | `Wishes` | Palpite do que a pessoa quer à mão |
 | `organize` | `wishes`, `options` | `DraftView` | Monta uma sugestão pelas regras, sem IA |
 
-Uma mudança (`Edit`) é `move`, `createFolder`, `renameFolder`, `dissolveFolder` ou `moveScreen`. Telas e posições contam a partir de zero. As telas são numeradas como estavam antes da mudança, e as posições não contam o que foi pego.
+Uma mudança (`Edit`) é `move`, `nudge`, `createFolder`, `renameFolder`, `dissolveFolder` ou `moveScreen`. Telas e posições contam a partir de zero. As telas são numeradas como estavam antes da mudança, e as posições não contam o que foi pego.
+
+`nudge` é o passo dado pelo teclado: leva um item ou uma pasta `by` lugares adiante, ou para trás com um número negativo. Como um widget só anda por linhas inteiras e um ícone preenche o vazio antes dele, o Rust procura o próximo lugar que muda a ordem. Depois do último, passa para a tela vizinha ou para a página vizinha da pasta. No fim de tudo, nada muda.
 
 Com `makeRoom: false`, uma mudança que não cabe é recusada. Com `true`, o que sobra vai para a próxima tela com espaço. O resultado de `preview` conserva as telas e pastas que ficariam vazias, para que os números não mudem enquanto a pessoa arrasta.
 

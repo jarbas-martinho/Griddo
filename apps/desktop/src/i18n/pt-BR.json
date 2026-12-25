@@ -432,6 +432,7 @@
   "scr.t.movedN": "{n} itens foram para {b}",
   "scr.t.page": "Tela movida",
   "scr.t.sorted": "Tela ordenada por uso",
+  "scr.t.spot": "{a}: posição {i} de {n}, {b}",
   "scr.t.toclean": "{a} vai aparecer na Limpeza",
   "scr.t.ungroup": "Pasta desfeita",
   "scr.title": "Organize as telas",

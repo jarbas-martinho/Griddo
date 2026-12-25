@@ -432,6 +432,7 @@
   "scr.t.movedN": "{n} items moved to {b}",
   "scr.t.page": "Screen moved",
   "scr.t.sorted": "Screen sorted by use",
+  "scr.t.spot": "{a}: spot {i} of {n}, {b}",
   "scr.t.toclean": "{a} will show up in Cleanup",
   "scr.t.ungroup": "Folder ungrouped",
   "scr.title": "Arrange the screens",

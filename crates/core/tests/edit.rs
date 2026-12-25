@@ -316,6 +316,99 @@ fn moves_whole_screens() {
     );
 }
 
+fn nudge(picked: Picked, by: i32) -> Edit {
+    Edit::Nudge { picked, by }
+}
+
+#[test]
+fn goes_a_few_places_on_and_then_to_the_next_screen() {
+    let folder = || Picked::Folder { id: pasta() };
+    let last = "widget:W c0";
+    let same = "d0 d1 | a0 a1 a2 | Pasta(f0 f1 f2) b0";
+    let expected = [
+        (item("a0"), 1, "d0 d1 | a1 a0 a2 | Pasta(f0 f1 f2) b0"),
+        (item("a2"), -2, "d0 d1 | a2 a0 a1 | Pasta(f0 f1 f2) b0"),
+        (item("a1"), 4, "d0 d1 | a0 a2 | a1 Pasta(f0 f1 f2) b0"),
+        (folder(), -1, "d0 d1 | a0 a1 a2 Pasta(f0 f1 f2) | b0"),
+        (item("d0"), 1, "d1 d0 | a0 a1 a2 | Pasta(f0 f1 f2) b0"),
+        // There is nothing before the first screen, after the last one or past an end of the dock.
+        (item("a0"), -1, same),
+        (item("c0"), i32::MAX, same),
+        (item("d0"), i32::MIN, same),
+        (item("d1"), 1, same),
+        (item("a0"), 0, same),
+    ];
+
+    for (picked, by, expected) in expected {
+        let edit = nudge(picked, by);
+        let expected = format!("{expected} | {last}");
+        assert_eq!(after(&edit), Ok(expected), "{edit:?}");
+    }
+    assert_eq!(
+        after(&nudge(item("nope"), 1)),
+        Err(EditError::UnknownItem(ItemId::new("app:nope")))
+    );
+}
+
+#[test]
+fn goes_a_few_places_on_inside_a_folder_and_then_to_its_next_page() {
+    let named = |name: &str| app(name, name);
+    let pages = [["f0", "f1"], ["f2", "f3"]];
+    let pages = pages.map(|page| page.map(named).into()).into();
+    let snapshot = Snapshot::from_raw(&state(vec![vec![], vec![folder("Pasta", pages)]]));
+    let after = |name, by, places| {
+        let grid = GridSpec {
+            folder_columns: 1,
+            folder_rows: places,
+            ..GridSpec::default()
+        };
+        draw(&apply(&nudge(item(name), by), snapshot.layout(), &snapshot, &grid).unwrap())
+    };
+
+    let same = " | Pasta(f0 f1 / f2 f3)";
+    assert_eq!(after("f0", 1, 9), " | Pasta(f1 f0 / f2 f3)");
+    assert_eq!(after("f1", 1, 9), " | Pasta(f0 / f1 f2 f3)");
+    assert_eq!(after("f2", -1, 9), " | Pasta(f0 f1 f2 / f3)");
+    // The page is full, so the last one there gives its place.
+    assert_eq!(after("f2", -1, 2), " | Pasta(f0 f2 / f1 f3)");
+    assert_eq!(after("f0", -1, 9), same);
+    assert_eq!(after("f3", 3, 9), same);
+}
+
+/// One screen with widgets, by the first letter of their size, and with apps, by any other name.
+fn screen_of(names: &str) -> Draft {
+    let page = names.split(' ').map(|name| match &name[..1] {
+        "S" => widget(name, "a", "kind", "small"),
+        "M" => widget(name, "a", "kind", "medium"),
+        "L" => widget(name, "a", "kind", "large"),
+        _ => app(name, "App"),
+    });
+    let snapshot = Snapshot::from_raw(&state(vec![vec![], page.collect()]));
+    Draft::new(snapshot, GridSpec::default())
+}
+
+#[test]
+fn what_would_come_back_to_its_place_goes_further() {
+    let wide = || Picked::Item {
+        id: ItemId::new("widget:M"),
+    };
+    let goes = |names, picked, by| {
+        let mut draft = screen_of(names);
+        draft.apply(&nudge(picked, by)).unwrap();
+        let drawn = draw(draft.layout()).replace("widget:", "");
+        drawn.trim_start_matches(" | ").to_owned()
+    };
+
+    // The iPhone would put the same app back in the gap before the widget.
+    let (before, after) = ("a b c d e f g h M i j", "a b c d e f g i M h j");
+    assert_eq!(goes(before, item("h"), 1), after);
+    // A widget only starts at every other row, and the gap before it is not left empty.
+    let (above, below) = ("M a b c d e f g h i", "a b c d e f g h M i");
+    assert_eq!(goes(above, wide(), 1), below);
+    assert_eq!(goes(above, wide(), 4), below);
+    assert_eq!(goes(below, wide(), -1), above);
+}
+
 /// A dock and screens with this many apps, called `d0`, `a0`, `b0` and so on.
 fn full_of<const N: usize>(counts: [(&str, usize); N]) -> Draft {
     let apps = counts.map(|(prefix, count)| -> Vec<Value> {
@@ -556,7 +649,46 @@ fn any_edit() -> impl Strategy<Value = Edit> {
         }),
         1 => any_folder.prop_map(|folder| Edit::DissolveFolder { folder }),
         1 => (0..4_usize, 0..4_usize).prop_map(|(from, to)| Edit::MoveScreen { from, to }),
+        2 => (proptest::sample::select(APPS), -4..5).prop_map(|(name, by)| nudge(item(name), by)),
     ]
+}
+
+/// Some screens with apps and widgets of every size.
+fn any_screens() -> impl Strategy<Value = Draft> {
+    let thing = prop_oneof![
+        4 => Just(""),
+        2 => Just("small"),
+        1 => Just("medium"),
+        1 => Just("large"),
+    ];
+    let screens = proptest::collection::vec(proptest::collection::vec(thing, 1..9), 2..4);
+    screens.prop_filter_map("it does not fit", |screens| {
+        let mut count = 0;
+        let mut thing = |size: &str| {
+            count += 1;
+            let name = format!("n{count}");
+            match size {
+                "" => app(&name, "App"),
+                size => widget(&name, "a", "kind", size),
+            }
+        };
+        let mut lists = vec![vec![]];
+        for sizes in &screens {
+            lists.push(sizes.iter().map(|size| thing(size)).collect());
+        }
+        let draft = Draft::new(Snapshot::from_raw(&state(lists)), GridSpec::default());
+        draft.problems().is_empty().then_some(draft)
+    })
+}
+
+/// The screen where an item is, and its position there.
+fn place_of(draft: &Draft, id: &ItemId) -> (usize, usize) {
+    let screens = draft.layout().pages.iter().enumerate();
+    let mut places = screens.filter_map(|(screen, page)| {
+        let is_there = |entry: &Entry| entry.item_ids().any(|item| item == id);
+        Some((screen, page.iter().position(is_there)?))
+    });
+    places.next().unwrap()
 }
 
 proptest! {
@@ -573,6 +705,34 @@ proptest! {
                 prop_assert_eq!(&next, &next.normalized());
                 layout = next;
             }
+        }
+    }
+
+    /// Nobody can get anything stuck by holding the key.
+    #[test]
+    fn one_place_at_a_time_everything_gets_to_the_last_screen(
+        mut draft in any_screens(), which in any::<proptest::sample::Index>(),
+    ) {
+        let first = draft.layout().pages[0].iter().flat_map(Entry::item_ids);
+        let id = which.get(&first.cloned().collect::<Vec<_>>()).clone();
+        let mut place = place_of(&draft, &id);
+        loop {
+            let before = draft.layout().clone();
+            let on = nudge(Picked::Item { id: id.clone() }, 1);
+            if let Err(error) = draft.apply(&on) {
+                // The next screen has no room for it, which the person is told.
+                prop_assert!(matches!(error, EditError::DoesNotFit(_)));
+                break;
+            }
+            if *draft.layout() == before {
+                prop_assert_eq!(place.0, draft.layout().pages.len() - 1);
+                break;
+            }
+            let next = place_of(&draft, &id);
+            // A screen that becomes empty goes away, and the others count one less.
+            let gone = before.pages.len() - draft.layout().pages.len();
+            prop_assert!((next.0 + gone, next.1) > place, "from {place:?} to {next:?}");
+            place = next;
         }
     }
 

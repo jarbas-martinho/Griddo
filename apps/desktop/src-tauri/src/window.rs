@@ -40,6 +40,8 @@ pub(crate) fn open<R: Runtime>(app: &AppHandle<R>, chosen: Chosen) -> tauri::Res
         .visible(false)
         .theme(theme)
         .background_color(background(theme.unwrap_or(Theme::Light)))
+        // On Windows, F5 would start the page again and lose where the person was.
+        .browser_accelerator_keys(false)
         .on_navigation(pages)
         .on_page_load(move |window, load| {
             if load.event() == PageLoadEvent::Finished {

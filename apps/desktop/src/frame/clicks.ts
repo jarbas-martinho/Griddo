@@ -16,3 +16,9 @@ export function onQuickClick(event: MouseEvent): void {
     event.stopPropagation();
   }
 }
+
+/** The menu of a browser starts the page again, which loses where the person was. It is only good for text. */
+export function onBrowserMenu(event: MouseEvent): void {
+  const isField = event.target instanceof Element && event.target.closest('input, textarea') !== null;
+  if (!isField && !getSelection()?.toString()) event.preventDefault();
+}

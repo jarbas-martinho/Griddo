@@ -202,6 +202,7 @@ As cores têm significado:
 - **Não fecha durante uma mudança**, para o iPhone não ficar no meio do caminho. Se o sistema encerrar o programa mesmo assim, ele espera a gravação ou o app da vez terminar.
 - **Um só programa aberto por vez.** Abrir de novo traz para a frente a janela que já existe. Dois programas abertos usariam os mesmos arquivos.
 - **Página fechada em si.** A política de conteúdo (CSP) só deixa a página falar com a janela. Quem fala com a IA é o Rust.
+- **Sem as teclas nem o menu de um navegador.** "Recarregar" começaria a página de novo, e a pessoa perderia o lugar em que estava. As teclas são desligadas no Windows, o único sistema em que a janela as traz. O menu do botão direito só abre onde há texto para copiar ou colar.
 - **Log pequeno.** Dois arquivos de até 1 MB. As outras bibliotecas só escrevem avisos e erros, porque a `idevice` põe chaves de pareamento nos registros de `debug`.
 
 ## Servidor de desenvolvimento

@@ -89,11 +89,14 @@ test('what was chosen is there when the program opens again', async ({ griddo, p
   await expect(again.step('settings')).toBeVisible();
 });
 
-test('the keys of a browser do not take the person back to the start', async ({ griddo, page, program }) => {
+test('neither the menu nor the keys of a browser take the person back to the start', async ({ griddo, page, program }) => {
   test.skip(process.platform !== 'win32', 'only the Windows of the tests has a keyboard to press');
   await speak(griddo, 'pt-BR', 'Português');
-  const heard = page.evaluate(() => new Promise<string>((resolve) => { addEventListener('keydown', ({ key }) => { resolve(key); }); }));
+  const asked = page.evaluate(() => new Promise<boolean>((resolve) => { addEventListener('contextmenu', ({ defaultPrevented }) => { resolve(defaultPrevented); }); }));
+  await griddo.title.click({ button: 'right' });
+  expect(await asked, 'the menu of the browser stayed closed').toBe(true);
 
+  const heard = page.evaluate(() => new Promise<string>((resolve) => { addEventListener('keydown', ({ key }) => { resolve(key); }); }));
   program.press('{F5}');
   expect(await heard).toBe('F5');
 

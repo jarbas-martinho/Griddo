@@ -29,6 +29,7 @@ beforeEach(() => {
   service = new FakeService({
     ai: () => ai,
     aiModels: MODELS,
+    testAiKey: MODELS,
     setAiKey: () => view({ hasKey: true, ready: true }),
     forgetAiKey: () => view({ hasKey: false, ready: false }),
     saveSettings: ({ settings }: Extract<ServiceRequest, { type: 'saveSettings' }>) => {
@@ -48,8 +49,9 @@ describe('a key', () => {
     expect(key()).toHaveFocus();
     await userEvent.type(key(), 'secret');
     await press('Testar e salvar');
+    expect(service.requests('testAiKey')).toEqual([{ type: 'testAiKey', provider: 'one', key: 'secret' }]);
     expect(service.requests('setAiKey')).toEqual([{ type: 'setAiKey', provider: 'one', key: 'secret', keep: true }]);
-    expect(service.requests('aiModels')).toHaveLength(1);
+    expect(service.requests('aiModels')).toEqual([]);
     expect(screen.getByText('Chave funcionando')).toBeVisible();
     expect(key()).toHaveValue('');
     expect(get().suggestion.by).toBe('ai');
@@ -69,22 +71,41 @@ describe('a key', () => {
     expect(key()).toHaveAttribute('type', 'password');
   });
 
-  test('that is refused stays out, with the reason', async () => {
-    service.answers.aiModels = fails('ai.wrongKey');
+  test('that is refused stays out, with the reason, and the one in use stays', async () => {
+    ai = { ...ai, hasKey: true, ready: true };
+    set({ ai });
+    patch('suggestion', { by: 'ai' });
+    service.answers.testAiKey = fails('ai.wrongKey');
     render(<KeyDialog />);
     await userEvent.type(key(), 'secret');
     await press('Testar e salvar');
     expect(screen.getByText(/O provedor recusou a chave/)).toBeVisible();
-    expect(service.requests('forgetAiKey')).toHaveLength(1);
+    expect([...service.requests('setAiKey'), ...service.requests('forgetAiKey')]).toEqual([]);
     expect(button('Testar e salvar')).toBeEnabled();
+    await press('Cancelar');
+    expect(get()).toMatchObject({ ai: { hasKey: true, ready: true }, suggestion: { by: 'ai' } });
   });
 
-  test('is only kept if the person wants', async () => {
-    render(<KeyDialog />);
-    await userEvent.click(screen.getByRole('checkbox', { name: /Guardar a chave/ }));
+  test('is only kept if the person wants, and the window says so from then on', async () => {
+    const box = () => screen.getByRole('checkbox', { name: /Guardar a chave/ });
+    const { unmount } = render(<KeyDialog />);
+    await userEvent.click(box());
     await userEvent.type(key(), 'secret');
     await press('Testar e salvar');
     expect(service.requests('setAiKey')[0]?.keep).toBe(false);
+    unmount();
+
+    render(<KeyDialog />);
+    expect(key()).toHaveAttribute('placeholder', 'Vale só até fechar o app. Cole outra para trocar.');
+    // There is nothing to keep until another one is written.
+    expect(box()).toBeDisabled();
+    expect(box()).not.toBeChecked();
+    await userEvent.type(key(), 'another');
+    await userEvent.click(box());
+    await press('Testar e salvar');
+    expect(service.requests('setAiKey')[1]?.keep).toBe(true);
+    expect(key()).toHaveAttribute('placeholder', 'Já guardada. Cole outra para trocar.');
+    expect(box()).toBeChecked();
   });
 
   test('cannot be kept where there is no vault', async () => {
@@ -104,8 +125,16 @@ describe('a key', () => {
     render(<KeyDialog />);
     await press('Remover chave');
     expect(service.requests('forgetAiKey')).toHaveLength(1);
-    expect(get().suggestion.by).toBe('rules');
-    expect(get().dialog).toBeNull();
+    expect(get()).toMatchObject({ dialog: null, suggestion: { by: 'rules' }, toast: { text: 'Chave removida' } });
+  });
+
+  test('that could not be taken out is not told as gone', async () => {
+    ai = { ...ai, hasKey: true, ready: true };
+    set({ ai });
+    service.answers.forgetAiKey = fails('ai.vault');
+    render(<KeyDialog />);
+    await press('Remover chave');
+    expect(get().toast?.text).not.toBe('Chave removida');
   });
 
   test('that is already there can be tested without writing it again', async () => {
@@ -133,6 +162,14 @@ describe('the provider', () => {
     expect(service.requests('saveSettings')[0]?.settings.ai.provider).toBe('here');
     expect(screen.queryByLabelText('Chave')).toBeNull();
     expect(screen.getByText('Roda neste computador, sem chave e sem internet.')).toBeVisible();
+  });
+
+  test('that does not answer on this computer is not blamed on the internet', async () => {
+    service.answers.aiModels = fails('ai.unreachable');
+    render(<KeyDialog />);
+    await pick(/Here/);
+    await press('Testar e salvar');
+    expect(screen.getByText('Here não respondeu neste computador. Abra o programa e teste de novo.')).toBeVisible();
   });
 
   test('of another address takes the address', async () => {
@@ -206,7 +243,7 @@ describe('during the test', () => {
   let answer: () => void;
 
   beforeEach(async () => {
-    service.answers.aiModels = () => new Promise((resolve) => { answer = () => { resolve(MODELS); }; });
+    service.answers.testAiKey = () => new Promise((resolve) => { answer = () => { resolve(MODELS); }; });
     patch('suggestion', { by: 'rules', state: 'ready' });
     render(<KeyDialog />);
     await userEvent.type(key(), 'secret');
@@ -218,20 +255,103 @@ describe('during the test', () => {
     fireEvent.keyDown(screen.getByRole('radiogroup'), { key: 'ArrowRight' });
     await userEvent.type(key(), 'more');
     expect(key()).toHaveValue('secret');
-    expect(button('Remover chave')).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: /Guardar a chave/ })).toBeDisabled();
     await act(async () => { answer(); await settle(); });
     expect(service.requests('saveSettings')).toEqual([]);
     expect(get()).toMatchObject({ ai: { provider: 'one' }, models: MODELS });
     expect(screen.getByRole('radio', { name: /Here/ })).toBeEnabled();
   });
 
-  test('closing means that nothing else is chosen', async () => {
+  test('closing means that nothing else is chosen, and that the key is not kept', async () => {
     await press('Cancelar');
     cleanup();
     // The dialog may be open again by the time the answer comes.
     set({ dialog: 'key' });
     await act(async () => { answer(); await settle(); });
     expect(get().suggestion).toMatchObject({ by: 'rules', state: 'ready' });
+    expect(service.requests('setAiKey')).toEqual([]);
+  });
+});
+
+describe('giving up', () => {
+  const chosen = () => get().settings.ai;
+
+  beforeEach(() => {
+    ai = { ...ai, hasKey: true, ready: true };
+    set({ ai });
+    patch('suggestion', { by: 'ai' });
+  });
+
+  test.each([
+    ['the button', () => press('Cancelar')],
+    ['the Escape key', async () => { await userEvent.keyboard('{Escape}'); await act(settle); }],
+  ])('with %s goes back to the provider that was in use', async (_, giveUp) => {
+    render(<KeyDialog />);
+    await pick(/Here/);
+    expect(get().ai).toMatchObject({ provider: 'here', ready: false });
+    await giveUp();
+    expect(get()).toMatchObject({ dialog: null, ai: { provider: 'one', ready: true }, suggestion: { by: 'ai' } });
+    expect(service.requests('saveSettings').at(-1)?.settings.ai.provider).toBe('one');
+  });
+
+  test('goes back to the address that worked', async () => {
+    const kept = { ...chosen(), provider: 'other', models: { other: 'model-1' }, addresses: { other: 'https://ai-one.example/v1' } };
+    ai = { ...ai, provider: 'other', model: 'model-1' };
+    set((state) => ({ ai, settings: { ...state.settings, ai: kept } }));
+    service.answers.aiModels = fails('ai.unreachable');
+    render(<KeyDialog />);
+    await userEvent.type(screen.getByLabelText('Endereço'), '/wrong');
+    await press('Testar e salvar');
+    expect(chosen().addresses).toEqual({ other: 'https://ai-one.example/v1/wrong' });
+    await press('Cancelar');
+    expect(chosen()).toEqual(kept);
+  });
+
+  test('keeps what already passed the test', async () => {
+    render(<KeyDialog />);
+    await pick(/Here/);
+    await press('Testar e salvar');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Modelo' }), 'model-1');
+    await act(settle);
+    await pick(/Outro endereço/);
+    await press('Cancelar');
+    expect(get().ai).toMatchObject({ provider: 'here', model: 'model-1', ready: true });
+  });
+
+  test('keeps a key that works and has no model yet, when there was no AI before', async () => {
+    ai = { ...ai, hasKey: false, ready: false };
+    set({ ai });
+    service.answers.setAiKey = () => { ai = { ...ai, hasKey: true, ready: false }; return ai; };
+    render(<KeyDialog />);
+    await pick(/Outro endereço/);
+    await userEvent.type(screen.getByLabelText('Endereço'), 'https://ai.example/v1');
+    await userEvent.type(screen.getByLabelText('Chave, se precisar'), 'secret');
+    await press('Testar e salvar');
+    expect(screen.getByText('Funcionou. Agora escolha o modelo.')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await act(settle);
+    expect(get()).toMatchObject({ ai: { provider: 'other', hasKey: true, ready: false }, suggestion: { by: 'rules' } });
+  });
+
+  test('goes back to the AI that worked when the new one has no model yet', async () => {
+    render(<KeyDialog />);
+    await pick(/Here/);
+    await press('Testar e salvar');
+    expect(screen.getByText('Funcionou. Agora escolha o modelo.')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await act(settle);
+    expect(get().ai).toMatchObject({ provider: 'one', ready: true });
+  });
+
+  test('takes back a model that was not tested', async () => {
+    set({ models: MODELS });
+    render(<KeyDialog />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Modelo' }), 'model-2');
+    await act(settle);
+    const before = get().suggestion;
+    await press('Cancelar');
+    expect(chosen().models).toEqual({});
+    expect(get().suggestion).toBe(before);
   });
 });
 

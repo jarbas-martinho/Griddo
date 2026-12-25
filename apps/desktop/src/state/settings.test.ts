@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import type { AiView, ModelChoice, Settings } from '../service/types';
 import { AI, fails, FakeService, homeOf, SETTINGS, settle } from '../test/fake';
 import { arrive } from './phone';
-import { changeAi, forgetKey, listModels, saveKey, saveSettings } from './settings';
+import { changeAi, forgetKey, isPassing, listModels, saveKey, saveSettings } from './settings';
 import { get } from './store';
 
 let service: FakeService;
@@ -81,29 +81,35 @@ describe('the AI', () => {
   });
 
   test('takes a key that works, and says which models there are', async () => {
+    service.answers.testAiKey = [{ id: 'model-1', name: 'Model 1' }];
     service.answers.setAiKey = { ...AI, hasKey: true, ready: true };
-    service.answers.aiModels = [{ id: 'model-1', name: 'Model 1' }];
     expect(await saveKey(' key ', true)).toBeNull();
+    expect(service.requests('testAiKey')).toEqual([{ type: 'testAiKey', provider: 'one', key: 'key' }]);
     expect(service.requests('setAiKey')).toEqual([{ type: 'setAiKey', provider: 'one', key: 'key', keep: true }]);
     expect(get().ai.ready).toBe(true);
     expect(get().models).toEqual([{ id: 'model-1', name: 'Model 1' }]);
   });
 
-  test('does not keep a key that the provider refuses', async () => {
-    service.answers.setAiKey = { ...AI, hasKey: true, ready: true };
-    service.answers.aiModels = fails('ai.wrongKey');
-    service.answers.forgetAiKey = AI;
-    expect(await saveKey('key', true)).toMatchObject({ code: 'ai.wrongKey' });
-    expect(service.requests('forgetAiKey')).toEqual([{ type: 'forgetAiKey', provider: 'one' }]);
-    expect(get().ai.hasKey).toBe(false);
+  test.each(['ai.wrongKey', 'ai.unreachable'])('leaves the key from before as it was when the new one fails with %s', async (code) => {
+    service.answers.testAiKey = fails(code);
+    expect(await saveKey('key', true)).toMatchObject({ code });
+    expect([...service.requests('setAiKey'), ...service.requests('forgetAiKey')]).toEqual([]);
   });
 
-  test('keeps a key that could not be tested, and says so', async () => {
+  test('does not take a key that is no longer wanted when the answer comes', async () => {
+    service.answers.testAiKey = [];
+    expect(await saveKey('key', true, () => false)).toBeNull();
+    expect(service.requests('setAiKey')).toEqual([]);
+  });
+
+  test('knows which keys last only until the program closes', async () => {
+    service.answers.testAiKey = [];
     service.answers.setAiKey = { ...AI, hasKey: true, ready: true };
-    service.answers.aiModels = fails('ai.unreachable');
-    expect(await saveKey('key', false)).toMatchObject({ code: 'ai.unreachable' });
-    expect(service.requests('forgetAiKey')).toEqual([]);
-    expect(get().ai.hasKey).toBe(true);
+    await saveKey('key', false);
+    expect(isPassing(get(), 'one')).toBe(true);
+    expect(isPassing(get(), 'here')).toBe(false);
+    await saveKey('key', true);
+    expect(isPassing(get(), 'one')).toBe(false);
   });
 
   test('forgets the key and the models that it gave', async () => {

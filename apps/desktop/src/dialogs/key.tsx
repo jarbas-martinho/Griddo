@@ -6,8 +6,8 @@ import { Note } from '../parts/panel';
 import { platform } from '../parts/platform';
 import { openKeyPage, type ServiceError } from '../service';
 import type { Provider } from '../service/types';
-import { complain, say } from '../state/messages';
-import { changeAi, forgetKey, listModels, saveKey } from '../state/settings';
+import { complain, say, toast } from '../state/messages';
+import { changeAi, forgetKey, isPassing, listModels, saveKey } from '../state/settings';
 import { get, set, useApp, useTexts } from '../state/store';
 import { chooseWho } from '../state/suggest';
 
@@ -49,24 +49,21 @@ function Models({ onPick }: { onPick: (model: string) => void }) {
   );
 }
 
-function close() {
-  // Without a key the AI cannot be the one chosen.
-  if (!get().ai.ready && get().suggestion.by === 'ai') chooseWho('rules');
-  set({ dialog: null });
-}
-
 /** Where a person chooses their own AI. The key goes to the password manager of the system and is never shown again. */
 export function KeyDialog() {
   const texts = useTexts();
   const { t } = texts;
   const { providers, provider, hasKey, canKeepKey, ready } = useApp(({ ai }) => ai);
   const addresses = useApp(({ settings }) => settings.ai.addresses);
+  const passing = useApp((state) => isPassing(state, provider));
   const chosen = providers.find(({ id }) => id === provider);
   const [key, setKey] = useState('');
   const [address, setAddress] = useState<string>();
-  const [keep, setKeep] = useState(true);
+  const [keep, setKeep] = useState(!passing);
   const [state, setState] = useState<'idle' | 'testing' | 'works'>('idle');
   const [problem, setProblem] = useState<ServiceError | null>(null);
+  /** The last choices that passed the test, which giving up goes back to, and whether the AI is ready with them. */
+  const good = useRef({ choices: get().settings.ai, ready: get().ai.ready });
   /** An answer may come after the person gave up. */
   const here = useRef(true);
   useEffect(() => {
@@ -85,11 +82,27 @@ export function KeyDialog() {
   const missing = (chosen?.needsKey === true && !hasKey && !typed) || (open && !place.trim());
   const testing = state === 'testing';
 
+  const close = () => { set({ dialog: null }); };
+  const giveUp = async () => {
+    close();
+    if (get().settings.ai !== good.current.choices) await changeAi(good.current.choices);
+    // Without a key the AI cannot be the one chosen.
+    if (!get().ai.ready && get().suggestion.by === 'ai') chooseWho('rules');
+  };
+  const takeIt = () => {
+    const { ai, settings } = get();
+    // One that still needs a model is better than none, but not than the one that works.
+    if (!ai.ready && good.current.ready) return;
+    good.current = { choices: settings.ai, ready: ai.ready };
+    if (ai.ready) chooseWho('ai');
+  };
+
   const startAgain = () => { setState('idle'); setProblem(null); };
   const pickProvider = (id: string) => {
     if (id === provider || testing) return;
     startAgain();
     setKey('');
+    setKeep(!isPassing(get(), id));
     setAddress(undefined);
     void changeAi({ provider: id });
   };
@@ -104,7 +117,7 @@ export function KeyDialog() {
       if (!kept) { setState('idle'); return; }
       setAddress(undefined);
     }
-    const found = typed ? await saveKey(key, keep && canKeepKey) : await listModels();
+    const found = typed ? await saveKey(key, keep && canKeepKey, () => here.current) : await listModels();
     if (!here.current) return;
     setState(found ? 'idle' : 'works');
     setProblem(found);
@@ -112,21 +125,23 @@ export function KeyDialog() {
     setKey('');
     const { ai } = get();
     say(t(ai.ready ? (wantsKey && ai.hasKey ? 'key.ok' : 'key.works') : 'key.pick'));
-    if (ai.ready) chooseWho('ai');
+    takeIt();
   };
   const pickModel = async (model: string) => {
     await changeAi({ models: { ...get().settings.ai.models, [provider]: model } });
-    if (here.current && get().ai.ready) chooseWho('ai');
+    if (here.current && state === 'works') takeIt();
   };
   const remove = async () => {
     await forgetKey();
-    close();
+    const isGone = !get().ai.hasKey;
+    await giveUp();
+    if (isGone) toast(t('key.removed'));
   };
   const onEnter = (event: KeyboardEvent) => { if (event.key === 'Enter') void test(); };
 
   return (
     <Dialog
-      title={t('key.title')} className="key-dialog" onClose={close}
+      title={t('key.title')} className="key-dialog" onClose={() => void giveUp()}
       foot={(
         <>
           {saved && <Button kind="ghost" disabled={testing} onClick={() => void remove()}>{t('key.remove')}</Button>}
@@ -135,7 +150,7 @@ export function KeyDialog() {
             ? <Button kind="ink" icon="check" disabled={!ready} onClick={close}>{t('key.done')}</Button>
             : (
               <>
-                <Button onClick={close}>{t('g.cancel')}</Button>
+                <Button onClick={() => void giveUp()}>{t('g.cancel')}</Button>
                 <Button kind="ink" disabled={missing || testing} onClick={() => void test()}>{t(testing ? 'key.testing' : 'key.save')}</Button>
               </>
             )}
@@ -162,15 +177,24 @@ export function KeyDialog() {
           </span>
           <input
             id="ai-key" data-autofocus className="field mono" type="password" spellCheck={false} autoComplete="off" value={key}
-            placeholder={saved ? t('key.saved') : undefined} readOnly={testing} onKeyDown={onEnter} onChange={({ target }) => { startAgain(); setKey(target.value); }}
+            placeholder={saved ? t(passing ? 'key.passing' : 'key.saved') : undefined} readOnly={testing} onKeyDown={onEnter} onChange={({ target }) => { startAgain(); setKey(target.value); }}
           />
           {canKeepKey
-            ? <Check on={keep} onChange={setKeep}>{t('key.keep')}<span className="small">{t(`key.vault.${platform()}`)}</span></Check>
+            ? (
+              // With nothing written there is nothing to keep, and it only tells where the key that is there went.
+              <Check on={keep} onChange={setKeep} disabled={testing || (saved && !typed)}>
+                {t('key.keep')}<span className="small">{t(`key.vault.${platform()}`)}</span>
+              </Check>
+            )
             : <p className="small">{t('key.noVault')}</p>}
         </div>
       )}
       <Models onPick={(model) => void pickModel(model)} />
-      {problem && <Note icon="warning" tone="danger">{texts.failure(problem)}</Note>}
+      {problem && (
+        <Note icon="warning" tone="danger">
+          {problem.code === 'ai.unreachable' && !wantsKey ? t('key.hereOff', { a: chosen?.name ?? provider }) : texts.failure(problem)}
+        </Note>
+      )}
       {state === 'works' && <Note icon="check" tone="ok">{t(!ready ? 'key.pick' : wantsKey && hasKey ? 'key.ok' : 'key.works')}</Note>}
     </Dialog>
   );

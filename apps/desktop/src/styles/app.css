@@ -361,6 +361,8 @@ h1:focus-visible, h2:focus-visible { outline: none; }
   border-color: var(--ink);
   color: var(--on-ink);
 }
+.check:has(:disabled), .check input:disabled { cursor: default; }
+.check input:checked:disabled + .check-box { background: var(--ink-3); border-color: var(--ink-3); }
 .check input:focus-visible + .check-box, .who input:focus-visible + .rd {
   outline: 2.5px solid var(--focus);
   outline-offset: 2px;

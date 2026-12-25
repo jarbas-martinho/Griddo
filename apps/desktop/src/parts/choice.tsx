@@ -50,15 +50,16 @@ interface CheckProps {
   mixed?: boolean;
   /** Its name, when there is no text next to it. */
   label?: string;
+  disabled?: boolean;
   children?: ReactNode;
   className?: string;
 }
 
-export function Check({ on, onChange, mixed = false, label, children, className }: CheckProps) {
+export function Check({ on, onChange, mixed = false, label, disabled, children, className }: CheckProps) {
   return (
     <label className={cx('check', className)}>
       <input
-        type="checkbox" checked={on} aria-label={label} onChange={(event) => { onChange(event.target.checked); }}
+        type="checkbox" checked={on} disabled={disabled} aria-label={label} onChange={(event) => { onChange(event.target.checked); }}
         ref={(input) => { if (input) input.indeterminate = mixed; }}
       />
       <span className="check-box"><Icon name={mixed ? 'minus' : 'check'} size={13} /></span>

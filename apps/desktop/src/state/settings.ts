@@ -2,7 +2,7 @@ import { ask, type ServiceError } from '../service';
 import type { AiSettings, AiView, Settings } from '../service/types';
 import { reviewApps } from './apps';
 import { complain } from './messages';
-import { get, set } from './store';
+import { get, set, type State } from './store';
 import { oneByOne } from './turns';
 
 const inTurn = oneByOne();
@@ -52,7 +52,21 @@ export async function changeAi(change: Partial<AiSettings>): Promise<boolean> {
   return true;
 }
 
-/** Asks the provider for its models, which is also the test of the key. */
+/** A key belongs to its provider and to the address that the person wrote for it. */
+const keyName = ({ settings }: State, provider: string) => [provider, settings.ai.addresses[provider]].join(' ');
+
+/** Whether the key of a provider lasts only until the program closes. */
+export const isPassing = (state: State, provider: string): boolean => state.passing.includes(keyName(state, provider));
+
+function markPassing(provider: string, isOne: boolean): void {
+  set((state) => {
+    const name = keyName(state, provider);
+    const others = state.passing.filter((other) => other !== name);
+    return { passing: isOne ? [...others, name] : others };
+  });
+}
+
+/** Asks the provider for its models, which is also the test of the key that is already there. */
 export async function listModels(): Promise<ServiceError | null> {
   const { provider } = get().ai;
   try {
@@ -64,23 +78,28 @@ export async function listModels(): Promise<ServiceError | null> {
   }
 }
 
-/** Takes a key and tests it. Returns what went wrong. A key that the provider refuses is forgotten. */
-export async function saveKey(key: string, keep: boolean): Promise<ServiceError | null> {
+/** Tests a key and takes it when it works. Returns what went wrong, and then the one from before stays as it was. */
+export async function saveKey(key: string, keep: boolean, isWanted = () => true): Promise<ServiceError | null> {
   const { provider } = get().ai;
+  const typed = { provider, key: key.trim() };
   try {
-    await learn(ask({ type: 'setAiKey', provider, key: key.trim(), keep }));
-    set({ models: null });
-    const problem = await listModels();
-    if (problem?.code === 'ai.wrongKey') await learn(ask({ type: 'forgetAiKey', provider }));
-    return problem;
+    const models = await ask({ type: 'testAiKey', ...typed });
+    // The person may have given up while the provider answered.
+    if (!isWanted()) return null;
+    await learn(ask({ type: 'setAiKey', ...typed, keep }));
+    markPassing(provider, !keep);
+    if (get().ai.provider === provider) set({ models });
+    return null;
   } catch (problem) {
     return problem as ServiceError;
   }
 }
 
 export async function forgetKey(): Promise<void> {
+  const { provider } = get().ai;
   try {
-    await learn(ask({ type: 'forgetAiKey', provider: get().ai.provider }));
+    await learn(ask({ type: 'forgetAiKey', provider }));
+    markPassing(provider, false);
     set({ models: null });
   } catch (problem) {
     complain(problem as ServiceError);

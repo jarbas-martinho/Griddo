@@ -191,6 +191,8 @@ export interface State extends OneIphone {
   ai: AiView;
   /** The models of the provider in use, once it was asked. */
   models: ModelChoice[] | null;
+  /** The keys that last until the program closes, because the person did not want them kept. */
+  passing: string[];
   step: StepId;
   link: Link;
   dialog: DialogId | null;
@@ -219,7 +221,7 @@ let store: StoreApi<State> | undefined;
 /** Starts the state. It happens once, or once for each test. */
 export function open(boot: Boot): void {
   store = createStore<State>(() => ({
-    ...boot, ...noIphone(boot.ai), models: null, step: 'connect', link: { type: 'searching', problem: null }, dialog: null, toast: null, spoken: '',
+    ...boot, ...noIphone(boot.ai), models: null, passing: [], step: 'connect', link: { type: 'searching', problem: null }, dialog: null, toast: null, spoken: '',
   }));
 }
 

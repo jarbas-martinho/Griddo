@@ -85,6 +85,8 @@ impl fmt::Debug for Desks {
 pub(crate) struct Happening {
     connected: Option<bool>,
     readiness: Option<Readiness>,
+    /// How long each answer takes.
+    delay_ms: Option<u64>,
     /// These take the place of the faults from before.
     faults: Option<Vec<Fault>>,
 }
@@ -96,6 +98,9 @@ impl Happening {
         }
         if let Some(readiness) = self.readiness {
             iphone.set_readiness(readiness);
+        }
+        if let Some(delay) = self.delay_ms {
+            iphone.set_delay(Duration::from_millis(delay));
         }
         if let Some(faults) = self.faults {
             iphone.clear_faults();

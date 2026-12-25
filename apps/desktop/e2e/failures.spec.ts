@@ -268,12 +268,13 @@ test.describe('while removing', () => {
   });
 
   test('stopped in the middle, the others stay', async ({ desk, griddo }) => {
-    // A long list, for there to be time to stop.
-    await desk.neverUsed();
     const { n } = await askToRemove(griddo, desk);
-    expect(n).toBeGreaterThan(4 * AWAY);
+    // For there to be time to stop.
+    await desk.iphone({ delayMs: 800 });
     await griddo.button('clean.dGo', { n }).click();
+    await griddo.titled('clean.runT', { i: 2, n });
     await griddo.button('clean.stop').click();
+    await desk.iphone({ delayMs: 0 });
     await expect(griddo.button('clean.next')).toBeVisible();
 
     const left = (await desk.call({ type: 'cleanup' })).filter(({ suggestion }) => suggestion !== null).length;

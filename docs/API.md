@@ -371,10 +371,11 @@ Toda mesa tem dois iPhones:
 
 ### Fazer algo acontecer
 
-O corpo aceita três campos. O que ele não diz fica como estava.
+O corpo aceita quatro campos. O que ele não diz fica como estava.
 
 - `connected`: `false` tira o cabo e `true` põe de volta.
 - `readiness`: `ready`, `locked` ou `needsTrust`. É o que aparece ao procurar iPhones e o que impede de abrir.
+- `delayMs`: quanto cada resposta demora, em milissegundos. No começo, vale `GRIDDO_DEV_DELAY_MS`.
 - `faults`: os defeitos a imitar daqui em diante. A lista nova toma o lugar da anterior, e `[]` conserta tudo.
 
 | Defeito | O que imita |

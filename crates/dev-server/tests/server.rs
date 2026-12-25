@@ -2,7 +2,11 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::{fs, path::Path, time::Duration};
+use std::{
+    fs,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use axum::{
     Router,
@@ -129,6 +133,22 @@ async fn things_happen_to_an_iphone_when_asked() {
     assert_eq!(none, json!([]));
     assert_eq!(one[0]["readiness"], "needsTrust");
     assert_eq!(missing, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn an_iphone_can_become_slower() {
+    let server = server();
+    let devices = json!({ "type": "devices" });
+    let id = ask(&server, "main", &devices).await[0]["id"].clone();
+    ask(&server, "main", &json!({ "type": "connect", "id": id })).await;
+
+    let slower = json!({ "delayMs": 200 });
+    let (status, _) = post(&server, "/api/main/iphones/0", &slower).await;
+    let start = Instant::now();
+    ask(&server, "main", &json!({ "type": "refresh" })).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert!(start.elapsed() >= Duration::from_millis(200));
 }
 
 #[tokio::test]

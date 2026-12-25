@@ -10,7 +10,7 @@ export type Fault =
   | 'renewsWidgets' | 'movesTheLastItem' | 'putsWidgetsFirst' | 'resetsWidgets'
   | { takesReads: number } | { refusesRemoval: string } | { dropsOnRemoval: string };
 
-interface Happening { connected?: boolean; readiness?: Readiness; faults?: Fault[] }
+interface Happening { connected?: boolean; readiness?: Readiness; delayMs?: number; faults?: Fault[] }
 
 /** The screens by name, the dock first. A folder is its name and what is inside. */
 export type Screens = (string | [string, string[]])[][];

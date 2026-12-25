@@ -143,8 +143,10 @@ test('the search is a shortcut away, and Escape leaves it', async ({ griddo }) =
 });
 
 test('the steps, the choices and a dialog need no mouse', async ({ griddo, page }) => {
-  await griddo.step('screens').focus();
-  await griddo.press('Shift+Tab', 'Enter');
+  await griddo.step('usage').focus();
+  await griddo.press('Tab');
+  await expect(griddo.step('clean')).toBeFocused();
+  await griddo.press('Enter');
   await griddo.titled('clean.title', { n: 5, w: 3 });
 
   await griddo.step('screens').focus();

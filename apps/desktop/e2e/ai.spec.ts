@@ -1,9 +1,8 @@
 import { GOOD_KEY, MODEL, numbersOf, oneScreen, picturesOf, wordsOf } from './support/ai';
 import type { Griddo } from './support/griddo';
+import { DOT, holds, sizeOf, withNote } from './support/pictures';
 import { expect, test } from './support/test';
 
-/** One dot, which is all that a made-up picture of the storage screen needs. */
-const PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const ADDRESS = '127.0.0.1';
 
 const byAi = (griddo: Griddo) => griddo.page.getByRole('radio', { name: new RegExp(`${griddo.t('ai.noKey')}|${griddo.t('ai.byAiS')}`) });
@@ -185,9 +184,9 @@ test('the pictures of the usage are read, checked and used in the cleanup', asyn
   await griddo.open();
   await griddo.go('usage');
   await expect(griddo.sheet).toContainText(ADDRESS);
-  await page.locator('input[type=file]').setInputFiles([
-    { name: 'one.png', mimeType: 'image/png', buffer: PICTURE }, { name: 'two.png', mimeType: 'image/png', buffer: PICTURE },
-  ]);
+  const place = 'Taken at home';
+  const buffer = withNote(DOT, place);
+  await page.locator('input[type=file]').setInputFiles([{ name: 'one.png', mimeType: 'image/png', buffer }, { name: 'two.png', mimeType: 'image/png', buffer }]);
   await griddo.titled('usage.ready', { n: 2 });
   await expect(page.getByRole('img', { name: 'one.png' })).toBeVisible();
   expect(ai.asked).toEqual([]);
@@ -198,7 +197,10 @@ test('the pictures of the usage are read, checked and used in the cleanup', asyn
   await expect(griddo.sheet).toContainText('Something else');
   const [chat] = ai.chats;
   if (!chat?.body) throw new Error('Nothing arrived.');
-  expect(picturesOf(chat.body)).toEqual([1, 2].map(() => `data:image/png;base64,${PICTURE.toString('base64')}`));
+  const sent = picturesOf(chat.body);
+  expect(sent.map(sizeOf)).toEqual([[1, 1], [1, 1]]);
+  // Only what is seen leaves, and not what the file says beside it.
+  expect(sent.filter((picture) => holds(picture, place))).toEqual([]);
   for (const { bundleId } of await desk.call({ type: 'cleanup' })) expect(chat.raw).not.toContain(bundleId);
 
   await griddo.button('usage.use').click();
@@ -210,8 +212,6 @@ test('the pictures of the usage are read, checked and used in the cleanup', asyn
 });
 
 test('a large picture is made smaller before it leaves', async ({ ai, desk, griddo, page }) => {
-  // `pictures.longestSide` of the settings is kept and shown, and no code of src/state/usage.ts or of crates/service uses it.
-  test.fail();
   const { pictures } = await desk.call({ type: 'settings' });
   await desk.settle({ pictures: { ...pictures, longestSide: 640 } });
   await desk.giveKey(GOOD_KEY, MODEL);
@@ -222,12 +222,6 @@ test('a large picture is made smaller before it leaves', async ({ ai, desk, grid
   await page.locator('input[type=file]').setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: await page.screenshot() });
   await griddo.button('usage.read', { n: 1 }).click();
   await griddo.titled('usage.check');
-  const [sent = ''] = ai.chats.flatMap(({ body }) => (body ? picturesOf(body) : []));
-  const width = await page.evaluate(async (source) => {
-    const image = new Image();
-    image.src = source;
-    await image.decode();
-    return image.naturalWidth;
-  }, sent);
-  expect(width).toBeLessThanOrEqual(640);
+  const sent = ai.chats.flatMap(({ body }) => (body ? picturesOf(body) : []));
+  expect(sent.map(sizeOf)).toEqual([[640, 416]]);
 });

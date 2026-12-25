@@ -9,6 +9,8 @@ const WINDOWS: { language: Language; theme: Theme }[] = [{ language: 'en-US', th
 
 for (const { language, theme } of WINDOWS) {
   test(`every step in ${language}, ${theme}`, async ({ ai, desk, griddo, page }) => {
+    // It looks at each step in two sizes of the window, and WebKit takes about twice as long as Chromium.
+    test.slow();
     griddo.language = language;
     await desk.settle({ language, theme });
     await desk.giveKey(GOOD_KEY, MODEL);

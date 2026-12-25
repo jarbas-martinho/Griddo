@@ -59,6 +59,8 @@ pub enum Fault {
 
 #[derive(Debug)]
 struct State {
+    /// How long each answer takes.
+    delay: Duration,
     connected: bool,
     /// How many times the cable was pulled.
     pulls: u32,
@@ -82,7 +84,6 @@ struct State {
 pub struct SimulatedIphone {
     info: DeviceInfo,
     grid: GridSpec,
-    delay: Duration,
     state: Arc<Mutex<State>>,
     /// How many times the cable had been pulled when this connection was opened. As with a real
     /// iPhone, the connection ends for good the next time.
@@ -137,9 +138,9 @@ impl SimulatedIphone {
         Self {
             info,
             grid: GridSpec::default(),
-            delay,
             opened_after: None,
             state: Arc::new(Mutex::new(State {
+                delay,
                 connected: true,
                 pulls: 0,
                 readiness: Readiness::Ready,
@@ -175,6 +176,11 @@ impl SimulatedIphone {
 
     pub fn clear_faults(&self) {
         self.state().faults.clear();
+    }
+
+    /// Makes every answer take this long from now on.
+    pub fn set_delay(&self, delay: Duration) {
+        self.state().delay = delay;
     }
 
     pub fn set_connected(&self, connected: bool) {
@@ -240,8 +246,9 @@ impl SimulatedIphone {
 
     /// Waits as long as the cable would take and refuses when it is not there.
     async fn reach(&self) -> Result<MutexGuard<'_, State>, DeviceError> {
-        if !self.delay.is_zero() {
-            tokio::time::sleep(self.delay).await;
+        let delay = self.state().delay;
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
         }
         let state = self.state();
         let has_ended = self.opened_after.is_some_and(|pulls| pulls != state.pulls);
@@ -364,7 +371,7 @@ impl DeviceSession for SimulatedIphone {
             return Err(DeviceError::Disconnected);
         }
         if state.has(&Fault::LosesTheAnswer) {
-            return Err(DeviceError::TimedOut(self.delay));
+            return Err(DeviceError::TimedOut(state.delay));
         }
         Ok(())
     }
@@ -403,7 +410,7 @@ impl DeviceSession for SimulatedIphone {
         }
         if state.has(&Fault::RemovesLate(bundle_id.to_owned())) {
             state.leaving = Some(bundle_id.to_owned());
-            return Err(DeviceError::TimedOut(self.delay));
+            return Err(DeviceError::TimedOut(state.delay));
         }
         state.uninstall(bundle_id);
         Ok(())

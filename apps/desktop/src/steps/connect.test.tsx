@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { draftOf, failure, fails, FakeService, homeOf, iphone, settle } from '../test/fake';
 import { arrive } from '../state/phone';
 import { get, type Link, set } from '../state/store';
@@ -10,6 +10,7 @@ let service: FakeService;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
 beforeEach(() => { service = new FakeService({ devices: [], disconnect: null, connect: homeOf(), startDemo: homeOf() }); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('without an iPhone', () => {
   test('says what to do first, and looks again when asked to', async () => {
@@ -21,10 +22,20 @@ describe('without an iPhone', () => {
   });
 
   test('explains why the computer cannot look for it', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
     set({ link: { type: 'searching', problem: failure('device.serviceUnavailable') } });
     render(<ConnectStep />);
     expect(screen.getByText(/não encontrou o programa/)).toBeVisible();
     expect(screen.getByText(/Alguns só carregam/)).toBeVisible();
+  });
+
+  test('does not raise an alarm on Linux, where the program that looks for it waits for the cable', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
+    set({ link: { type: 'searching', problem: failure('device.serviceUnavailable') } });
+    render(<ConnectStep />);
+    expect(screen.getByText(/o usbmuxd só liga quando o cabo entra/).closest('.note')).toHaveClass('note-plain');
+    expect(screen.queryByText(/não encontrou o programa/)).toBeNull();
+    expect(button('O iPhone não apareceu?')).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('can be tried with a made-up one', async () => {

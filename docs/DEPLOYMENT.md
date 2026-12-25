@@ -24,7 +24,7 @@ O `.exe` instala só para a conta atual. O programa para Linux é montado no Ubu
 
 - Com um iPhone real, no iOS 27.3 e no Windows 11, sem a janela do programa: encontrar, ler, gravar e restaurar as telas.
 - Só no iPhone simulado: a remoção de apps e o primeiro "Confiar neste computador?".
-- A janela, com o iPhone simulado: o caminho inteiro, do conectar ao restaurar, no Windows, no macOS e no Linux, sem uma pessoa ao teclado.
+- A janela, com o iPhone simulado: o caminho inteiro, do conectar ao restaurar, no Windows, no macOS e no Linux, sem uma pessoa ao teclado. No Linux, também em um Ubuntu 26.04 de uso real, com o programa tirado do `.deb` e em uma tela virtual X11. O Wayland ainda não foi testado.
 - O programa instalado, sem iPhone: abre no Windows Server 2025, no Ubuntu 22.04 e no macOS 26, em computadores do GitHub. O instalador para Intel foi aberto em um Mac com Apple Silicon, pela Rosetta.
 
 ### Instaladores sem assinatura

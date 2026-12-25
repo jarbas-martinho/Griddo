@@ -276,6 +276,7 @@
   "fail.device.needsTrust": "O iPhone ainda não confia neste computador. Toque em Confiar no iPhone e digite o código.",
   "fail.device.refused": "O iPhone recusou o pedido. Desbloqueie a tela e tente de novo.",
   "fail.device.serviceUnavailable": "O computador não encontrou o programa que conversa com o iPhone. Ligue o cabo e veja a ajuda da etapa Conectar.",
+  "fail.device.serviceUnavailable.linux": "O iPhone ainda não apareceu. No Linux, o usbmuxd só liga quando o cabo entra. Se o cabo já está ligado, confira se o usbmuxd está instalado.",
   "fail.device.timedOut": "O iPhone demorou demais para responder. Confira o cabo e tente de novo.",
   "fail.device.trustDenied": "Alguém tocou em Não Confiar no iPhone. Tire o cabo e ligue de novo para a pergunta voltar.",
   "fail.device.unexpectedReply": "O iPhone respondeu algo que o Griddo não entendeu. Ligue o cabo de novo e tente outra vez.",

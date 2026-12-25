@@ -1,3 +1,4 @@
+import { platform } from '../parts/platform';
 import type { ServiceError } from '../service';
 import type { Language, LastUse } from '../service/types';
 import enUS from './en-US.json';
@@ -75,8 +76,9 @@ function create(language: Language): Translator {
       return t('d.years');
     },
     failure({ code }) {
-      const key = `fail.${code}`;
-      return key in texts ? t(key as TextKey) : t('fail.unknown', { code });
+      // Some mean something else on one system.
+      const key = [`fail.${code}.${platform()}`, `fail.${code}`].find((one) => one in texts);
+      return key ? t(key as TextKey) : t('fail.unknown', { code });
     },
     compare: names.compare,
   };

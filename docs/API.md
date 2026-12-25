@@ -234,7 +234,7 @@ Uma falha guarda o código de onde nasceu. `write`, por exemplo, pode responder 
 
 | Código | Quando acontece |
 |---|---|
-| `device.serviceUnavailable` | O serviço do sistema que fala com iPhones falta ou está parado |
+| `device.serviceUnavailable` | O serviço do sistema que fala com iPhones falta ou está parado. Em muitas distribuições Linux ele só liga quando o cabo entra, e a interface trata isso como o começo normal |
 | `device.disconnected` | O iPhone saiu do cabo, ou quem respondeu não é o aparelho escolhido |
 | `device.locked` | A tela do iPhone está bloqueada |
 | `device.needsTrust` | O iPhone ainda não confia no computador |

@@ -111,6 +111,8 @@ export function ConnectStep() {
   const open = link.type === 'open' ? home : null;
   const back = 'device' in link && link.device.id === home?.device.id;
   const problem = link.type === 'searching' || link.type === 'failed' ? link.problem : null;
+  // On Linux, nobody answers until the cable goes in: it is how every day starts there, and nothing is wrong.
+  const usual = platform() === 'linux' && problem?.code === 'device.serviceUnavailable';
   const title = open ? t('connect.done', { name: open.device.name }) : link.type === 'choosing' ? t('connect.choose') : t('connect.title');
   const lead = home && loses ? t('connect.loses', { name: home.device.name })
     : t(open ? 'connect.doneSub' : link.type === 'choosing' ? 'connect.chooseSub' : 'connect.sub');
@@ -121,7 +123,7 @@ export function ConnectStep() {
       <Sheet label={t('nav.connect')} title={title} lead={lead} foot={<Next link={link} />}>
         {home && link.type === 'searching' && <Note icon="plugs" tone="warn" title={t('side.lost')}>{t('connect.lostS')}</Note>}
         {back && <Note icon="squares-four">{t('connect.keptS')}</Note>}
-        {problem && <Note icon="warning" tone={link.type === 'failed' ? 'danger' : 'warn'}>{texts.failure(problem)}</Note>}
+        {problem && <Note icon={usual ? 'info' : 'warning'} tone={usual ? 'plain' : link.type === 'failed' ? 'danger' : 'warn'}>{texts.failure(problem)}</Note>}
         {open?.device.connection === 'simulated' && (
           <Note icon="flask" title={t('connect.demoT')}>
             {t('connect.demoS')}
@@ -129,7 +131,7 @@ export function ConnectStep() {
           </Note>
         )}
         {link.type === 'choosing' ? <Devices devices={link.devices} /> : <Checks link={link} />}
-        {open ? <Facts home={open} /> : link.type !== 'choosing' && <Tips open={problem !== null} />}
+        {open ? <Facts home={open} /> : link.type !== 'choosing' && <Tips open={problem !== null && !usual} />}
       </Sheet>
     </>
   );

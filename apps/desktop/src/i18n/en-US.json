@@ -276,6 +276,7 @@
   "fail.device.needsTrust": "The iPhone doesn’t trust this computer yet. Tap Trust on the iPhone and enter the passcode.",
   "fail.device.refused": "The iPhone refused the request. Unlock the screen and try again.",
   "fail.device.serviceUnavailable": "The computer couldn’t find the program that talks to the iPhone. Plug in the cable and see the help in the Connect step.",
+  "fail.device.serviceUnavailable.linux": "The iPhone hasn’t shown up yet. On Linux, usbmuxd only starts when the cable goes in. If the cable is already in, check that usbmuxd is installed.",
   "fail.device.timedOut": "The iPhone took too long to answer. Check the cable and try again.",
   "fail.device.trustDenied": "Someone tapped Don’t Trust on the iPhone. Unplug the cable and plug it back in to be asked again.",
   "fail.device.unexpectedReply": "The iPhone replied with something Griddo didn’t understand. Reconnect the cable and try again.",

@@ -59,6 +59,8 @@ describe('a translator', () => {
     expect(plain(pt.size(4_240_000))).toBe('4,2 MB');
     expect(plain(pt.size(12_400))).toBe('12 KB');
     expect(plain(pt.size(0))).toBe('0 KB');
+    // The unit never goes alone to the next line.
+    for (const bytes of [1_240_000_000, 236_500_000, 4_240_000, 12_400]) expect(en.size(bytes)).toMatch(/^[\d.]+\u00A0[GMK]B$/);
   });
 
   test('tells how long ago an app was used', () => {

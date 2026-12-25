@@ -192,7 +192,7 @@ describe('the list', () => {
     await show();
     expect(screen.queryByRole('img', { name: /Vai liberar/ })).toBeNull();
     act(() => { set({ condition: { batteryPercent: null, totalBytes: 100e9, freeBytes: 30e9 } }); });
-    expect(screen.getByRole('img', { name: 'Vai liberar: 1,3 GB' })).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Vai liberar: 1,3\u00A0GB' })).toBeVisible();
   });
 
   test('says that sizes are still coming', async () => {

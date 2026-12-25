@@ -186,14 +186,15 @@ function Space({ gain, freed }: { gain: number; freed: boolean }) {
 
 function Total({ apps, freed }: { apps: CleanupApp[]; freed: boolean }) {
   const { t, size } = useTexts();
-  const measuring = useApp((state) => state.measuring);
+  // The removal has the iPhone for itself.
+  const measuring = useApp((state) => state.measuring && state.clean.state === 'list');
   const gain = totalBytes(apps);
   const unknown = apps.filter(({ dataBytes }) => dataBytes === null).length;
   return (
     <>
       <div className="big-num"><b>{size(gain)}</b><span>{t(freed ? 'clean.freed' : 'clean.free')}</span></div>
       <Space gain={gain} freed={freed} />
-      {!freed && measuring && unknown > 0 && <p className="small">{t('clean.measuring', { n: unknown })}</p>}
+      {unknown > 0 && <p className="small">{t(measuring ? 'clean.measuring' : 'clean.unmeasured', { n: unknown })}</p>}
     </>
   );
 }

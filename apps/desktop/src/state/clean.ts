@@ -87,10 +87,14 @@ export async function prepareRemoval(): Promise<void> {
 
 /** Removes what the person said yes to, which is the list of the dialog and nothing else. */
 export async function remove(): Promise<void> {
-  const { plan, state } = get().clean;
+  const { clean: { plan, state }, apps } = get();
   if (!plan || state === 'running') return;
   set({ dialog: null });
-  patch('clean', { state: 'running', step: null, stopping: false, problem: null, result: null });
+  patch('clean', ({ queue }): Partial<Clean> => ({
+    // More sizes may have come while the person was reading.
+    queue: queue.map((one) => apps?.find(({ bundleId }) => bundleId === one.bundleId) ?? one),
+    state: 'running', step: null, stopping: false, problem: null, result: null,
+  }));
   try {
     const result = await ask({ type: 'remove', fingerprint: plan.fingerprint });
     patch('clean', { state: 'done', step: null, result });

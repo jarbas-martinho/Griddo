@@ -125,6 +125,7 @@
   "clean.tagWd": "Com {n|widget|# widgets} nas telas",
   "clean.title": "{n} {n|app parado|apps parados} há mais de {w} {w|semana|semanas}",
   "clean.titleM": "{n} {n|app para revisar|apps para revisar}",
+  "clean.unmeasured": "Os dados de {n} {n|app|apps} não foram medidos. O total pode ser maior.",
   "clean.unsure": "Não deu para conferir",
   "clean.unsureT": "Não deu para conferir o que saiu",
   "clean.used": "Em uso",

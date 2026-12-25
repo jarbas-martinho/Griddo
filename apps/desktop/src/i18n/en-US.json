@@ -125,6 +125,7 @@
   "clean.tagWd": "Has {n|a widget|# widgets}",
   "clean.title": "{n} {n|app|apps} idle for over {w} {w|week|weeks}",
   "clean.titleM": "{n} {n|app|apps} to review",
+  "clean.unmeasured": "The data of {n} {n|app|apps} was not measured. The total may be higher.",
   "clean.unsure": "Could not be checked",
   "clean.unsureT": "Couldn’t check what’s gone",
   "clean.used": "In use",

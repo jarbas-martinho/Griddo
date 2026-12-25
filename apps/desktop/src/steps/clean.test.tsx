@@ -195,10 +195,16 @@ describe('the list', () => {
     expect(screen.getByRole('img', { name: 'Vai liberar: 1,3 GB' })).toBeVisible();
   });
 
-  test('says that sizes are still coming', async () => {
+  test('says that sizes are still coming, or that the iPhone did not tell them', async () => {
     await show(APPS.map((app) => ({ ...app, dataBytes: null })));
     act(() => { set({ measuring: true }); });
     expect(screen.getByText(/Ainda falta medir os dados de 2 apps/)).toBeVisible();
+    act(() => { set({ measuring: false }); });
+    expect(screen.queryByText(/Ainda falta medir/)).toBeNull();
+    expect(screen.getByText('Os dados de 2 apps não foram medidos. O total pode ser maior.')).toBeVisible();
+    // Only what would leave counts.
+    for (const name of ['Game', 'Atlas']) await userEvent.click(screen.getByRole('checkbox', { name }));
+    expect(screen.queryByText(/não foram medidos/)).toBeNull();
   });
 });
 
@@ -277,9 +283,9 @@ describe('the removal', () => {
   const fateOf = (name: string, fate: Fate) => ({ bundleId: `com.example.${name}`, name, fate });
   let finish: (result: Removed) => void;
 
-  async function start() {
+  async function start(apps = APPS) {
     service.answers.remove = () => new Promise((resolve) => { finish = resolve; });
-    await show();
+    await show(apps);
     await checkRadio();
     await userEvent.click(button(/Revisar e remover/));
     await act(settle);
@@ -307,6 +313,19 @@ describe('the removal', () => {
     act(() => { service.tell({ type: 'removal', step: { type: 'checking' } }); });
     expect(title()).toHaveTextContent('Conferindo o que saiu');
     stop();
+  });
+
+  test('does not pass off as whole a total that lacks the data of an app', async () => {
+    await start(APPS.map((app) => (app.name === 'Game' ? { ...app, dataBytes: null } : app)));
+    const lacks = 'Os dados de 1 app não foram medidos. O total pode ser maior.';
+    // Nothing is measured while the apps leave.
+    act(() => { set({ measuring: true }); });
+    expect(screen.getByText(lacks)).toBeVisible();
+    await end({ apps: [fateOf('game', { type: 'removed' }), fateOf('atlas', { type: 'removed' }), fateOf('radio', { type: 'notTried' })] });
+    expect(screen.getByText('1,2 GB', { selector: '.big-num b' })).toBeVisible();
+    expect(screen.getByText(lacks)).toBeVisible();
+    act(() => { patch('clean', ({ result }) => ({ result: result && { ...result, apps: [fateOf('game', { type: 'notTried' }), fateOf('atlas', { type: 'removed' })] } })); });
+    expect(screen.queryByText(lacks)).toBeNull();
   });
 
   test('says that an app is gone only when the iPhone was asked again', async () => {

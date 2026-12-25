@@ -167,6 +167,16 @@ describe('removing', () => {
     expect(get().clean).toMatchObject({ queue: [], space: null });
   });
 
+  test('counts the sizes that came while the person was reading the question', async () => {
+    await prepareRemoval();
+    set(({ apps }) => ({ apps: apps && apps.map((app) => (app.name === 'Atlas' ? { ...app, dataBytes: 70e6 } : app)) }));
+    service.answers.cleanup = [];
+    service.answers.remove = removed();
+    await remove();
+    await settle();
+    expect(get().clean.queue.map(({ name, dataBytes }) => [name, dataBytes])).toEqual([['Atlas', 70e6], ['Game', 100e6]]);
+  });
+
   test('needs a plan', async () => {
     await remove();
     expect(service.requests('remove')).toEqual([]);

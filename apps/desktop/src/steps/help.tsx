@@ -53,7 +53,11 @@ export function HelpStep() {
       <div className="paper settings">
         <h1 tabIndex={-1}>{t('hp.title')}</h1>
         <p className="lead">{t('hp.sub')}</p>
-        <ul className="cant">{CANNOT.map((n) => <li key={n}><b>{t(`hp.${n}`)}</b><PathLine text={t(`hp.${n}p`)} /></li>)}</ul>
+        <ul className="cant">
+          {CANNOT.map((n) => (
+            <li key={n}><b>{t(`hp.${n}`)}</b><div><PathLine text={t(`hp.${n}p`)} />{n === 4 && <p className="small">{t('hp.4s')}</p>}</div></li>
+          ))}
+        </ul>
         <Section title={t('hp.rules')}>
           <div className="spans">
             {spans.map(({ span, text }) => (

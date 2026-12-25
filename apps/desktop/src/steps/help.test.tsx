@@ -19,6 +19,8 @@ test('says what Griddo does not do, and the way to do it on the iPhone', () => {
   expect(first).toHaveTextContent('Trocar o papel de parede');
   expect(first).toHaveTextContent('Ajustes, Imagem de Fundo');
   expect(screen.getAllByRole('listitem')).toHaveLength(5);
+  // The way to erase a part goes through the button that erases everything.
+  expect(screen.getAllByRole('listitem')[3]).toHaveTextContent('Só alguns apps deixam apagar uma parte. “Apagar App” tira o app inteiro, com os dados.');
 });
 
 test('says how much space each thing takes, before any iPhone is open', () => {

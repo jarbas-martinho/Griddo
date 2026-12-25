@@ -64,6 +64,16 @@ test('buttons do not send forms, and the ones with only an icon have a name', ()
   expect(screen.getByRole('button', { name: 'Close', pressed: false })).toHaveAttribute('title', 'Close');
 });
 
+test('the second of two quick clicks only counts on the small buttons, which stay where they are', async () => {
+  const go = vi.fn();
+  const undo = vi.fn();
+  render(<><Button onClick={go}>Next</Button><IconButton icon="arrow-u-up-left" label="Undo" onClick={undo} /></>);
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Next' }));
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Undo' }));
+  expect(go).toHaveBeenCalledOnce();
+  expect(undo).toHaveBeenCalledTimes(2);
+});
+
 test('details open and close', async () => {
   render(<Details title="Help">Try another cable</Details>);
   expect(screen.queryByText('Try another cable')).toBeNull();

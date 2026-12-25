@@ -11,9 +11,12 @@ interface ButtonProps extends Native {
   icon?: IconName;
 }
 
-export function Button({ kind = 'line', size, icon, className, children, ...rest }: ButtonProps) {
+/** The button of the next step comes to the same place, and the second click of a double click would press it too. */
+const onlyFirst = (onClick: Native['onClick']): Native['onClick'] => onClick && ((event) => { if (event.detail < 2) onClick(event); });
+
+export function Button({ kind = 'line', size, icon, className, children, onClick, ...rest }: ButtonProps) {
   return (
-    <button type="button" className={cx('btn', `btn-${kind}`, size && `btn-${size}`, className)} {...rest}>
+    <button type="button" className={cx('btn', `btn-${kind}`, size && `btn-${size}`, className)} onClick={onlyFirst(onClick)} {...rest}>
       {icon && <Icon name={icon} size={size === 'lg' ? 19 : 17} />}
       <span>{children}</span>
     </button>

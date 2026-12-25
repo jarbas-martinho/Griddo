@@ -38,6 +38,7 @@ export function find(layout: Layout, key: string): Found | null {
 
 export const foldersOf = (layout: Layout): Folder[] =>
   lists(layout).flatMap(([, entries]) => entries.filter((entry) => entry.type === 'folder'));
+export const hasFolder = (layout: Layout, folder: string | null): boolean => foldersOf(layout).some(({ id }) => id === folder);
 
 /** The items behind some keys. A folder stands for what is inside it. */
 export const itemsOf = (layout: Layout, keys: readonly string[]): string[] =>

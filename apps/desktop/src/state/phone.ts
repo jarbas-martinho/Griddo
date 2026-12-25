@@ -2,13 +2,21 @@ import { ask, ServiceError } from '../service';
 import type { DetectedDevice, Home, ItemView } from '../service/types';
 import { measureApps, reviewApps } from './apps';
 import { forgetIcons, retryIcons } from './icons';
+import { find, hasFolder } from './layout';
 import { say, toast } from './messages';
-import { get, type Link, noIphone, patch, set, type State, texts } from './store';
+import { type Board, get, type Link, noIphone, patch, set, type State, texts } from './store';
 
 const SEARCH_MS = 1500;
 const WATCH_MS = 5000;
 
 export const byId = (items: ItemView[]): Record<string, ItemView> => Object.fromEntries(items.map((item) => [item.id, item]));
+
+/** The board without what is no longer on the iPhone. The screens wait behind an open folder, so one that is gone closes. */
+function onlyThere(board: Board, { now, draft }: Home): Board {
+  const { layout } = board.view === 'now' ? now : draft;
+  const picked = board.picked.filter((key) => find(layout, key));
+  return { ...board, picked, menu: null, ...(!hasFolder(layout, board.folder) && { folder: null, renaming: false }) };
+}
 
 /** Shows what was read from the iPhone. Another iPhone starts from nothing. */
 export function see(home: Home): void {
@@ -16,7 +24,7 @@ export function see(home: Home): void {
   if (same) retryIcons();
   else forgetIcons();
   set((state) => ({
-    ...(same ? {} : noIphone(state.ai)), home, items: byId(home.items), link: { type: 'open' },
+    ...(same ? { board: onlyThere(state.board, home) } : noIphone(state.ai)), home, items: byId(home.items), link: { type: 'open' },
     // What a copy would give depends on the apps of now.
     copies: same ? { ...state.copies, looks: {} } : noIphone(state.ai).copies,
   }));

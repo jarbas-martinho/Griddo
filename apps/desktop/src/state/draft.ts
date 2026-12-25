@@ -1,7 +1,7 @@
 import { capture, type Motion } from '../board/flip';
 import { ask, type ServiceError } from '../service';
 import type { DraftView, Edit, Layout, Place, ScreensView } from '../service/types';
-import { allItems, END, find, foldersOf, inOrder, itemKey, itemsOf, keyOf, movedAlong, picked } from './layout';
+import { allItems, END, find, foldersOf, hasFolder, inOrder, itemKey, itemsOf, keyOf, movedAlong, picked } from './layout';
 import { closeToast, complain, say, toast } from './messages';
 import { get, patch, set, type State, texts, type Writing } from './store';
 import { oneByOne } from './turns';
@@ -29,12 +29,10 @@ export function showDraft(next: DraftView, motion?: Motion): void {
   if (now) capture(now.layout, motion);
   // Its "undo" would take back this change, and not the one that it tells about.
   closeToast();
-  const { folder } = get().board;
-  const stays = foldersOf(next.layout).some(({ id }) => id === folder);
   set((state) => ({
     home: { ...home, draft: next },
     // An open folder that is gone closes, or the screens would go on waiting behind it.
-    board: { ...state.board, picked: [], menu: null, drag: null, ...(!stays && { folder: null, renaming: false }) },
+    board: { ...state.board, picked: [], menu: null, drag: null, ...(!hasFolder(next.layout, state.board.folder) && { folder: null, renaming: false }) },
     writing: withoutProposal(state.writing),
   }));
 }

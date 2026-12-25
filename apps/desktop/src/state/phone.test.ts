@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { draftOf, failure, fails, FakeService, homeOf, installed, iphone, layoutOf, settle } from '../test/fake';
-import { connect, look, startDemo } from './phone';
+import { arrive, connect, look, startDemo } from './phone';
 import { get, patch, set } from './store';
 
 describe('looking for an iPhone', () => {
@@ -108,6 +108,18 @@ describe('an open iPhone', () => {
     await look();
     expect(service.requests('connect')).toEqual([{ type: 'connect', id: 'A' }, { type: 'connect', id: 'A' }]);
     expect(get()).toMatchObject({ link: { type: 'open' }, work: 'I sell shoes', board: { zoom: 1.3 } });
+  });
+
+  test.each(['draft', 'now'] as const)('that comes back without an open folder closes it, or the screens of the %s would not answer', async (view) => {
+    new FakeService();
+    arrive(homeOf());
+    patch('board', { view, folder: 'Play#1', renaming: true, picked: ['item:bank', 'item:mail'] });
+    arrive(homeOf());
+    expect(get().board).toMatchObject({ view, folder: 'Play#1', renaming: true, picked: ['item:bank', 'item:mail'] });
+    // The bank left too, and nobody could see that it was still picked.
+    arrive(homeOf({}, layoutOf(['phone'], ['mail', 'maps', 'chess', 'cards'])));
+    expect(get().board).toMatchObject({ view, folder: null, renaming: false, picked: ['item:mail'] });
+    await settle();
   });
 
   test('gives place to another one, which starts from nothing', async () => {

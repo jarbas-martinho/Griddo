@@ -93,7 +93,7 @@ Com `makeRoom: false`, uma mudança que não cabe é recusada. Com `true`, o que
 | Campo | O que tem |
 |---|---|
 | `gone` | Nomes dos apps que saíram do iPhone |
-| `away` | Nomes do resto que não está mais nas telas: um widget retirado, um site apagado, um app que ficou só na Biblioteca de Apps. Também um app do iOS, porque o iPhone não informa quais deles ainda tem |
+| `away` | Nomes do resto que não está mais nas telas: um widget retirado, um site apagado, um app que ficou só na Biblioteca de Apps. De uma pilha que ficou com um widget só, vêm os outros. Também um app do iOS, porque o iPhone não informa quais deles ainda tem |
 | `added` | Itens que a cópia não tem. Um widget fica na tela onde está hoje, e o resto vai para o fim |
 
 `BackupLook.same` diz se o iPhone já lista as telas como a cópia. A comparação é com a última leitura, não com o rascunho. Espaços vazios contam: quando o iPhone tem um deles acima de um widget e a cópia não, gravar a cópia ainda muda a tela, e `same` é `false`.
@@ -110,7 +110,7 @@ O resultado de uma gravação vem em `Written.outcome`:
 
 | Campo | O que tem |
 |---|---|
-| `missing` | Nomes do que não está mais nas telas, sem contar os apps que saíram do iPhone. O Griddo não cria itens, então só a pessoa pode pôr de volta um widget que sumiu |
+| `missing` | Nomes do que não está mais nas telas, sem contar os apps que saíram do iPhone. De uma pilha que ficou com um widget só, vêm os outros. O Griddo não cria itens, então só a pessoa pode pôr de volta um widget que sumiu |
 | `unexpected` | Itens que apareceram sem ninguém pedir |
 | `cameBack` | Apps que saíram da Biblioteca de Apps para a última tela |
 | `adjusted` | Telas em que o iPhone pôs um widget em outro lugar, contadas a partir de zero |

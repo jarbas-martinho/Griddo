@@ -228,8 +228,10 @@ impl Work {
     ) -> Aftermath {
         // An app that was removed takes its widgets along, and that is no work of a write.
         let was_removed = |id: &&ItemId| {
-            let owners = before.item(id).map(Item::owners).unwrap_or_default();
-            !owners.is_empty() && owners.iter().all(|owner| self.is_gone(owner))
+            let owners = before.item(id).map(|item| self.owners_that_left(item));
+            owners.is_some_and(|owners| {
+                !owners.is_empty() && owners.into_iter().all(|owner| self.is_gone(owner))
+            })
         };
         let missing = found.missing.iter().filter(|id| !was_removed(id));
         Aftermath {
@@ -241,6 +243,20 @@ impl Work {
         }
     }
 
+    /// The apps of something of an older read that is not on the screens any more. When only one
+    /// widget is left of a stack, it is still there, and the others are the ones that left.
+    fn owners_that_left<'a>(&self, item: &'a Item) -> Vec<&'a str> {
+        let now = self.draft.snapshot().item(item.id());
+        let here = now.map(Item::owners).unwrap_or_default();
+        let all = item.owners().iter().map(String::as_str);
+        let left: Vec<&str> = all
+            .clone()
+            .filter(|owner| !here.iter().any(|one| one == owner))
+            .collect();
+        // Two widgets of the same app do not tell which one left.
+        if left.is_empty() { all.collect() } else { left }
+    }
+
     /// Names of what is not on the screens any more, taken from an older read.
     pub(crate) fn names_of<'a>(
         &self,
@@ -249,6 +265,9 @@ impl Work {
         language: Language,
     ) -> Vec<String> {
         let name = |id: &ItemId| match read.item(id) {
+            Some(item) if item.kind().is_widget() => {
+                read.names_of_apps(self.owners_that_left(item), &self.apps, language)
+            }
             Some(item) => read.name_of(item, &self.apps, language),
             None => id.to_string(),
         };

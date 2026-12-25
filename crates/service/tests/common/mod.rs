@@ -110,6 +110,18 @@ pub fn with_an_update(iphone: &SimulatedIphone, bundle_id: &str) -> RawIconState
     })
 }
 
+/// The screens after the first widget of a stack of two was taken off. What is left takes the place
+/// and the identifier of the stack.
+pub fn with_the_last_of_a_stack(iphone: &SimulatedIphone, id: &ItemId) -> RawIconState {
+    with_each(iphone, id, |mut stack| {
+        let fields = stack.as_dictionary_mut().unwrap();
+        let widgets = fields.remove("elements").unwrap().into_array().unwrap();
+        fields.remove("userSelectedElementIdentifier");
+        fields.extend(widgets[1].as_dictionary().unwrap().clone());
+        Some(stack)
+    })
+}
+
 /// The screens with something else, or with nothing, where an item was.
 fn with_each(
     iphone: &SimulatedIphone,

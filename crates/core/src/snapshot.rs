@@ -65,8 +65,19 @@ impl Snapshot {
         if !item.kind().is_widget() {
             return item.title().to_owned();
         }
-        let names = item.owners().iter().map(|owner| {
-            let app = apps.iter().find(|app| app.bundle_id == *owner);
+        let owners = item.owners().iter().map(String::as_str);
+        self.names_of_apps(owners, apps, language)
+    }
+
+    /// The names of apps that have widgets, in one text.
+    pub fn names_of_apps<'a>(
+        &self,
+        bundle_ids: impl IntoIterator<Item = &'a str>,
+        apps: &[InstalledApp],
+        language: Language,
+    ) -> String {
+        let names = bundle_ids.into_iter().map(|owner| {
+            let app = apps.iter().find(|app| app.bundle_id == owner);
             let mut icons = self.items.values();
             let icon = icons.find(|icon| icon.bundle_id() == Some(owner));
             app.map(|app| app.name.as_str())

@@ -6,7 +6,10 @@ mod common;
 
 use std::time::Duration;
 
-use common::{Desk, app, move_to_last_screen, screens_of, with_an_update, without_item};
+use common::{
+    Desk, app, move_to_last_screen, screens_of, with_an_update, with_the_last_of_a_stack,
+    without_item,
+};
 use griddo_core::{
     backup::{BackupId, BackupReason},
     compare::{Change, Spot},
@@ -603,6 +606,53 @@ async fn a_copy_tells_what_left_the_iphone_from_what_only_left_the_screens() {
     assert_eq!(look.gone, ["Leitor de QR"]);
     assert_eq!(look.away, ["Tempo", "Lanterna Pro", "Mapas"]);
     assert_eq!((look.gone, look.away), (restored.gone, restored.away));
+}
+
+/// The id of the only stack of the demonstration.
+fn the_stack(home: &Home) -> ItemId {
+    let mut items = home.items.iter();
+    let stack = items.find(|item| item.kind == ItemKind::WidgetStack);
+    stack.unwrap().id.clone()
+}
+
+#[tokio::test]
+async fn a_copy_names_only_the_widget_that_left_a_stack() {
+    let desk = Desk::new();
+    let home = desk.connect().await;
+    let copy = home.copy.as_ref().unwrap().id.clone();
+    let screens = with_the_last_of_a_stack(&desk.iphone, &the_stack(&home));
+    desk.iphone.set_screens(screens);
+    desk.service.refresh().await.unwrap();
+
+    let look = desk.service.look_at_backup(copy).await.unwrap();
+
+    assert_eq!(look.away, ["Calendário"]);
+    assert_eq!(look.added, []);
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_the_widget_that_left_a_stack_is_told_and_not_when_its_app_was_removed() {
+    // The calendar is part of iOS, so here an app that is not on the iPhone any more passes for it.
+    for (calendar, told) in [
+        ("com.apple.mobilecal", vec!["Calendário"]),
+        ("com.example.calendar", vec![]),
+    ] {
+        let desk = Desk::new();
+        let screens = String::from_utf8(desk.iphone.screens().to_plist_bytes().unwrap());
+        let screens = screens.unwrap().replace("com.apple.mobilecal", calendar);
+        let screens = RawIconState::from_plist_bytes(screens.as_bytes()).unwrap();
+        desk.iphone.set_screens(screens);
+        let home = desk.connect().await;
+        let edit = move_to_last_screen(&home, WAZE);
+        desk.service.edit(edit, false).await.unwrap();
+        home_after_a_pulled_cable(&desk, Fault::DropsAfterWrite).await;
+        let screens = with_the_last_of_a_stack(&desk.iphone, &the_stack(&home));
+        desk.iphone.set_screens(screens);
+
+        let home = desk.service.refresh().await.unwrap();
+
+        assert_eq!(home.aftermath.unwrap().missing, told, "{calendar}");
+    }
 }
 
 #[tokio::test]

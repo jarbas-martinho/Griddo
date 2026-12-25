@@ -1,3 +1,4 @@
+import type { ServiceRequest } from '../src/service/types';
 import { expect, test } from './support/test';
 
 const SCREEN_4 = [
@@ -169,6 +170,24 @@ test('a new screen comes from a drag or from what is picked', async ({ griddo, p
   await make.click();
   await expect(griddo.names(7)).toHaveText(['Música']);
   await expect(griddo.names(5)).toHaveText(['Hotel Mar Azul']);
+});
+
+test('a click counts even when the picture of the app arrives in the middle of it', async ({ griddo, page }) => {
+  let letPicturesIn = () => {};
+  const pressed = new Promise<void>((resolve) => { letPicturesIn = resolve; });
+  await page.route('**/call', async (route) => {
+    const { type } = route.request().postDataJSON() as ServiceRequest;
+    if (type === 'icon') await pressed;
+    await route.continue();
+  });
+  await griddo.arrange();
+  const app = griddo.app('Safari');
+  await app.hover();
+  await page.mouse.down();
+  letPicturesIn();
+  await expect(app.locator('img')).toBeVisible();
+  await page.mouse.up();
+  await expect(app).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('several picked at once travel together and make a folder', async ({ griddo, page }) => {

@@ -1,6 +1,6 @@
 import { GOOD_KEY, MODEL, numbersOf, oneScreen, picturesOf, wordsOf } from './support/ai';
 import type { Griddo } from './support/griddo';
-import { DOT, holds, sizeOf, withNote } from './support/pictures';
+import { blackOf, DOT, holds, sizeOf, withNote } from './support/pictures';
 import { expect, test } from './support/test';
 
 const ADDRESS = '127.0.0.1';
@@ -218,8 +218,7 @@ test('a large picture is made smaller before it leaves', async ({ ai, desk, grid
   ai.reply = () => ({ apps: [] });
   await griddo.open();
   await griddo.go('usage');
-  // The window gives its own picture, which is 1280 wide.
-  await page.locator('input[type=file]').setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: await page.screenshot() });
+  await page.locator('input[type=file]').setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: blackOf(1280, 832) });
   await griddo.button('usage.read', { n: 1 }).click();
   await griddo.titled('usage.check');
   const sent = ai.chats.flatMap(({ body }) => (body ? picturesOf(body) : []));

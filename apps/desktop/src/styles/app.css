@@ -579,7 +579,9 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   user-select: none;
   -webkit-user-drag: none;
 }
-.app-ico { width: var(--u); height: var(--u); }
+/* A press belongs to what the icon is in. The picture may still take the place of the empty square,
+   and a press on something that goes away never becomes a click. */
+.app-ico { width: var(--u); height: var(--u); pointer-events: none; }
 .lb .cloud {
   display: inline-block;
   width: 1.15em;

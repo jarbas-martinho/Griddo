@@ -60,6 +60,7 @@ describe('a change', () => {
     await moveTo(['item:mail'], 1);
     expect(get().home?.draft.layout).not.toEqual(after);
     expect(get().toast).toMatchObject({ text: 'Não cabe nesta tela.', action: { label: 'Abrir espaço' } });
+    expect(get().spoken).toBe('Não cabe nesta tela. Abrir espaço');
 
     get().toast?.action?.run();
     await settle();

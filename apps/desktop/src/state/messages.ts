@@ -32,4 +32,9 @@ export function toast(text: string, action: Toast['action'] = null) {
   releaseToast();
 }
 
-export const complain = (problem: ServiceError, action: Toast['action'] = null) => toast(texts().failure(problem), action);
+/** Tells what went wrong. Who only hears it also has to know of the way out, which is a button that leaves with the message. */
+export function complain(problem: ServiceError, action: Toast['action'] = null) {
+  const text = texts().failure(problem);
+  toast(text, action);
+  if (action) say(`${text} ${action.label}`);
+}

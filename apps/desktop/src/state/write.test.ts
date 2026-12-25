@@ -93,10 +93,12 @@ describe('writing', () => {
     const writing = write();
     service.tell({ type: 'write', step: { type: 'checking', read: 2 } });
     expect(get().writing).toMatchObject({ state: 'running', step: { type: 'checking', read: 2 } });
+    expect(get().spoken).toBe('Ler outra vez');
     finish(written());
     await writing;
     service.tell({ type: 'write', step: { type: 'reading' } });
     expect(get().writing).toMatchObject({ state: 'done', step: null });
+    expect(get().spoken).toBe('Ler outra vez');
     stop();
   });
 

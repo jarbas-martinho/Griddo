@@ -1,10 +1,14 @@
 import { listen, onCloseRefused } from '../service';
-import { toast } from './messages';
+import { say, toast } from './messages';
 import { get, patch, texts } from './store';
+import { AT, STEPS } from './write';
 
 /** Follows what the Rust side does during a write or a removal, until the returned function is called. */
 export const listenToWork = (): (() => void) => listen(({ type, step }) => {
-  if (type === 'write' && get().writing.state === 'running') patch('writing', { step });
+  if (type === 'write' && get().writing.state === 'running') {
+    patch('writing', { step });
+    say(texts().t(STEPS[AT[step.type]]));
+  }
   if (type === 'removal' && get().clean.state === 'running') patch('clean', { step });
 });
 

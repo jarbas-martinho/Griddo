@@ -40,11 +40,16 @@ export const MiniDock = ({ screens: { layout }, ...rest }: MiniProps) => (
 
 interface ScreensRowProps extends MiniProps {
   fit: SmallFit;
+  /** What the picture is, for who does not see it. Without this, something beside it tells. */
+  label?: string;
 }
 
 /** Every screen, small, with the dock below. Only to be seen. */
-export const ScreensRow = ({ screens, fit: { unit, inRow }, className, marked }: ScreensRowProps) => (
-  <div className={cx('prow', className)} style={{ '--u': `${unit.toFixed(2)}px`, '--in-row': inRow }} aria-hidden="true">
+export const ScreensRow = ({ screens, fit: { unit, inRow }, className, marked, label }: ScreensRowProps) => (
+  <div
+    className={cx('prow', className)} style={{ '--u': `${unit.toFixed(2)}px`, '--in-row': inRow }}
+    role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}
+  >
     <div className="prow-pages">
       {screens.layout.pages.map((_, index) => (
         <div key={index} className="sheet is-mini is-in"><MiniScreen screens={screens} screen={index} marked={marked} /></div>

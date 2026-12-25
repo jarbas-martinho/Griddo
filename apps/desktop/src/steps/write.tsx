@@ -11,13 +11,14 @@ import { Icon, type IconName } from '../parts/icon';
 import { Note, PathLine, Section, Sheet } from '../parts/panel';
 import { CableScene } from '../scene/cable';
 import { type Moment, sceneOf } from '../scene/link';
-import type { Change, Home, ScreensView, Spot, Written, WriteStep as Step } from '../service/types';
+import type { Change, Home, ScreensView, Spot, Written } from '../service/types';
 import { openCopyFromBefore, saveCopy } from '../state/copies';
+import { countApps } from '../state/draft';
 import { useFirstScreen } from '../state/first-screen';
 import { itemKey } from '../state/layout';
 import { go } from '../state/navigation';
 import { type Link, patch, useApp, useTexts } from '../state/store';
-import { cameBack, groupCameBack, retry, write } from '../state/write';
+import { AT, cameBack, groupCameBack, retry, STEPS, write } from '../state/write';
 import { NeedIphone } from './need-iphone';
 
 /** The largest icon of the small screens, and what is around them in the two halves of the stage. */
@@ -30,6 +31,7 @@ interface CompareProps { home: Home; after: ScreensView; marked: string[] }
 /** The screens of today above the ones that would take their place. */
 function Compare({ home: { now, grid }, after, marked }: CompareProps) {
   const { t } = useTexts();
+  const items = useApp((state) => state.items);
   const list = useApp(({ writing }) => writing.list);
   const [box, measure] = useBox();
   const room = { width: box.width - SMALL.sides, height: (box.height - SMALL.around) / 2 };
@@ -39,7 +41,12 @@ function Compare({ home: { now, grid }, after, marked }: CompareProps) {
   const half = (title: string, screens: ScreensView, className?: string) => (
     <section className={cx('cmp', className)}>
       <h2>{title}</h2>
-      {box.width > 0 && <ScreensRow screens={screens} fit={{ ...fitOf(screens), unit }} marked={screens === after ? marked : undefined} />}
+      {box.width > 0 && (
+        <ScreensRow
+          screens={screens} fit={{ ...fitOf(screens), unit }} marked={screens === after ? marked : undefined}
+          label={t('cp.meta', { p: screens.layout.pages.length, n: countApps(screens.layout, items) })}
+        />
+      )}
     </section>
   );
   return (
@@ -144,10 +151,6 @@ function Review() {
   );
 }
 
-const STEPS = ['w.s1', 'w.s2', 'w.s3', 'w.s4', 'w.s5'] as const;
-/** Which of those the Rust side is at. The comparison comes together with the last read. */
-const AT: Record<Step['type'], number> = { reading: 0, copying: 1, writing: 2, checking: 3 };
-
 function Progress({ at }: { at: number }) {
   const { t } = useTexts();
   return (
@@ -155,7 +158,7 @@ function Progress({ at }: { at: number }) {
       {STEPS.map((key, index) => (
         <li key={key} className={cx(index < at && 'is-ok', index === at && 'is-now')} aria-current={index === at ? 'step' : undefined}>
           <span className="ck">{index < at ? <Icon name="check" size={14} /> : index === at && <span className="spin" />}</span>
-          <div><b>{t(key)}</b></div>
+          <div><b>{t(key)}<span className="sr">: {t(index < at ? 'g.did' : index === at ? 'g.doing' : 'g.todo')}</span></b></div>
         </li>
       ))}
     </ol>
@@ -183,16 +186,16 @@ function CameBack() {
 /** The last check is by eye: the iPhone in the hand, and its first screen here when it gives a picture. */
 function LookAtIt() {
   const { t } = useTexts();
-  const [picture, again] = useFirstScreen();
-  const how = <p className="small">{t('w.photoS')}</p>;
+  const [{ picture, missed }, again] = useFirstScreen();
   return (
     <Section className="photo" title={t('w.photoT')}>
-      {picture ? (
-        <div className="first-screen">
-          <img src={picture} alt={t('w.shot')} />
-          <div>{how}<Button size="sm" aria-label={t('w.shotNewL')} onClick={again}>{t('w.shotNew')}</Button></div>
+      <div className="first-screen">
+        {picture && <img src={picture} alt={t('w.shot')} />}
+        <div>
+          <p className="small">{t('w.photoS')}</p>
+          {(picture ?? missed) && <Button size="sm" aria-label={picture ? t('w.shotNewL') : undefined} onClick={again}>{t(picture ? 'w.shotNew' : 'w.shotTry')}</Button>}
         </div>
-      ) : how}
+      </div>
     </Section>
   );
 }

@@ -50,6 +50,7 @@ describe('the list', () => {
       'Antes de remover apps', 'Antes de gravar', 'Original',
     ]);
     expect(within(card(/Original/)).getByRole('img', { name: 'Nunca é apagada' })).toBeInTheDocument();
+    expect(card(/Antes de gravar/)).toHaveAccessibleName(/9 telas, 210 apps$/);
   });
 
   test('starts with the newest one and shows the one that is picked', async () => {
@@ -58,7 +59,7 @@ describe('the list', () => {
     expect(title()).toHaveTextContent('Antes de remover apps');
     await userEvent.click(card(/Antes de gravar/));
     expect(title()).toHaveTextContent('Antes de gravar');
-    expect(screen.getByText(/9 telas, 210 apps/)).toBeVisible();
+    expect(screen.getByText(/9 telas, 210 apps\.$/)).toBeVisible();
   });
 
   test('is walked with the arrows', async () => {

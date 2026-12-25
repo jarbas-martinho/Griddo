@@ -62,6 +62,7 @@ function Card({ copy, name, original, picked, width, home: { grid } }: CardProps
         <b>{name}</b>
         {original && <span role="img" aria-label={t('cp.lock')} title={t('cp.lock')}><Icon name="lock-simple" weight="fill" size={15} /></span>}
         <i>{stamp(copy.createdAt)}</i>
+        <span className="sr">{t('cp.meta', amountOf(copy))}</span>
       </span>
       {seen && screens && width > 0 && <ScreensRow screens={screens} fit={fit} />}
     </button>

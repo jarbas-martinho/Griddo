@@ -1,5 +1,5 @@
 import { ask, type ServiceError } from '../service';
-import type { ProposalView } from '../service/types';
+import type { ProposalView, WriteStep } from '../service/types';
 import { resumeMeasuring } from './apps';
 import { edit, inTurn } from './draft';
 import { complain } from './messages';
@@ -10,6 +10,11 @@ import { get, patch, set, texts, type Writing } from './store';
 const UNSURE = 'write.unconfirmed';
 /** After these, the iPhone has to be found on the cable again. */
 const CUT = ['device.disconnected', UNSURE];
+
+/** What a write goes through, in words. */
+export const STEPS = ['w.s1', 'w.s2', 'w.s3', 'w.s4', 'w.s5'] as const;
+/** Which of those the Rust side is at. The comparison comes together with the last read. */
+export const AT: Record<WriteStep['type'], 0 | 1 | 2 | 3> = { reading: 0, copying: 1, writing: 2, checking: 3 };
 
 let questions = 0;
 

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Change, ItemView, ProposalView, Written } from '../service/types';
 import { COPY, draftOf, failure, fails, FakeService, homeOf, iphone, layoutOf, settle, viewOf } from '../test/fake';
 import { restoreCopy } from '../state/copies';
@@ -55,6 +55,20 @@ describe('the review', () => {
     expect(title()).toHaveTextContent('Confira antes de gravar');
     expect(screen.getByRole('heading', { level: 2, name: 'Hoje no iPhone' })).toBeVisible();
     expect(screen.getByRole('heading', { level: 2, name: 'Como vai ficar' })).toBeVisible();
+  });
+
+  test('says what is in each picture, for who does not see them', async () => {
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(900);
+    vi.stubGlobal('ResizeObserver', class {
+      readonly #tell: () => void;
+      constructor(tell: () => void) { this.#tell = tell; }
+      observe = () => { this.#tell(); };
+      disconnect = () => undefined;
+    });
+    await show();
+    expect(screen.getAllByRole('img').map((picture) => picture.getAttribute('aria-label'))).toEqual(['2 telas, 6 apps', '1 tela, 6 apps']);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   test('tells everything that changes, and in the end that the empty spaces close', async () => {
@@ -197,13 +211,14 @@ describe('writing', () => {
     await userEvent.click(button('Gravar no iPhone'));
     expect(title()).toHaveTextContent('Gravando no iPhone');
     const now = () => screen.getAllByRole('listitem').find((line) => line.getAttribute('aria-current') === 'step')?.textContent;
-    expect(now()).toBe('Ler as telas de novo');
+    expect(now()).toBe('Ler as telas de novo: agora');
     act(() => { service.tell({ type: 'write', step: { type: 'copying' } }); });
-    expect(now()).toBe('Conferir item por item e guardar uma cópia');
+    expect(now()).toBe('Conferir item por item e guardar uma cópia: agora');
     act(() => { service.tell({ type: 'write', step: { type: 'writing' } }); });
-    expect(now()).toBe('Gravar pelo cabo');
+    expect(now()).toBe('Gravar pelo cabo: agora');
     act(() => { service.tell({ type: 'write', step: { type: 'checking', read: 2 } }); });
-    expect(now()).toBe('Ler outra vez');
+    expect(now()).toBe('Ler outra vez: agora');
+    expect(screen.getAllByRole('listitem').map((line) => line.textContent.split(': ')[1])).toEqual(['feito', 'feito', 'feito', 'agora', 'falta']);
     expect(screen.queryAllByRole('button', { name: /Gravar|Continuar|Concluir/ })).toEqual([]);
     stop();
   });
@@ -234,6 +249,25 @@ describe('writing', () => {
     await userEvent.click(button('Atualizar a imagem'));
     await act(settle);
     expect(picture()).toHaveAttribute('src', png('BBBB'));
+  });
+
+  test('can ask for the first screen again after it did not come', async () => {
+    const picture = () => screen.queryByRole('img', { name: 'A primeira tela, como o iPhone mostra agora' });
+    service.answers.firstScreen = fails('device.timedOut');
+    await show();
+    await apply();
+    expect(picture()).toBeNull();
+    // Nobody has asked for it yet.
+    expect(get().toast).toBeNull();
+
+    await userEvent.click(button('Mostrar a primeira tela'));
+    await act(settle);
+    expect(get().toast?.text).toMatch(/demorou/);
+    service.answers.firstScreen = 'data:image/png;base64,AAAA';
+    await userEvent.click(button('Mostrar a primeira tela'));
+    await act(settle);
+    expect(picture()).toBeVisible();
+    expect(button('Atualizar a imagem')).toHaveFocus();
   });
 
   test('can go back to the screens from before', async () => {

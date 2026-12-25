@@ -3,7 +3,8 @@ import { MiniDock, MiniScreen } from '../board/mini';
 import { cx } from '../parts/cx';
 import { Icon, type IconName } from '../parts/icon';
 import type { ScreensView } from '../service/types';
-import { useTexts } from '../state/store';
+import { say } from '../state/messages';
+import { useApp, useTexts } from '../state/store';
 
 export type PhoneState = 'off' | 'locked' | 'trust' | 'on';
 
@@ -33,21 +34,28 @@ function AskingToTrust() {
 
 function Screens({ screens, arriving }: { screens: ScreensView; arriving: boolean }) {
   const { t } = useTexts();
+  const items = useApp((state) => state.items);
   const [turned, setTurned] = useState(0);
-  const count = screens.layout.pages.length;
+  const { pages } = screens.layout;
+  const count = pages.length;
   // The screens may become fewer while this one is open.
   const page = Math.min(turned, Math.max(0, count - 1));
+  const names = (pages[page] ?? []).map((entry) => (entry.type === 'folder' ? entry.name : items[entry.id]?.name)).filter(Boolean);
+  const turn = (by: number) => {
+    setTurned(page + by);
+    say(t('g.screen', { n: page + by + 1 }));
+  };
   return (
     <>
-      <div className="ph-home" key={`${page} ${arriving}`} aria-hidden="true">
+      <div className="ph-home" key={`${page} ${arriving}`} role="img" aria-label={`${t('g.screen', { n: page + 1 })}: ${names.join(', ')}`}>
         <MiniScreen screens={screens} screen={page} className={arriving ? 'pop' : ''} />
-        <div className="ph-dots">{screens.layout.pages.map((_, index) => <i key={index} className={index === page ? 'is-on' : ''} />)}</div>
+        <div className="ph-dots">{pages.map((_, index) => <i key={index} className={index === page ? 'is-on' : ''} />)}</div>
         <div className="ph-dock"><MiniDock screens={screens} /></div>
       </div>
       {count > 1 && TURNS.map(({ by, name, icon }) => (
         <button
           key={name} type="button" className={`ph-nav is-${name}`} aria-label={t(`phone.${name}`)} title={t(`phone.${name}`)}
-          disabled={page + by < 0 || page + by >= count} onClick={() => { setTurned(page + by); }}
+          disabled={page + by < 0 || page + by >= count} onClick={() => { turn(by); }}
         >
           <Icon name={icon} size={16} />
         </button>

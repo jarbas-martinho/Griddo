@@ -153,6 +153,8 @@ function Words() {
     }
     if (list.length > words.length) keep(list);
     setWord('');
+    // The button turns off without a word, and would lose the keyboard.
+    input.current?.focus();
   };
   return (
     <div className="words">

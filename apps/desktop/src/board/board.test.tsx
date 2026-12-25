@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { draftOf, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
+import { showDraft } from '../state/draft';
 import { toast } from '../state/messages';
 import { arrive } from '../state/phone';
 import { get, patch, set } from '../state/store';
@@ -157,6 +158,10 @@ describe('the keyboard is never left on nothing', () => {
   test('but the mouse does not send it anywhere', async () => {
     await userEvent.click(icon(/^Bank/));
     await userEvent.click(icon(/^Limpar seleção/));
+    expect(document.body).toHaveFocus();
+    // The shortcut to undo is for who is on the mouse too.
+    await press('{Control>}z{/Control}');
+    act(() => { showDraft(draftOf(layoutOf(['phone'], ['maps', 'mail'], ['bank'], ['notes']))); });
     expect(document.body).toHaveFocus();
   });
 });

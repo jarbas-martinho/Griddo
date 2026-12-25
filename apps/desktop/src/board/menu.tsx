@@ -1,6 +1,7 @@
 import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Translator } from '../i18n';
 import { Icon, type IconName } from '../parts/icon';
+import { giveFocus } from '../parts/keyboard';
 import { moveKey } from '../parts/platform';
 import { include } from '../state/clean';
 import { canSort, moveScreen, moveTo, nameOf, nudge, sortScreen, takeOut, ungroup } from '../state/draft';
@@ -91,7 +92,7 @@ export function Menu() {
     element.style.left = `${clamp(menu.x, EDGE, Math.max(EDGE, innerWidth - width - EDGE))}px`;
     element.style.top = `${clamp(menu.y, EDGE, Math.max(EDGE, innerHeight - height - EDGE))}px`;
     opener.current = document.activeElement;
-    element.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+    giveFocus(element.querySelector<HTMLElement>('button:not(:disabled)'), { preventScroll: true });
   }, [menu]);
 
   useEffect(() => {
@@ -112,7 +113,7 @@ export function Menu() {
 
   if (!state || !menu) return null;
   const close = () => {
-    if (opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true });
+    if (opener.current instanceof HTMLElement) giveFocus(opener.current, { preventScroll: true });
     patch('board', { menu: null });
   };
   const onKeyDown = (event: KeyboardEvent) => {
@@ -121,7 +122,7 @@ export function Menu() {
     const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[event.key];
     if (next !== undefined) {
       event.preventDefault();
-      stops.at(next % stops.length)?.focus();
+      giveFocus(stops.at(next % stops.length));
     } else if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault();
       event.stopPropagation();

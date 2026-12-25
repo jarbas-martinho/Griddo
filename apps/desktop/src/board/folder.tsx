@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { AppIcon, CloudMark } from '../parts/app-icon';
 import { Button, IconButton } from '../parts/button';
 import { cx } from '../parts/cx';
+import { giveFocus } from '../parts/keyboard';
 import type { Folder } from '../service/types';
 import { canEdit, nudge, renameFolder, shown, ungroup } from '../state/draft';
 import { folderKey, foldersOf, itemKey } from '../state/layout';
@@ -9,8 +10,8 @@ import { get, patch, useApp, useTexts } from '../state/store';
 import { pressOn } from './drag';
 import { elementOf, focusToward } from './focus';
 import { ARROWS, openMenu, openMenuBeside, withCommand } from './item';
-
 import { scrollToPage } from './scroll';
+
 const NAME_LENGTH = 24;
 
 const closeFolder = () => { patch('board', { folder: null, renaming: false }); };
@@ -55,9 +56,9 @@ function FolderPages({ folder }: { folder: Folder }) {
   const { t } = useTexts();
   const row = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(0);
-  const { pages } = folder;
   /** The page where what is being carried would go. */
   const aim = useApp(({ board: { drag } }) => (drag?.target?.type === 'inside' ? drag.target.page : seen));
+  const { pages } = folder;
   const look = () => {
     const { scrollLeft = 0, scrollWidth = 0, clientWidth = 0 } = row.current ?? {};
     const step = (scrollWidth - clientWidth) / Math.max(1, pages.length - 1);
@@ -105,10 +106,10 @@ export function FolderView() {
       name.focus();
       name.select();
     } else {
-      box.current?.querySelector<HTMLElement>('.it')?.focus({ preventScroll: true });
+      giveFocus(box.current?.querySelector<HTMLElement>('.it'), { preventScroll: true });
     }
     // Who closes the folder goes back to it, unless something is being carried out.
-    return () => { if (!get().board.drag) elementOf(folderKey(id))?.focus({ preventScroll: true }); };
+    return () => { if (!get().board.drag) giveFocus(elementOf(folderKey(id)), { preventScroll: true }); };
   }, [open, id]);
 
   if (!folder) return null;
@@ -141,7 +142,7 @@ export function FolderView() {
                 if (event.key === 'Escape') event.currentTarget.value = name;
                 if (event.key !== 'Enter') return;
                 event.preventDefault();
-                box.current?.querySelector<HTMLElement>('.it')?.focus();
+                giveFocus(box.current?.querySelector<HTMLElement>('.it'));
               }}
             />
           ) : <h2 dir="auto">{name}</h2>}

@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef } from 'react';
 import { cx } from './cx';
+import { giveFocus } from './keyboard';
 
 const CONTROLS = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)';
 /** Where the Tab key stops. Of a group of radio buttons, only the chosen one. */
@@ -22,14 +23,14 @@ export function Dialog({ title, onClose, foot, children, className }: DialogProp
 
   useEffect(() => {
     const before = document.activeElement;
-    if (box.current) (box.current.querySelector<HTMLElement>('[data-autofocus]') ?? stopsOf(box.current)[0])?.focus();
-    return () => { if (before instanceof HTMLElement && before.isConnected) before.focus(); };
+    if (box.current) giveFocus(box.current.querySelector<HTMLElement>('[data-autofocus]') ?? stopsOf(box.current)[0]);
+    return () => { if (before instanceof HTMLElement && before.isConnected) giveFocus(before); };
   }, []);
 
   // The focus falls to the page when the button that has it turns off or goes away, and the box no longer hears the keys.
   useEffect(() => {
     const { activeElement } = document;
-    if (!box.current?.contains(activeElement) || activeElement?.matches(':disabled')) box.current?.focus();
+    if (!box.current?.contains(activeElement) || activeElement?.matches(':disabled')) giveFocus(box.current);
   });
   useEffect(() => {
     const onEscape = ({ key, target }: globalThis.KeyboardEvent) => { if (key === 'Escape' && target === document.body) onClose(); };
@@ -47,7 +48,7 @@ export function Dialog({ title, onClose, foot, children, className }: DialogProp
     const [edge, other] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
     if (document.activeElement !== edge && document.activeElement !== box.current) return;
     event.preventDefault();
-    other?.focus();
+    giveFocus(other);
   };
 
   /** The second click of a double one may only be the rest of what opened the box. */

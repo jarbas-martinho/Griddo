@@ -1,3 +1,4 @@
+import { giveFocus } from '../parts/keyboard';
 import type { Layout } from '../service/types';
 import { folderKey, foldersOf, itemKey } from '../state/layout';
 import { get } from '../state/store';
@@ -36,7 +37,6 @@ const boxes = () => document.querySelectorAll<HTMLElement>('[data-flip]');
 const homesOf = (layout: Layout) => new Map(foldersOf(layout).flatMap(({ id, pages }) => pages.flat().map((item) => [itemKey(item), folderKey(id)])));
 const center = (box: DOMRect) => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
 
-/** Remembers where everything is, just before the screens change. */
 /** For a folder, which may be taken apart, what is inside it. For something in one, what is after it on its page, and then what is before it. */
 function nextTo(key: string, layout: Layout): string[] {
   for (const { id, pages } of foldersOf(layout)) {
@@ -49,6 +49,7 @@ function nextTo(key: string, layout: Layout): string[] {
   return [];
 }
 
+/** Remembers where everything is, just before the screens change. */
 export function capture(layout: Layout, motion: Motion = {}): void {
   const key = document.activeElement?.closest<HTMLElement>('.board [data-item]')?.dataset.item;
   if (key) held = [key, ...nextTo(key, layout)];
@@ -68,7 +69,7 @@ function giveFocusBack(homes: Map<string, string>): void {
     const find = (key: string) => (folder ?? document).querySelector<HTMLElement>(`.board [data-item="${CSS.escape(key)}"]`);
     // What went into a closed folder leaves the keyboard on the folder.
     const element = [...held, ...held.slice(0, 1).map((key) => homes.get(key) ?? '')].map(find).find((found) => found !== null) ?? folder?.querySelector<HTMLElement>('.it');
-    element?.focus({ preventScroll: true });
+    giveFocus(element, { preventScroll: true });
     element?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still() ? 'auto' : 'smooth' });
   }
   held = [];

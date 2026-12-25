@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { cx } from './cx';
 import { Icon } from './icon';
+import { giveFocus } from './keyboard';
 
 type Options<T> = readonly (readonly [T, string])[];
 
@@ -15,7 +16,7 @@ export function walk<T>(event: KeyboardEvent<HTMLElement>, options: readonly T[]
   const chosen = options[next];
   if (chosen === undefined) return;
   onPick(chosen);
-  event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+  giveFocus(event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]);
 }
 
 interface ChoiceProps<T> {

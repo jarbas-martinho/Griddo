@@ -197,6 +197,17 @@ describe('the messages', () => {
     expect(get().toast).toBeNull();
   });
 
+  test('give the keyboard back to where it was, because they go away', async () => {
+    await show();
+    const before = screen.getByRole('button', { name: 'Ajustes' });
+    act(() => { before.focus(); });
+    act(() => { toast('Mail foi para a tela 2', { label: 'Desfazer', run: vi.fn() }); });
+    act(() => { screen.getByRole('button', { name: 'Desfazer' }).focus(); });
+    await userEvent.keyboard('{Enter}');
+    expect(get().toast).toBeNull();
+    expect(before).toHaveFocus();
+  });
+
   test('are read aloud, also the second time in a row', async () => {
     await show();
     const live = document.querySelector('[aria-live]');

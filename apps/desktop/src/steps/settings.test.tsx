@@ -153,9 +153,11 @@ describe('the cleanup', () => {
 
   test('takes several words at once, with a comma between them', async () => {
     showProtections({ bundleIds: [], words: ['clínica'] });
-    await userEvent.type(field('Nova palavra'), 'escola, , voo; Escola,clínica{Enter}');
+    await userEvent.type(field('Nova palavra'), 'escola, , voo; Escola,clínica');
+    await userEvent.click(button('Incluir'));
     expect(saved()?.protections.words).toEqual(['clínica', 'escola', 'voo']);
     expect(service.requests('saveSettings')).toHaveLength(1);
+    expect(field('Nova palavra')).toHaveFocus();
   });
 
   test('protects an app of this iPhone, or lets one of another iPhone go', async () => {

@@ -20,6 +20,13 @@ test('the arrows walk over the icons, from one screen to the next and to the doc
   await expect(griddo.dock.locator(':focus')).toHaveCount(0);
 });
 
+test('after a click, the arrows show where the keyboard is', async ({ griddo, page }) => {
+  await griddo.app('Waze').click();
+  await griddo.press('ArrowRight');
+  await expect(griddo.app('Tradutor')).toBeFocused();
+  await expect(page.locator('.board :focus-visible')).toHaveCount(1);
+});
+
 test('with the key held, the arrows carry the icon, also to the next screen', async ({ griddo }) => {
   const app = griddo.app('Padaria do Bairro');
   await griddo.lookAt(4);

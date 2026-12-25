@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../parts/app-icon';
 import { Icon } from '../parts/icon';
+import { giveFocus } from '../parts/keyboard';
 import { says } from '../state/search';
 import { useTexts } from '../state/store';
 
@@ -38,7 +39,7 @@ export function AppPick({ label, picked, others, onToggle, most = Infinity }: Ap
     if (event.key !== 'Escape' || !open) return;
     event.stopPropagation();
     close();
-    box.current?.querySelector<HTMLElement>('.pick-add')?.focus();
+    giveFocus(box.current?.querySelector<HTMLElement>('.pick-add'));
   };
   const now = picked.map(({ id }) => id).join();
   const used = useRef(false);
@@ -52,7 +53,7 @@ export function AppPick({ label, picked, others, onToggle, most = Infinity }: Ap
     used.current = false;
     if (document.activeElement !== document.body) return;
     const find = (what: string) => box.current?.querySelector<HTMLElement>(what);
-    (find('.picker input') ?? find('.pick-add') ?? box.current)?.focus();
+    giveFocus(find('.picker input') ?? find('.pick-add') ?? box.current);
   }, [now]);
 
   return (

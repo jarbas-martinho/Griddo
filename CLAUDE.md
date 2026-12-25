@@ -23,6 +23,7 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo fmt --all --check                              # só confere
 bash scripts/check-bindings.sh                       # refaz src/bindings e falha se estava velho
 node scripts/check-versions.mjs                      # a versão é a mais nova do registro de mudanças
+node scripts/notices.mjs target/notices.txt          # as licenças das bibliotecas, como vão dentro do programa
 docker compose up --build                            # interface em http://127.0.0.1:5173, sem Rust nem Node
 docker build --target checks .                       # as conferências da CI que rodam no Linux, sem os instaladores
 ```

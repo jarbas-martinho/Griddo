@@ -153,6 +153,18 @@ Os testes de `apps/desktop/e2e` percorrem a interface com o serviço de verdade 
 - **Eles precisam do Rust**, porque ligam o servidor de desenvolvimento sozinhos.
 - **Feche antes o `cargo run -p griddo-dev-server` e o Docker Compose**, que usam o mesmo endereço, ou escolha outro com `GRIDDO_DEV_ADDRESS`. Um servidor já ligado só serve se tiver sido aberto com `GRIDDO_DEV_SITE`.
 
+### Licenças das bibliotecas
+
+O programa leva dentro dele o trabalho de centenas de projetos, e a maioria pede que a licença acompanhe cada cópia. Ao montar o programa, `scripts/notices.mjs` junta os textos do que entra nele naquele sistema: as bibliotecas do Rust e da interface, a fonte e os ícones. Eles ficam em `dist/notices.txt`, que vai com a interface.
+
+Para ver de uma vez os textos de todos os sistemas, na raiz:
+
+```text
+node scripts/notices.mjs target/notices.txt
+```
+
+Se uma biblioteca vem sem o texto da licença e o script não o acha em outro lugar, a montagem para e o erro diz o nome dela.
+
 ### Variáveis de ambiente
 
 Todas são opcionais, menos a última em um Windows sem o NASM.

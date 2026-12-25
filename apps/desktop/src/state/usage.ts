@@ -6,7 +6,7 @@ import { contentOf } from './files';
 import { complain, toast } from './messages';
 import { redraw } from './redraw';
 import { saveSettings } from './settings';
-import { get, patch, type Picture, set, type State, texts, type Usage } from './store';
+import { get, patch, type Picture, type Reading, set, type State, texts, type Usage } from './store';
 import { oneByOne } from './turns';
 
 /** What the Rust side can read. */
@@ -59,6 +59,11 @@ export const removePicture = (id: string): void => patch('usage', (usage): Parti
   return { pictures, state: pictures.length ? 'pictures' : 'start' };
 });
 
+/** What the AI read, with the dates that the person changed. */
+const corrected = (reading: Reading, fixed: Usage['fixed']): Reading => ({
+  ...reading, apps: reading.apps.map((app) => (app.bundleId in fixed ? { ...app, lastUse: fixed[app.bundleId] ?? null } : app)),
+});
+
 /** Sends the pictures to the AI of the person, who checks what it read before anything is used. */
 export async function readPictures(): Promise<void> {
   const { ai, usage: { pictures, adding }, home } = get();
@@ -67,7 +72,7 @@ export async function readPictures(): Promise<void> {
   patch('usage', { state: 'reading', problem: null });
   try {
     const reading = await ask({ type: 'aiReadUsage', files: pictures.map(({ base64 }) => base64) });
-    if (get().home?.device.id === home?.device.id) patch('usage', { state: 'check', read: reading });
+    if (get().home?.device.id === home?.device.id) patch('usage', ({ fixed }): Partial<Usage> => ({ state: 'check', read: corrected(reading, fixed) }));
   } catch (error) {
     const problem = error as ServiceError;
     if (get().usage.state === 'reading') patch('usage', { state: 'pictures', problem: problem.code === 'ai.cancelled' ? null : problem });
@@ -87,11 +92,10 @@ export function wholeDate(date: string): string | null {
 }
 
 /** Changes a date that the AI read, or leaves the app without one. */
-export const correct = (bundleId: string, date: string | null): void => patch('usage', ({ read: reading }): Partial<Usage> => ({
-  read: reading && {
-    ...reading, apps: reading.apps.map((app) => (app.bundleId === bundleId ? { ...app, lastUse: date ? { type: 'on', date } : null } : app)),
-  },
-}));
+export const correct = (bundleId: string, date: string | null): void => patch('usage', ({ read: reading, fixed: others }): Partial<Usage> => {
+  const fixed = { ...others, [bundleId]: date ? { type: 'on' as const, date } : null };
+  return { fixed, read: reading && corrected(reading, fixed) };
+});
 
 const keep = async (uses: Record<string, LastUse | null>) => { set({ apps: await ask({ type: 'setLastUses', uses }) }); };
 

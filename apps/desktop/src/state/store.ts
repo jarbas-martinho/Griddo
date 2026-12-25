@@ -74,6 +74,8 @@ export interface Usage {
   /** Whether more of them are on the way to the table. */
   adding: boolean;
   read: Reading | null;
+  /** The dates that the person changed, which another reading does not undo. */
+  fixed: Record<string, LastUse | null>;
   problem: ServiceError | null;
   /** Answers given by hand to "Do you still use it?". */
   marks: Record<string, 'yes' | 'no'>;
@@ -207,7 +209,7 @@ export interface State extends OneIphone {
 export type Boot = Pick<State, 'about' | 'settings' | 'ai'>;
 
 const BOARD: Board = { view: 'draft', zoom: 1, find: '', folder: null, renaming: false, picked: [], menu: null, drag: null, focus: null };
-const USAGE: Usage = { state: 'start', pictures: [], adding: false, read: null, problem: null, marks: {} };
+const USAGE: Usage = { state: 'start', pictures: [], adding: false, read: null, fixed: {}, problem: null, marks: {} };
 export const CLEAN: Clean = { listed: [], on: [], off: [], sort: 'last', down: true, state: 'list', plan: null, queue: [], space: null, step: null, stopping: false, problem: null, result: null, cleaned: false };
 export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', problem: null, summary: '', forgotten: [], before: null, sent: null };
 export const WRITING: Writing = { job: 'apply', undoable: false, replaces: false, state: 'review', proposal: null, step: null, problem: null, result: null, arrived: null, before: null, list: false, grouped: false, written: false };

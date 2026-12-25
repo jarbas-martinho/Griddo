@@ -148,6 +148,28 @@ describe('what the AI read', () => {
   });
 });
 
+test('another reading does not undo what the person corrected, also after the dates were used', async () => {
+  const dates = () => get().usage.read?.apps.map(({ lastUse }) => lastUse);
+  service.answers.setLastUses = [];
+  await addPictures([picture('one.png')]);
+  await readPictures();
+  correct('com.example.maps', '2026-12-21');
+  morePictures();
+  await addPictures([picture('two.png')]);
+  await readPictures();
+  expect(dates()).toEqual([{ type: 'on', date: '2026-12-20' }, { type: 'on', date: '2026-12-21' }]);
+
+  correct('com.example.mail', null);
+  await acceptReading();
+  morePictures();
+  await addPictures([picture('three.png')]);
+  await readPictures();
+  expect(dates()).toEqual([null, { type: 'on', date: '2026-12-21' }]);
+  // Another iPhone has its own dates.
+  arrive(homeOf({ device: { ...homeOf().device, id: 'B' } }));
+  expect(get().usage.fixed).toEqual({});
+});
+
 test('other pictures may take the place of the ones that were read', async () => {
   set((state) => ({ settings: { ...state.settings, pictures: { longestSide: 1600, most: 1 } } }));
   await addPictures([picture('one.png')]);

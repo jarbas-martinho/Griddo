@@ -1751,6 +1751,8 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   inset: 0;
   z-index: 100;
   display: grid;
+  /* The row is as tall as the window, or a long dialog would push its own buttons out of sight. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 20px;
   background: var(--scrim);
@@ -1768,7 +1770,7 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   animation: pop var(--t-mid) var(--spring) both;
 }
 .dialog > h2 { padding: 26px 26px 0; }
-.dialog-body { display: grid; gap: 16px; padding: 10px 26px 22px; overflow: auto; scrollbar-width: thin; }
+.dialog-body { display: grid; grid-auto-rows: max-content; gap: 16px; padding: 10px 26px 22px; overflow: auto; scrollbar-width: thin; }
 .dialog-foot {
   display: flex;
   justify-content: flex-end;
@@ -1787,7 +1789,11 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   scrollbar-width: thin;
   padding: 12px 14px;
   border-radius: 16px;
-  background: var(--panel-2);
+  /* A shadow at the bottom as long as there are more names below. The first layer scrolls with them and covers it in the end. */
+  background:
+    linear-gradient(var(--panel-2) 0 0) bottom / 100% 26px no-repeat local,
+    linear-gradient(transparent, var(--scrim)) bottom / 100% 26px no-repeat,
+    var(--panel-2);
 }
 .dlg-apps span { display: flex; align-items: center; gap: 9px; font-weight: 560; min-width: 0; }
 .provs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }

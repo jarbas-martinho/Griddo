@@ -166,6 +166,12 @@ function Pictures() {
   );
 }
 
+/** The person is done with the field, and the date is the one that they meant. One without the year has no value, and is no date. */
+function leaveDate(bundleId: string, { value, validity }: HTMLInputElement): void {
+  const meant = wholeDate(value);
+  if (validity.badInput || value !== (meant ?? '')) correct(bundleId, meant);
+}
+
 function CheckDates() {
   const { t } = useTexts();
   const read = useApp(({ usage }) => usage.read);
@@ -188,7 +194,7 @@ function CheckDates() {
                 <input
                   type="date" className="field" aria-label={t('usage.date', { a: name })} min={FIRST_DAY} max={today()}
                   value={lastUse?.type === 'on' ? lastUse.date : ''} onChange={(event) => { correct(bundleId, event.target.value || null); }}
-                  onBlur={({ target: { value } }) => { if (value) correct(bundleId, wholeDate(value)); }}
+                  onBlur={({ target }) => { leaveDate(bundleId, target); }}
                 />
                 <IconButton icon="x" iconSize={13} label={t('usage.noDate', { a: name })} disabled={!lastUse} onClick={() => { correct(bundleId, null); }} />
               </div>

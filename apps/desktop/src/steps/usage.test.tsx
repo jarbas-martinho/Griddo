@@ -164,6 +164,23 @@ describe('what the AI read', () => {
     expect(mail).toHaveAttribute('min', '2007-06-29');
   });
 
+  test('does not leave an app as never used when its date was left half typed', async () => {
+    await read();
+    const maps = screen.getByLabelText('Último uso de Maps');
+    expect(screen.getByText('nunca')).toBeVisible();
+    // Without the year there is no value, and the browser only says that it is not whole.
+    Object.defineProperty(maps, 'validity', { value: { badInput: true } });
+    fireEvent.blur(maps);
+    expect(screen.queryByText('nunca')).toBeNull();
+    expect(get().usage.read?.apps[1]).toMatchObject({ name: 'Maps', lastUse: null });
+  });
+
+  test('stays as it was when the person only goes through the fields', async () => {
+    await read();
+    for (const name of ['Mail', 'Maps']) fireEvent.blur(screen.getByLabelText(`Último uso de ${name}`));
+    expect(get().usage.read).toBe(READ);
+  });
+
   test('is not asked about again when the person already answered', async () => {
     await show();
     act(() => { patch('usage', { state: 'check', read: READ, marks: { 'com.example.maps': 'yes' } }); });

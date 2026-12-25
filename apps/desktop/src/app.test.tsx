@@ -239,6 +239,26 @@ describe('the messages', () => {
       vi.useRealTimers();
     }
   });
+
+  test('with a button wait for who is on the way to it with the Tab key', async () => {
+    await show();
+    vi.useFakeTimers();
+    try {
+      act(() => { toast('Não cabe nesta tela.', { label: 'Abrir espaço', run: vi.fn() }); });
+      for (let key = 0; key < 4; key += 1) {
+        act(() => { vi.advanceTimersByTime(6_000); });
+        fireEvent.keyDown(document.body, { key: 'Tab' });
+      }
+      expect(get().toast?.text).toBe('Não cabe nesta tela.');
+      // Somebody who does something else is not on the way.
+      act(() => { vi.advanceTimersByTime(6_000); });
+      fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+      act(() => { vi.advanceTimersByTime(6_000); });
+      expect(get().toast).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('the second of two quick clicks', () => {

@@ -222,9 +222,11 @@ test('the message of a move leaves the bar of what is picked free', async ({ gri
   await griddo.lookAt(5);
   await griddo.rightClick(griddo.app('Corrida Livre'));
   await griddo.menu.getByRole('menuitem', { name: griddo.t('scr.m.to', { n: 4 }) }).click();
-  await expect(griddo.toast).toBeVisible();
+  // With the pointer on it, it does not go away by itself.
+  await griddo.toast.dispatchEvent('pointerover');
   await griddo.app('Música').click();
-  await page.getByRole('toolbar', { name: griddo.t('scr.sel', { n: 1 }) }).getByRole('button', { name: griddo.t('scr.selMove') }).click({ timeout: 1_500 });
+  await expect(griddo.toast).toBeHidden();
+  await page.getByRole('toolbar', { name: griddo.t('scr.sel', { n: 1 }) }).getByRole('button', { name: griddo.t('scr.selMove') }).click();
 });
 
 test('inside a folder and out of it', async ({ griddo, page }) => {

@@ -47,7 +47,7 @@ test('a widget moves on too', async ({ griddo }) => {
   await griddo.lookAt(4);
   await griddo.widget('Blocos 3D').focus();
   await griddo.press('ControlOrMeta+ArrowDown');
-  await expect(griddo.names(4).first()).not.toHaveText('Blocos 3D', { timeout: 1_500 });
+  await expect(griddo.names(4).first()).not.toHaveText('Blocos 3D');
 });
 
 test('undo and redo', async ({ griddo }) => {

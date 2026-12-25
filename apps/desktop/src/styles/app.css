@@ -589,7 +589,7 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   display: inline-block;
   width: 1.15em;
   height: 1.15em;
-  margin-right: .2em;
+  margin-inline-end: .2em;
   vertical-align: -.2em;
   color: inherit;
 }

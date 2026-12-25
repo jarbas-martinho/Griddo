@@ -45,7 +45,7 @@ function FolderItem({ id, folder }: { id: string; folder: Folder }) {
       onKeyDown={onKeyDown}
     >
       <AppIcon id={item?.icon ?? null} />
-      <span className="lb">{item?.offloaded && <CloudMark />}{name}</span>
+      <span className="lb" dir="auto">{item?.offloaded && <CloudMark />}{name}</span>
     </button>
   );
 }
@@ -133,7 +133,7 @@ export function FolderView() {
         <div className="folder-head">
           {editing || carrying ? (
             <input
-              key={`${folder.id} ${name}`} defaultValue={name} maxLength={Math.max(NAME_LENGTH, name.length)} aria-label={t('scr.folderName')}
+              key={`${folder.id} ${name}`} defaultValue={name} dir="auto" maxLength={Math.max(NAME_LENGTH, name.length)} aria-label={t('scr.folderName')}
               onBlur={({ target }) => {
                 if (target.value.trim()) void renameFolder(folder.id, target.value);
                 else target.value = name;
@@ -145,7 +145,7 @@ export function FolderView() {
                 box.current?.querySelector<HTMLElement>('.it')?.focus();
               }}
             />
-          ) : <h2>{name}</h2>}
+          ) : <h2 dir="auto">{name}</h2>}
           <IconButton icon="x" label={t('g.close')} onClick={closeFolder} />
         </div>
         <FolderPages key={folder.id} folder={folder} />

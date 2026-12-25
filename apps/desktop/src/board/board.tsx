@@ -18,8 +18,8 @@ import { BoardItem } from './item';
 import { dockCell } from './mini';
 import { Toolbar } from './toolbar';
 
-/** Under this size the names would not be readable, and only the icons show. */
-const NAMED = 37;
+/** Under this size the names would not be readable. Only the icons show, and the pointer says the names. */
+const NAMED = 32;
 
 /** What a place says while something that it cannot take is over it. */
 const REFUSALS: Partial<Record<string, TextKey>> = {
@@ -37,10 +37,12 @@ interface ScreenProps {
   screen: number;
   /** Key of the one where the Tab key stops. */
   stop: string | null;
+  /** Whether there is room for the names under the icons. */
+  named: boolean;
   editing: boolean;
 }
 
-function Screen({ screens: { layout, cells }, screen, stop, editing }: ScreenProps) {
+function Screen({ screens: { layout, cells }, screen, stop, named, editing }: ScreenProps) {
   const { t } = useTexts();
   const refusal = useRefusal(screen);
   const room = useApp(({ home }) => (home ? home.grid.columns * home.grid.rows : 0));
@@ -67,7 +69,7 @@ function Screen({ screens: { layout, cells }, screen, stop, editing }: ScreenPro
           {entries.map((entry, index) => {
             const cell = places[index];
             const key = keyOf(entry);
-            return cell && <BoardItem key={key} entry={entry} cell={cell} place={screen} stop={key === stop} />;
+            return cell && <BoardItem key={key} entry={entry} cell={cell} place={screen} stop={key === stop} named={named} />;
           })}
           {entries.length === 0 && <p className="sheet-empty">{t('scr.empty')}</p>}
         </div>
@@ -98,7 +100,7 @@ function NewScreen() {
   );
 }
 
-function Dock({ screens: { layout }, stop }: { screens: ScreensView; stop: string | null }) {
+function Dock({ screens: { layout }, stop, named }: Pick<ScreenProps, 'screens' | 'stop' | 'named'>) {
   const { t } = useTexts();
   const refusal = useRefusal('dock');
   const room = useApp(({ home }) => home?.grid.dockCapacity ?? 0);
@@ -110,7 +112,7 @@ function Dock({ screens: { layout }, stop }: { screens: ScreensView; stop: strin
           <div className="grid">
             {layout.dock.map((entry, index) => {
               const key = keyOf(entry);
-              return <BoardItem key={key} entry={entry} cell={dockCell(index)} place="dock" stop={key === stop} />;
+              return <BoardItem key={key} entry={entry} cell={dockCell(index)} place="dock" stop={key === stop} named={named} />;
             })}
           </div>
           {refusal && <p className="sheet-full">{t(refusal)}</p>}
@@ -164,6 +166,7 @@ export function Board() {
 
   if (!screens || !grid) return null;
   const { layout } = screens;
+  const named = unit >= NAMED;
   const keys = [...layout.pages.flat(), ...layout.dock].map(keyOf);
   const stop = keys.find((key) => key === focus) ?? keys[0] ?? null;
   const clear = (event: MouseEvent) => {
@@ -172,16 +175,16 @@ export function Board() {
   };
 
   return (
-    <div ref={measure} className={cx('board', !editing && 'is-locked', unit < NAMED && 'no-lb')} style={{ '--u': `${unit.toFixed(2)}px` }}>
+    <div ref={measure} className={cx('board', !editing && 'is-locked', !named && 'no-lb')} style={{ '--u': `${unit.toFixed(2)}px` }}>
       <div className="board-in" inert={folder !== null}>
         <div ref={scroller} className="pages" onClick={clear}>
           <div className="pages-in">
-            {box.width > 0 && layout.pages.map((_, screen) => <Screen key={screen} screens={screens} screen={screen} stop={stop} editing={editing} />)}
+            {box.width > 0 && layout.pages.map((_, screen) => <Screen key={screen} screens={screens} screen={screen} stop={stop} named={named} editing={editing} />)}
             {box.width > 0 && editing && <NewScreen />}
           </div>
         </div>
         <Toolbar scroller={scroller} />
-        <Dock screens={screens} stop={stop} />
+        <Dock screens={screens} stop={stop} named={named} />
         {view === 'now' && <p className="selbar glass is-note"><Icon name="lock-simple" weight="fill" size={14} />{t('scr.nowNote')}</p>}
         <PickedBar />
       </div>

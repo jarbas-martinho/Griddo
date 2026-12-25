@@ -46,3 +46,9 @@ test('the numbers of the pages take the person to each one', async () => {
   await userEvent.click(pages[1] as HTMLElement);
   expect(shown.at(-1)).toContainElement(screen.getByRole('button', { name: 'Dice, na pasta Play' }));
 });
+
+test('the names are written in the direction of their own language', async () => {
+  await open();
+  expect(screen.getByRole('textbox', { name: 'Nome da pasta' })).toHaveAttribute('dir', 'auto');
+  expect(within(screen.getByRole('dialog')).getByText('Chess')).toHaveAttribute('dir', 'auto');
+});

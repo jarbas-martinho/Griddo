@@ -203,7 +203,8 @@ function underPointer({ keys, foldable }: Carry): Target | null {
     const { x, y } = spotOn(box, grid.columns, grid.rows);
     // The border of the screen counts as the cell next to it.
     const spot = { x: clamp(x, 0, grid.columns - 0.01), y: clamp(y, 0, grid.rows - 0.01) };
-    return aimAtScreen(screens, Number(element.dataset.place), spot, keys, foldable);
+    const screen = Number(element.dataset.place);
+    return aimAtScreen(screens, screen, spot, keys, foldable, home.draft.cells[screen]);
   }
   return null;
 }

@@ -34,6 +34,15 @@ describe('aiming at a screen', () => {
     expect(aimAtScreen(view, 0, { x: 3.9, y: 0.4 }, ['item:maps'], anything)).toEqual({ type: 'insert', place: 0, index: 3 });
   });
 
+  it('makes no folder on a place that was free, when the gap pushed an icon to it', () => {
+    const pushed = viewOf(layoutOf([], ['maps', 'mail', 'photos'])).cells[0];
+    const before = viewOf(layoutOf([], ['maps', 'photos'])).cells[0];
+    const gap = { layout: layoutOf([], ['maps', 'mail', 'photos']), cells: [pushed ?? []] };
+    expect(aimAtScreen(gap, 0, over(2), ['item:mail'], anything, before)).toEqual({ type: 'insert', place: 0, index: 2 });
+    expect(aimAtScreen(gap, 0, over(1), ['item:mail'], anything, before)).toEqual({ type: 'insert', place: 0, index: 1 });
+    expect(aimAtScreen(gap, 0, over(0), ['item:mail'], anything, before)).toEqual({ type: 'folder', key: 'item:maps' });
+  });
+
   it('never makes a folder with what cannot be in one', () => {
     expect(aimAtScreen(view, 0, over(3), ['item:maps'], ({ id }) => id !== 'bank')).toMatchObject({ type: 'insert' });
   });

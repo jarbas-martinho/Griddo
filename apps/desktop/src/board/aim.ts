@@ -14,9 +14,13 @@ const covers = ({ column, row, span }: Cell, { x, y }: Spot) =>
 /**
  * What the pointer means on a screen as it shows, with the gap of the carried things already open. The places are
  * counted without the carried things, as the Rust side does.
+ *
+ * `settled` are the places as they are without the gap. The gap can push an icon to a place that was free, and who
+ * aimed at the free place did not ask for a folder with it.
  */
 export function aimAtScreen(
   { layout, cells }: ScreensView, screen: number, spot: Spot, carried: readonly string[], foldable: (entry: Entry) => boolean,
+  settled: readonly (Cell | null)[] | undefined = cells[screen],
 ): Target {
   const entries = layout.pages[screen] ?? [];
   const staying = (before: number) => entries.slice(0, before).filter((entry) => !carried.includes(keyOf(entry))).length;
@@ -26,8 +30,10 @@ export function aimAtScreen(
   });
   const entry = entries[at];
   const cell = cells[screen]?.[at];
-  if (!entry || !cell) return { type: 'insert', place: screen, index: staying(entries.length) };
+  const atTheEnd: Target = { type: 'insert', place: screen, index: staying(entries.length) };
+  if (!entry || !cell) return atTheEnd;
   if (carried.includes(keyOf(entry))) return { type: 'insert', place: screen, index: staying(at) };
+  if (!settled?.some((one) => one && covers(one, spot))) return atTheEnd;
 
   const inside = { x: spot.x - cell.column, y: spot.y - cell.row };
   const middle = inside.x > MIDDLE.left && inside.x < MIDDLE.right && inside.y > MIDDLE.top && inside.y < MIDDLE.bottom;

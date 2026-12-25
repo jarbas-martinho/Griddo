@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { TextKey } from '../i18n';
 import type { Cell, Entry, ScreensView } from '../service/types';
 import { keyOf } from '../state/layout';
@@ -9,6 +10,9 @@ const SIZES: Partial<Record<string, TextKey>> = { small: 'hp.rulesS', medium: 'h
 export const usedSpaces = (cells: readonly (Cell | null)[] = []): number =>
   cells.reduce((sum, cell) => sum + (cell ? cell.span.columns * cell.span.rows : 0), 0);
 
+/** Names in a row. Each is kept apart, or one written from right to left would change the order of the others. */
+const inRow = (names: string[]) => names.map((name, index) => <Fragment key={index}>{index > 0 && ', '}<bdi>{name}</bdi></Fragment>);
+
 /** The new screens in words, for who prefers to read and for who does not see the pictures. */
 export function ScreensText({ screens: { layout, cells } }: { screens: ScreensView }) {
   const { t } = useTexts();
@@ -18,10 +22,10 @@ export function ScreensText({ screens: { layout, cells } }: { screens: ScreensVi
 
   const line = (entry: Entry) => {
     const size = entry.type === 'item' ? SIZES[items[entry.id]?.size ?? ''] : undefined;
-    const more = entry.type === 'folder' ? entry.pages.flat().map(nameOf).join(', ') : size && t(size);
+    const more = entry.type === 'folder' ? inRow(entry.pages.flat().map(nameOf)) : size && t(size);
     return (
       <li key={keyOf(entry)} className={entry.type === 'folder' ? 'tx-folder' : size && 'tx-widget'}>
-        {entry.type === 'folder' ? entry.name : nameOf(entry.id)}{more && <i>{more}</i>}
+        <bdi>{entry.type === 'folder' ? entry.name : nameOf(entry.id)}</bdi>{more && <i>{more}</i>}
       </li>
     );
   };
@@ -31,7 +35,7 @@ export function ScreensText({ screens: { layout, cells } }: { screens: ScreensVi
       <div className="as-text">
         <section>
           <h3>{t('g.dock')}</h3>
-          <p>{layout.dock.map((entry) => (entry.type === 'folder' ? entry.name : nameOf(entry.id))).join(', ')}</p>
+          <p>{inRow(layout.dock.map((entry) => (entry.type === 'folder' ? entry.name : nameOf(entry.id))))}</p>
         </section>
         {layout.pages.map((page, screen) => (
           <section key={screen}>

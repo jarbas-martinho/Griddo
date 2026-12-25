@@ -81,9 +81,11 @@ interface BoardItemProps {
   place: number | 'dock';
   /** Whether the Tab key stops here. The arrows go to the others. */
   stop: boolean;
+  /** Whether the name shows under it. */
+  named: boolean;
 }
 
-export function BoardItem({ entry, cell, place, stop }: BoardItemProps) {
+export function BoardItem({ entry, cell, place, stop, named }: BoardItemProps) {
   const { t } = useTexts();
   const key = keyOf(entry);
   const item = useApp(({ items }) => (entry.type === 'item' ? items[entry.id] : undefined));
@@ -100,7 +102,7 @@ export function BoardItem({ entry, cell, place, stop }: BoardItemProps) {
 
   return (
     <button
-      type="button" data-item={key} data-flip={key} tabIndex={stop ? 0 : -1} style={cellStyle(cell)}
+      type="button" data-item={key} data-flip={key} tabIndex={stop ? 0 : -1} style={cellStyle(cell)} title={named ? undefined : name}
       className={cx('it', carried && 'is-hole', isPicked && 'is-sel', searching && (found ? 'is-hit' : 'is-dim'), into && 'is-into')}
       aria-label={place === 'dock' ? t('scr.posDock', { a: spoken }) : t('scr.pos', { a: spoken, n: place + 1 })} aria-pressed={isPicked}
       onPointerDown={(event) => { pressOn(event, key); }}
@@ -110,7 +112,7 @@ export function BoardItem({ entry, cell, place, stop }: BoardItemProps) {
       onKeyDown={(event) => { onKeyDown(event, key); }}
     >
       <Face entry={entry} />
-      <span className="lb">{item?.offloaded && <CloudMark />}{name}</span>
+      <span className="lb" dir="auto">{item?.offloaded && <CloudMark />}{name}</span>
       {isPicked && <span className="sel-dot"><Icon name="check" size={11} /></span>}
     </button>
   );

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { draftOf, FakeService, homeOf, layoutOf, settle, viewOf } from '../test/fake';
@@ -149,5 +149,28 @@ describe('the keyboard is never left on nothing', () => {
     await userEvent.click(icon(/^Bank/));
     await userEvent.click(icon(/^Limpar seleção/));
     expect(document.body).toHaveFocus();
+  });
+});
+
+describe('the names under the icons', () => {
+  const open = (height: number) => {
+    cleanup();
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(height);
+    return render(<Board />).container.querySelector('.board');
+  };
+
+  test('are there in a window that is a little smaller than the smallest one', () => {
+    expect(open(607)).not.toHaveClass('no-lb');
+    expect(icon(/^Mail/)).not.toHaveAttribute('title');
+  });
+
+  test('are said by the pointer when there is no room for them', () => {
+    expect(open(570)).toHaveClass('no-lb');
+    expect(icon(/^Mail/)).toHaveAttribute('title', 'Mail');
+    expect(icon(/^Phone/)).toHaveAttribute('title', 'Phone');
+  });
+
+  test('are written in the direction of their own language', () => {
+    expect(screen.getByText('Mail')).toHaveAttribute('dir', 'auto');
   });
 });

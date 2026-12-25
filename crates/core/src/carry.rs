@@ -18,7 +18,8 @@ pub struct Carried {
     pub layout: Layout,
     /// Items of the old read that the iPhone no longer has, by their old ids.
     pub gone: Vec<ItemId>,
-    /// Items that the old read did not have. They went to the end.
+    /// Items that the old read did not have. Widgets stay on their screen, and the rest went to the
+    /// end.
     pub added: Vec<ItemId>,
 }
 

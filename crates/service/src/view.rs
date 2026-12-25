@@ -277,7 +277,7 @@ pub struct AiSuggestion {
     pub draft: DraftView,
     /// What the AI did, in its own words.
     pub summary: String,
-    /// What the AI left out. It went to the end of the last screen.
+    /// What the AI left out. Widgets stayed on their screen, and the rest went to the end.
     pub forgotten: Vec<ItemId>,
     pub tokens: Tokens,
 }

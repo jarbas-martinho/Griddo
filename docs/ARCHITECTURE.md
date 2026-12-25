@@ -141,7 +141,7 @@ O iPhone não aplica as telas ao pé da letra. O núcleo conhece esses casos par
 
 ## Restaurar uma cópia
 
-Restaurar não é um caminho à parte. `carry::carry_over()` refaz o layout da cópia com os itens que o iPhone tem hoje: o que já saiu fica de fora (`gone`) e o que é novo vai para o fim (`added`). O resultado vira um passo do desenho e segue a mesma revisão e a mesma gravação.
+Restaurar não é um caminho à parte. `carry::carry_over()` refaz o layout da cópia com os itens que o iPhone tem hoje: o que já saiu fica de fora (`gone`), e o que é novo (`added`) vai para o fim, a não ser um widget, que fica na tela onde está. O resultado vira um passo do desenho e segue a mesma revisão e a mesma gravação.
 
 O formato e o lugar dos arquivos estão em [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
@@ -149,16 +149,16 @@ O formato e o lugar dos arquivos estão em [DATA_DICTIONARY.md](DATA_DICTIONARY.
 
 Uma sugestão entra no desenho como um passo, que dá para desfazer. Quem decide gravar é sempre a pessoa.
 
-**Por regras** (`crates/core/src/organize.rs`), sem internet. O que a pessoa abre todo dia fica à vista, e o resto vai para pastas por assunto. Os assuntos vêm de `crates/core/data/topics.json`. O `Style` escolhe entre rotina, assunto e poucas telas. Widgets ficam na tela onde estão ou vão para a última, quando sobram menos telas.
+**Por regras** (`crates/core/src/organize.rs`), sem internet. O que a pessoa abre todo dia fica à vista, e o resto vai para pastas por assunto. Os assuntos vêm de `crates/core/data/topics.json`. O `Style` escolhe entre rotina, assunto e poucas telas. Os widgets não saem do lugar: os ícones ocupam os lugares de ícones de cada tela, em volta deles. Quando sobram menos telas, os widgets das que saíram vão para a última, ou para uma nova se não couberem. Por isso repetir a organização não muda mais nada.
 
 **Por IA** (`crates/ai/src/organize.rs`), com a chave da pessoa. Cada item recebe um número, e a IA responde com números: a barra, as telas em ordem e um resumo do que fez. Ela não recebe ferramentas nem fala com o iPhone, e nada do que vai identifica o aparelho.
 
 A resposta da IA não vira layout direto. Ela passa por duas etapas:
 
 1. O leitor da resposta ignora números que não existem e repetições.
-2. `repair::repair()` completa o layout. O que foi esquecido vai para o fim, o que não cabe vai para a próxima tela com lugar, e widgets saem de pastas e da barra. No fim ele confere se todos os itens estão lá uma única vez e se tudo cabe. Se não couber, devolve erro em vez de um layout incompleto.
+2. `repair::repair()` completa o layout. Um widget esquecido volta para a tela em que está, e o resto do que foi esquecido vai para o fim. O que não cabe vai para a próxima tela com lugar, e widgets saem de pastas e da barra. No fim ele confere se todos os itens estão lá uma única vez e se tudo cabe. Se não couber, devolve erro em vez de um layout incompleto.
 
-Por isso a pior resposta possível dá um desenho ruim, não um item perdido. Até uma resposta vazia devolve todos os itens. A interface diz o que a IA esqueceu. O mesmo `repair()` cuida das regras simples, das cópias e de "Abrir espaço".
+Por isso a pior resposta possível dá um desenho ruim, não um item perdido. Até uma resposta vazia devolve todos os itens. A interface diz o que a IA esqueceu. O mesmo `repair()` cuida das regras simples e das cópias. "Abrir espaço" usa a mesma função com o que a pessoa moveu: isso fica onde ela pôs, os widgets da tela também, e os últimos ícones seguem para a próxima tela com lugar.
 
 O que é enviado, os provedores e as chaves estão em [INTEGRATIONS.md](INTEGRATIONS.md) e em [SECURITY.md](SECURITY.md).
 

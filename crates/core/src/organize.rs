@@ -4,7 +4,7 @@
 //! the rest goes into folders by subject. The [`Style`] says where work goes and how much stays
 //! out of folders.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, slice};
 
 use serde::{Deserialize, Serialize};
 
@@ -100,7 +100,7 @@ impl Default for OrganizeOptions {
 
 /// Suggests a layout that holds every item and fits the iPhone.
 ///
-/// Widgets stay on the screen where they are, or go to the last one when there are fewer
+/// Widgets stay on the screen where they are, or go to the last ones when there are fewer
 /// screens. New folders get their names in the given language. Organizing again with the same
 /// wishes changes nothing.
 pub fn organize(
@@ -133,42 +133,64 @@ pub fn organize(
         snapshot, apps, grid, &placed, wishes, options, language,
     ));
     if options.style == Style::Minimal {
-        groups = fill_the_first(snapshot, grid, groups.concat());
-    } else {
-        groups.retain(|group| !group.is_empty());
+        groups = vec![groups.concat()];
     }
 
-    let last = groups.len().saturating_sub(1);
-    let mut screens = vec![Vec::new(); last + 1];
-    for (screen, entries) in snapshot.layout().pages.iter().enumerate() {
-        let widgets = entries.iter().filter(|entry| is_widget(snapshot, entry));
-        screens[screen.min(last)].extend(widgets.cloned());
-    }
-    for (screen, group) in screens.iter_mut().zip(groups) {
-        screen.extend(group);
-    }
     let layout = Layout {
         dock,
-        pages: screens
-            .into_iter()
-            .flat_map(|entries| split(snapshot, grid, entries))
-            .filter(|entries| !entries.is_empty())
-            .collect(),
+        pages: fill_screens(snapshot, grid, &groups),
     };
     let folder_name = Topic::other().name(language);
     repair(&layout, snapshot, grid, folder_name)
 }
 
-/// Divides the entries between the first screen, next to the widgets that it has, and the others.
-fn fill_the_first(snapshot: &Snapshot, grid: &GridSpec, entries: Vec<Entry>) -> Vec<Vec<Entry>> {
-    let first = snapshot.layout().pages.first().into_iter().flatten();
-    let widgets = first.filter(|entry| is_widget(snapshot, entry)).cloned();
-    let mut screens = split(snapshot, grid, widgets.chain(entries).collect());
-    for screen in &mut screens {
-        screen.retain(|entry| !is_widget(snapshot, entry));
+/// Gives each group screens of its own. Its icons take the places of the icons that are there now,
+/// around the widgets. The widgets of the screens that are left over go to the last one, or after
+/// it.
+fn fill_screens(snapshot: &Snapshot, grid: &GridSpec, groups: &[Vec<Entry>]) -> Vec<Vec<Entry>> {
+    let now = &snapshot.layout().pages;
+    let fits = |screen: &[Entry]| grid.fits(screen.iter().map(|entry| size_of(snapshot, entry)));
+    let with_icons = |screen: usize, icons: &[Entry]| {
+        let mut icons = icons.iter().cloned();
+        let mut entries = Vec::new();
+        for entry in now.get(screen).into_iter().flatten() {
+            if is_widget(snapshot, entry) {
+                entries.push(entry.clone());
+            } else {
+                entries.extend(icons.next());
+            }
+        }
+        entries.extend(icons);
+        entries
+    };
+
+    let mut screens = Vec::new();
+    for group in groups {
+        let mut waiting = &group[..];
+        while !waiting.is_empty() {
+            let here = screens.len();
+            let most = waiting.len().min(grid.page_slots());
+            let count = (0..=most)
+                .rev()
+                .find(|&count| fits(&with_icons(here, &waiting[..count])));
+            // An empty screen takes even what this version does not know.
+            let least = usize::from(with_icons(here, &[]).is_empty());
+            let (icons, others) = waiting.split_at(count.unwrap_or_default().max(least));
+            screens.push(with_icons(here, icons));
+            waiting = others;
+        }
     }
-    let others = screens.split_off(1).concat();
-    screens.push(others);
+
+    let last = screens.len().saturating_sub(1);
+    let left_over = now.iter().skip(screens.len()).flatten();
+    for widget in left_over.filter(|entry| is_widget(snapshot, entry)) {
+        let with_it = |screen: &[Entry]| [screen, slice::from_ref(widget)].concat();
+        let place = (last..screens.len()).find(|&screen| fits(&with_it(&screens[screen])));
+        match place {
+            Some(screen) => screens[screen] = with_it(&screens[screen]),
+            None => screens.push(vec![widget.clone()]),
+        }
+    }
     screens
 }
 
@@ -233,6 +255,8 @@ fn rest(
             });
         }
     }
+    // What the person wants at hand may have been all that a folder had.
+    folders.retain(|folder| folder.pages.iter().any(|page| !page.is_empty()));
     let folders = folders.into_iter().map(Entry::Folder);
     let loose = loose.into_iter().map(|item| Entry::item(item.id().clone()));
     folders.chain(loose).collect()
@@ -243,22 +267,6 @@ fn add(folder: &mut Folder, id: ItemId, grid: &GridSpec) {
         Some(page) if page.len() < grid.folder_page_slots() => page.push(id),
         _ => folder.pages.push(vec![id]),
     }
-}
-
-/// Starts another screen whenever one is full.
-fn split(snapshot: &Snapshot, grid: &GridSpec, entries: Vec<Entry>) -> Vec<Vec<Entry>> {
-    let mut screens: Vec<Vec<Entry>> = vec![Vec::new()];
-    for entry in entries {
-        if let Some(screen) = screens.last_mut() {
-            screen.push(entry);
-            let fits = grid.fits(screen.iter().map(|entry| size_of(snapshot, entry)));
-            if !fits && screen.len() > 1 {
-                let extra = screen.split_off(screen.len() - 1);
-                screens.push(extra);
-            }
-        }
-    }
-    screens
 }
 
 fn items_in_order(snapshot: &Snapshot) -> impl Iterator<Item = &Item> {

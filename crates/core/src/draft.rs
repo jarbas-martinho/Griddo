@@ -2,13 +2,13 @@
 
 use crate::{
     check::{self, Problem},
-    edit::{self, Edit, EditError, Place},
+    edit::{self, Edit, EditError},
     error::CoreError,
     grid::{Cell, GridSpec},
     item::ItemId,
     layout::{Entry, Layout},
     order::as_listed,
-    repair::repair,
+    repair::make_room,
     snapshot::Snapshot,
 };
 
@@ -97,32 +97,16 @@ impl Draft {
     ///
     /// Folders without a name get `folder_name`.
     pub fn apply_making_room(&mut self, edit: &Edit, folder_name: &str) -> Result<(), EditError> {
-        let mut edit = edit.clone();
-        loop {
-            let asked = edit::apply(&edit, self.layout(), &self.snapshot, &self.grid)?;
-            let layout = repair(&asked, &self.snapshot, &self.grid, folder_name)?;
-            if edit::is_done(&edit, &asked, &layout) || !self.one_place_before(&mut edit) {
-                self.step_to(&layout, self.now.closes_gaps);
-                return Ok(());
-            }
-        }
-    }
-
-    /// Asks for one place before on the same screen. Returns whether there was one.
-    fn one_place_before(&self, edit: &mut Edit) -> bool {
-        let Edit::Move {
-            to: Place::Screen { screen, index },
-            ..
-        } = edit
-        else {
-            return false;
-        };
-        let last = self.layout().pages.get(*screen).map_or(0, Vec::len);
-        let Some(before) = (*index).min(last).checked_sub(1) else {
-            return false;
-        };
-        *index = before;
-        true
+        let layout = edit::apply(edit, self.layout(), &self.snapshot, &self.grid)?;
+        let layout = make_room(
+            &layout,
+            edit.moved(),
+            &self.snapshot,
+            &self.grid,
+            folder_name,
+        )?;
+        self.step_to(&layout, self.now.closes_gaps);
+        Ok(())
     }
 
     /// Replaces the whole layout in one step, such as with a suggestion.

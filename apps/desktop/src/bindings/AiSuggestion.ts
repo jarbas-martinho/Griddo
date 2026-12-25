@@ -12,6 +12,6 @@ export type AiSuggestion = { draft: DraftView,
  */
 summary: string, 
 /**
- * What the AI left out. It went to the end of the last screen.
+ * What the AI left out. Widgets stayed on their screen, and the rest went to the end.
  */
 forgotten: Array<ItemId>, tokens: Tokens, };

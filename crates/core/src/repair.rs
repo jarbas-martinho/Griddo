@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use crate::{
     check::{lacks_name, only_lost_entries, problems, size_of, was_a_screen},
-    edit::new_folder_id,
+    edit::{Picked, new_folder_id},
     error::CoreError,
     grid::GridSpec,
     item::ItemId,
@@ -19,7 +19,8 @@ use crate::{
 /// [`problems`]. A layout that already is like that comes back the same.
 ///
 /// Items that do not exist are ignored and repeated ones stay in their first place. What was
-/// forgotten goes to the end, and what does not fit goes to the next screen with room.
+/// forgotten goes to the end, except for a widget, which stays on its screen. Where there is not
+/// room for all, the widgets stay and the last icons go to the next screen with room.
 /// Folders without a name get `folder_name`.
 pub fn repair(
     layout: &Layout,
@@ -27,9 +28,22 @@ pub fn repair(
     grid: &GridSpec,
     folder_name: &str,
 ) -> Result<Layout, CoreError> {
+    make_room(layout, &[], snapshot, grid, folder_name)
+}
+
+/// The same for a layout in which the person has just moved something, which stays where it was
+/// put. It is the others that make room.
+pub(crate) fn make_room(
+    layout: &Layout,
+    moved: &[Picked],
+    snapshot: &Snapshot,
+    grid: &GridSpec,
+    folder_name: &str,
+) -> Result<Layout, CoreError> {
     let mut seen = BTreeSet::new();
     let mut work = Repair {
         layout: known_once(layout, snapshot, &mut seen),
+        moved,
         snapshot,
         grid,
         waiting: Vec::new(),
@@ -38,9 +52,13 @@ pub fn repair(
     work.fix_dock();
     work.fix_screens();
     let end = work.layout.pages.len().saturating_sub(1);
-    let forgotten = snapshot.layout().item_ids().filter(|id| !seen.contains(id));
-    work.waiting
-        .extend(forgotten.map(|id| (end, Entry::item(id.clone()))));
+    for id in snapshot.layout().item_ids().filter(|id| !seen.contains(id)) {
+        let entry = Entry::item(id.clone());
+        // Only a person puts a widget on a screen. An app may have got there on its own.
+        let mut pages = snapshot.layout().pages.iter();
+        let chosen = pages.position(|page| work.is_a_widget(&entry) && page.contains(&entry));
+        work.waiting.push((chosen.unwrap_or(end).min(end), entry));
+    }
     work.settle_waiting();
     work.fold_extra_screens();
 
@@ -72,6 +90,7 @@ fn known_once(layout: &Layout, snapshot: &Snapshot, seen: &mut BTreeSet<ItemId>)
 
 struct Repair<'a> {
     layout: Layout,
+    moved: &'a [Picked],
     snapshot: &'a Snapshot,
     grid: &'a GridSpec,
     /// Entries without a place yet, with the first screen where they may go.
@@ -126,16 +145,13 @@ impl Repair<'_> {
             return;
         }
         let capacity = usize::from(self.grid.dock_capacity);
-        let mut dock = Vec::new();
-        for entry in std::mem::take(&mut self.layout.dock) {
-            let is_widget = matches!(&entry, Entry::Item { id } if self.is_widget(id));
-            if is_widget || dock.len() == capacity {
-                self.waiting.push((0, entry));
-            } else {
-                dock.push(entry);
-            }
-        }
+        let entries = std::mem::take(&mut self.layout.dock);
+        let (dock, others) = self.part(entries, |dock| {
+            dock.len() <= capacity && !dock.iter().any(|entry| self.is_a_widget(entry))
+        });
         self.layout.dock = dock;
+        self.waiting
+            .extend(others.into_iter().map(|entry| (0, entry)));
     }
 
     fn fix_screens(&mut self) {
@@ -156,18 +172,53 @@ impl Repair<'_> {
             let mut pages = self.snapshot.layout().pages.iter();
             pages.find(|page| page.contains(unknown))
         });
-        let mut kept: Vec<Entry> = Vec::new();
-        for entry in entries {
-            kept.push(entry);
-            let fits = match original {
-                Some(original) => only_lost_entries(original, &kept),
-                None => self.fits(&kept),
-            };
-            if !fits && let Some(entry) = kept.pop() {
-                self.waiting.push((screen, entry));
+        let (kept, others) = self.part(entries, |kept| match original {
+            Some(original) => only_lost_entries(original, kept),
+            None => self.fits(kept),
+        });
+        self.waiting
+            .extend(others.into_iter().map(|entry| (screen, entry)));
+        kept
+    }
+
+    /// Parts what is in one place into what stays there and what has to leave, both in order.
+    ///
+    /// A widget of unknown size has nowhere else to go, so it is the first to stay. Then come what
+    /// was moved, the other widgets, and the icons from the first one on.
+    fn part(
+        &self,
+        entries: Vec<Entry>,
+        fits: impl Fn(&[Entry]) -> bool,
+    ) -> (Vec<Entry>, Vec<Entry>) {
+        let mut by_right: Vec<usize> = (0..entries.len()).collect();
+        by_right.sort_by_key(|&index| {
+            let entry = &entries[index];
+            let rights = [
+                self.is_unknown_size(entry),
+                self.was_moved(entry),
+                self.is_a_widget(entry),
+            ];
+            rights.map(|has_it| !has_it)
+        });
+        let mut stay = BTreeSet::new();
+        for index in by_right {
+            stay.insert(index);
+            let together: Vec<Entry> = stay.iter().map(|&index| entries[index].clone()).collect();
+            if !fits(&together) {
+                stay.remove(&index);
             }
         }
-        kept
+        let mut indexes = 0..entries.len();
+        let stays = |_: &Entry| indexes.next().is_some_and(|index| stay.contains(&index));
+        entries.into_iter().partition(stays)
+    }
+
+    fn was_moved(&self, entry: &Entry) -> bool {
+        self.moved.iter().any(|moved| match (moved, entry) {
+            (Picked::Item { id }, Entry::Item { id: other }) => id == other,
+            (Picked::Folder { id }, Entry::Folder(folder)) => *id == folder.id,
+            _ => false,
+        })
     }
 
     fn settle_waiting(&mut self) {
@@ -213,6 +264,10 @@ impl Repair<'_> {
 
     fn is_unknown_size(&self, entry: &Entry) -> bool {
         self.grid.span(size_of(self.snapshot, entry)).is_none()
+    }
+
+    fn is_a_widget(&self, entry: &Entry) -> bool {
+        matches!(entry, Entry::Item { id } if self.is_widget(id))
     }
 
     fn is_widget(&self, id: &ItemId) -> bool {

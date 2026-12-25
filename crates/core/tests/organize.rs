@@ -6,20 +6,24 @@ mod common;
 
 use std::time::Duration;
 
-use common::{app, folder, sample, state, web_clip, widget};
+use common::{app, dict, folder, sample, state, text, web_clip, widget};
 use griddo_core::{
     check::problems,
     device::{DeviceSession, InstalledApp},
+    draft::Draft,
     grid::GridSpec,
-    item::ItemId,
+    item::{Item, ItemId},
     layout::{Entry, Layout},
     matcher::AppFacts,
+    order::as_listed,
     organize::{OrganizeOptions, Style, Wishes, organize},
     snapshot::Snapshot,
     topics::{Language, Topic},
 };
 use griddo_simulator::SimulatedIphone;
+use plist::Value;
 use pretty_assertions::assert_eq;
+use proptest::prelude::*;
 
 /// The usual options, with the names of the folders in Portuguese.
 fn organized(
@@ -269,6 +273,93 @@ fn widgets_stay_on_their_screen_and_extra_apps_get_a_new_one() {
     assert_eq!(layout.pages[2][0], Entry::item(ItemId::new("widget:W-2")));
 }
 
+/// What the usual options suggest, in the order in which the iPhone would list it.
+fn suggested(read: &Snapshot, wishes: &Wishes) -> Layout {
+    let grid = GridSpec::default();
+    let layout = organized(read, &[], &grid, wishes);
+    check(read, &layout);
+    as_listed(&layout, read, &grid)
+}
+
+fn apps(prefix: &str, count: usize) -> Vec<Value> {
+    let names = (0..count).map(|n| format!("{prefix}{n}"));
+    names.map(|name| app(&name, prefix)).collect()
+}
+
+fn numbered(prefix: &str, count: usize) -> Vec<ItemId> {
+    let ids = (0..count).map(|n| format!("app:{prefix}{n}"));
+    ids.map(ItemId::new).collect()
+}
+
+#[test]
+fn widgets_stay_on_their_screen_when_the_daily_apps_do_not_fit_on_the_first() {
+    let first = [vec![widget("M", "r", "R", "medium")], apps("day", 16)].concat();
+    let second = [vec![widget("S", "r", "R", "small")], apps("work", 3)].concat();
+    let read = Snapshot::from_raw(&state(vec![vec![], first, second, apps("rest", 2)]));
+    // One more than there is room for.
+    let wishes = Wishes {
+        daily: [numbered("day", 16), numbered("rest", 1)].concat(),
+        work: numbered("work", 3),
+        ..Wishes::default()
+    };
+
+    let once = suggested(&read, &wishes);
+
+    assert!(once.pages[1].contains(&Entry::item(ItemId::new("widget:S"))));
+    let written = Snapshot::from_raw(&read.compose(&once).unwrap());
+    assert_eq!(suggested(&written, &wishes), once);
+}
+
+#[test]
+fn the_guessed_wishes_leave_the_first_screen_as_it_is() {
+    let first = [apps("day", 16), vec![widget("M", "r", "R", "medium")]].concat();
+    let read = Snapshot::from_raw(&state(vec![vec![], first, apps("rest", 5)]));
+
+    let layout = suggested(&read, &Wishes::guess(&read, &[]));
+
+    assert_eq!(layout.pages[0], read.layout().pages[0]);
+}
+
+#[test]
+fn a_folder_that_lost_everything_to_the_wishes_takes_no_place() {
+    let folder = folder("Trabalho", vec![apps("work", 1)]);
+    let read = Snapshot::from_raw(&state(vec![vec![], vec![folder], apps("rest", 24)]));
+    let wishes = Wishes {
+        work: numbered("work", 1),
+        ..Wishes::default()
+    };
+    let options = OrganizeOptions {
+        keep_folders: true,
+        smallest_folder: 99,
+        ..OrganizeOptions::default()
+    };
+
+    let grid = GridSpec::default();
+    let layout = organize(&read, &[], &grid, &wishes, &options, Language::PtBr).unwrap();
+
+    let sizes: Vec<usize> = layout.pages.iter().map(Vec::len).collect();
+    assert_eq!(sizes, [1, 24]);
+}
+
+#[test]
+fn what_this_version_does_not_know_gets_a_screen_of_its_own() {
+    let strange = dict([
+        ("displayName", text("Novidade")),
+        ("gridSize", text("huge")),
+    ]);
+    let read = Snapshot::from_raw(&state(vec![vec![], vec![strange], apps("rest", 3)]));
+    let wishes = Wishes {
+        daily: numbered("rest", 3),
+        ..Wishes::default()
+    };
+
+    let layout = organized(&read, &[], &GridSpec::default(), &wishes);
+
+    check(&read, &layout);
+    let sizes: Vec<usize> = layout.pages.iter().map(Vec::len).collect();
+    assert_eq!(sizes, [3, 1]);
+}
+
 #[tokio::test]
 async fn organizes_the_demonstration_and_changes_nothing_the_second_time() {
     let iphone = SimulatedIphone::demo(Duration::ZERO);
@@ -328,4 +419,92 @@ fn every_subject_has_a_short_name_in_both_languages() {
     assert_eq!(topic("com.example.x", "Fazenda", &[6014]), "games");
     assert_eq!(topic("com.apple.Preferences", "Ajustes", &[]), "utilities");
     assert_eq!(topic("com.example.x", "?", &[]), "other");
+}
+
+/// Screens with widgets among apps, some of them below an empty place, and wishes with some apps.
+fn any_day() -> impl Strategy<Value = (Snapshot, Wishes)> {
+    let size = prop::sample::select(vec!["small", "medium", "large"]);
+    let screen = prop::collection::vec(
+        prop_oneof![1 => size.prop_map(Some), 4 => Just(None)],
+        1..24,
+    );
+    let screens = prop::collection::vec(screen, 1..5);
+    let picks = prop::collection::vec(0..60_usize, 0..40);
+    (screens, picks.clone(), picks).prop_map(|(screens, daily, work)| {
+        let mut count = 0;
+        let mut lists = vec![vec![]];
+        for screen in screens {
+            let mut slots = 0;
+            let mut list = Vec::new();
+            for size in screen {
+                count += 1;
+                let more = match size {
+                    None => 1,
+                    Some("small") => 4,
+                    Some("medium") => 8,
+                    Some(_) => 16,
+                };
+                if slots + more > 24 {
+                    continue;
+                }
+                slots += more;
+                list.push(match size {
+                    None => app(&format!("a{count}"), &format!("App {count}")),
+                    Some(size) => widget(&format!("W{count}"), "w", "kind", size),
+                });
+            }
+            lists.push(list);
+        }
+        let read = Snapshot::from_raw(&state(lists));
+        let ids = read.layout().item_ids().cloned();
+        let apps: Vec<_> = ids.filter(|id| id.as_str().starts_with("app:")).collect();
+        let named = |picks: Vec<usize>| {
+            let apps = picks.iter().filter_map(|pick| apps.get(*pick).cloned());
+            apps.collect()
+        };
+        let wishes = Wishes {
+            dock: vec![],
+            daily: named(daily),
+            work: named(work),
+        };
+        (read, wishes)
+    })
+}
+
+fn screen_of_each_widget(read: &Snapshot, layout: &Layout) -> Vec<usize> {
+    let widgets = read.items().filter(|item| item.kind().is_widget());
+    let screen = |item: &Item| {
+        let entry = Entry::item(item.id().clone());
+        let mut pages = layout.pages.iter();
+        pages.position(|page| page.contains(&entry)).unwrap()
+    };
+    widgets.map(screen).collect()
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    #[test]
+    fn organizing_keeps_the_widgets_and_doing_it_again_changes_nothing((read, wishes) in any_day()) {
+        let grid = GridSpec::default();
+        let cells = Draft::new(read.clone(), grid.clone()).cells();
+        prop_assume!(cells.iter().flatten().all(Option::is_some));
+        for style in [Style::Routine, Style::Subject, Style::Minimal] {
+            let options = OrganizeOptions { style, ..OrganizeOptions::default() };
+            let again = |read: &Snapshot| {
+                let layout = organize(read, &[], &grid, &wishes, &options, Language::PtBr).unwrap();
+                as_listed(&layout, read, &grid)
+            };
+
+            let once = again(&read);
+
+            check(&read, &once);
+            let before = screen_of_each_widget(&read, read.layout());
+            let after = screen_of_each_widget(&read, &once);
+            let is_earlier = |(after, before): (&usize, &usize)| after <= before;
+            prop_assert!(after.iter().zip(&before).all(is_earlier), "{before:?} {after:?}");
+            let written = Snapshot::from_raw(&read.compose(&once).unwrap());
+            prop_assert_eq!(drawn(&written, &again(&written)), drawn(&read, &once), "{:?}", style);
+        }
+    }
 }

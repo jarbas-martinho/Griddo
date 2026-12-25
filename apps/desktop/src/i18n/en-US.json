@@ -12,7 +12,7 @@
   "ai.dragNote": "You can still move anything afterwards.",
   "ai.drop": "Discard",
   "ai.failT": "No suggestion this time",
-  "ai.forgotS": "Griddo put them at the end of the last screen: {a}.",
+  "ai.forgotS": "Griddo brought back to the screens: {a}.",
   "ai.forgotT": "The AI forgot {n} {n|item|items}",
   "ai.go": "Build suggestion",
   "ai.nFolders": "{n} {n|folder|folders}",

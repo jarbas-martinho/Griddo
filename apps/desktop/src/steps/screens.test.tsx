@@ -186,7 +186,7 @@ describe('a suggestion', () => {
     await press('Montar sugestão');
     expect(panel().getByText('Juntei os jogos.')).toBeVisible();
     expect(panel().getByText('A IA esqueceu 1 item')).toBeVisible();
-    expect(panel().getByText('O Griddo pôs no fim da última tela: Bank.')).toBeVisible();
+    expect(panel().getByText('O Griddo trouxe de volta às telas: Bank.')).toBeVisible();
   });
 
   test('that changes nothing says so', async () => {

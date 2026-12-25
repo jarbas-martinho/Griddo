@@ -13,6 +13,7 @@ use griddo_core::{
     layout::{Entry, Folder, FolderId, Layout},
     snapshot::Snapshot,
 };
+use plist::Value;
 use pretty_assertions::assert_eq;
 use proptest::prelude::*;
 
@@ -86,6 +87,25 @@ fn a_widget_with_a_new_id_is_still_the_same_widget() {
     assert_eq!(restored.layout, *now.layout());
     assert_eq!(restored.gone, []);
     assert_eq!(outcome(backup.layout(), &backup, &now).differences, []);
+}
+
+#[test]
+fn a_widget_put_on_the_iphone_meanwhile_stays_on_its_screen() {
+    let apps = |letter: &str| -> Vec<Value> {
+        let names = (0..4).map(|n| format!("{letter}{n}"));
+        names.map(|name| app(&name, letter)).collect()
+    };
+    let before = Snapshot::from_raw(&state(vec![vec![], apps("a"), apps("b"), apps("c")]));
+    let first = [vec![widget("W", "r", "R", "medium")], apps("a")].concat();
+    let now = Snapshot::from_raw(&state(vec![vec![], first, apps("b"), apps("c")]));
+    let mut draft = before.layout().clone();
+    draft.pages[1].reverse();
+
+    let grid = GridSpec::default();
+    let carried = carry_over(&draft, &before, &now, &grid, "Pasta").unwrap();
+
+    assert!(carried.layout.pages[0].contains(&entry("widget:W")));
+    assert_eq!(carried.added, [id("widget:W")]);
 }
 
 #[test]

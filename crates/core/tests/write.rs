@@ -203,6 +203,23 @@ async fn closing_the_empty_places_may_be_all_there_is_to_write() {
     }
 }
 
+/// Four apps, an empty row and a widget: the iPhone lists the widget last, and any write takes it to
+/// the top.
+#[test]
+fn the_review_tells_that_a_widget_below_an_empty_row_moves() {
+    let mut first = ["a", "b", "c", "d"].map(|name| app(name, name)).to_vec();
+    first.push(widget("wide", "a", "kind", "medium"));
+    let [other, last] = ["e", "f"].map(|name| vec![app(name, name)]);
+    let read = state(vec![vec![], first, other, last]);
+    let mut draft = Draft::new(Snapshot::from_raw(&read), GridSpec::default());
+    draft.apply(&Edit::MoveScreen { from: 1, to: 2 }).unwrap();
+
+    let changes = Proposal::new(&draft).unwrap().changes();
+
+    let at = Spot::Screen { screen: 0 };
+    assert!(changes.contains(&Change::Reordered { at }), "{changes:?}");
+}
+
 /// A day that starts with a small widget, two apps and a wide widget, and the proposal to have the
 /// apps first.
 fn apps_before_a_widget(fault: Fault) -> (Day, Proposal) {
@@ -223,9 +240,22 @@ fn apps_before_a_widget(fault: Fault) -> (Day, Proposal) {
 
 #[tokio::test]
 async fn a_widget_that_the_iphone_puts_elsewhere_on_the_screen_is_told() {
-    let (day, proposal) = apps_before_a_widget(Fault::PutsWidgetsFirst);
+    let mut page = ["a", "b", "c", "d", "e"]
+        .map(|name| app(name, name))
+        .to_vec();
+    page.push(widget("wide", "a", "kind", "medium"));
+    let mut day = Day::new();
+    day.iphone = SimulatedIphone::with_screens(state(vec![vec![], page]));
+    day.iphone.add_fault(Fault::PutsWidgetsFirst);
+    let read = Snapshot::from_raw(&day.iphone.screens());
+    let mut draft = Draft::new(read, GridSpec::default());
+    let id = ItemId::new("app:a");
+    let picked = vec![Picked::Item { id }];
+    let (screen, index) = (0, 2);
+    let to = Place::Screen { screen, index };
+    draft.apply(&Edit::Move { picked, to }).unwrap();
 
-    let report = day.write(&proposal).await.unwrap();
+    let report = day.write(&Proposal::new(&draft).unwrap()).await.unwrap();
 
     assert_eq!(report.result, WriteResult::Done);
     assert_eq!(report.adjusted, [0]);

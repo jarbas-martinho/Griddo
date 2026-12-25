@@ -91,7 +91,7 @@ Com `makeRoom: false`, uma mudança que não cabe é recusada. Com `true`, o que
 |---|---|
 | `gone` | Nomes dos apps que saíram do iPhone |
 | `away` | Nomes do resto que não está mais nas telas: um widget retirado, um site apagado, um app que ficou só na Biblioteca de Apps. Também um app do iOS, porque o iPhone não informa quais deles ainda tem |
-| `added` | Itens que a cópia não tem. Eles vão para o fim |
+| `added` | Itens que a cópia não tem. Um widget fica na tela onde está hoje, e o resto vai para o fim |
 
 `BackupLook.same` diz se o iPhone já lista as telas como a cópia. A comparação é com a última leitura, não com o rascunho. Espaços vazios contam: quando um widget fica abaixo de um deles, gravar a cópia ainda muda a tela, e `same` é `false`.
 
@@ -185,7 +185,7 @@ A espera pela IA e a medição dos dados não travam o rascunho. Se a pessoa mud
 
 ### O que `connect` e `refresh` fazem com o rascunho
 
-Se as telas do iPhone não mudaram, o rascunho continua inteiro, com o histórico de desfazer. Se mudaram e o rascunho tinha mudanças, ele é refeito com os itens de agora: o que saiu do iPhone sai dele, e o que chegou vai para o fim. Isso vira um único passo do histórico. Os últimos usos e os tamanhos medidos também continuam.
+Se as telas do iPhone não mudaram, o rascunho continua inteiro, com o histórico de desfazer. Se mudaram e o rascunho tinha mudanças, ele é refeito com os itens de agora: o que saiu do iPhone sai dele, um widget que chegou fica na tela em que a pessoa o pôs, e o resto do que chegou vai para o fim. Isso vira um único passo do histórico. Os últimos usos e os tamanhos medidos também continuam.
 
 Abrir outro iPhone começa do zero e perde o rascunho do anterior. Se `connect` falhar, o iPhone que estava aberto continua aberto.
 
@@ -388,6 +388,7 @@ O corpo aceita três campos. O que ele não diz fica como estava.
 | `{ "takesReads": 3 }` | O desenho só aparece depois de algumas leituras |
 | `"renewsWidgets"` | Os widgets ganham identificadores novos |
 | `"resetsWidgets"` | Os widgets esquecem o que a pessoa escolheu |
+| `"losesAWidget"` | O primeiro widget some das telas |
 | `"movesTheLastItem"` | O último item vai para uma tela só dele |
 | `"putsWidgetsFirst"` | Os widgets vão para o começo da tela |
 | `{ "refusesRemoval": "com.example.tradutor" }` | O iPhone não deixa remover este app |

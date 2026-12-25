@@ -12,7 +12,7 @@
   "ai.dragNote": "Depois de usar, você ainda pode mexer em tudo.",
   "ai.drop": "Descartar",
   "ai.failT": "A sugestão não saiu",
-  "ai.forgotS": "O Griddo pôs no fim da última tela: {a}.",
+  "ai.forgotS": "O Griddo trouxe de volta às telas: {a}.",
   "ai.forgotT": "A IA esqueceu {n} {n|item|itens}",
   "ai.go": "Montar sugestão",
   "ai.nFolders": "{n} {n|pasta|pastas}",

@@ -15,7 +15,7 @@ use griddo_core::{
     snapshot::Snapshot,
 };
 use plist::Value;
-use pretty_assertions::assert_eq;
+use pretty_assertions::{assert_eq, assert_ne};
 use proptest::prelude::*;
 
 /// Dock: d0 d1. Screens: a0 a1 a2 | [Pasta: f0 f1 f2] b0 | W c0.
@@ -496,6 +496,97 @@ fn what_was_picked_stays_on_the_screen_that_was_asked_for() {
         (Some(0), Some(1), Some(1))
     );
     assert_eq!(draft.problems(), []);
+}
+
+/// "Move to screen 1" asks for the end of the screen, and a step back from the next one does too.
+#[test]
+fn what_was_moved_to_the_end_of_a_full_screen_stays_there() {
+    let end = Place::Screen {
+        screen: 0,
+        index: usize::MAX,
+    };
+    for edit in [move_to(vec![item("b0")], end), nudge(item("b0"), -1)] {
+        let mut draft = full_of([("d", 1), ("a", 24), ("b", 2)]);
+        draft.apply(&edit).unwrap_err();
+
+        draft.apply_making_room(&edit, "Pasta").unwrap();
+
+        let moved = Entry::item(ItemId::new("app:b0"));
+        assert!(draft.layout().pages[0].contains(&moved), "{edit:?}");
+    }
+}
+
+#[test]
+fn a_widget_moved_to_a_full_screen_stays_there() {
+    let full = (0..24).map(|n| app(&format!("x{n}"), "x")).collect();
+    let mut other = vec![app("a", "a"), app("b", "b")];
+    other.push(widget("W", "r", "R", "medium"));
+    let read = state(vec![vec![], full, other]);
+    let mut draft = Draft::new(Snapshot::from_raw(&read), GridSpec::default());
+    let to = |id: &str, screen, index| {
+        let id = ItemId::new(id);
+        move_to(vec![Picked::Item { id }], Place::Screen { screen, index })
+    };
+    draft.apply(&to("app:b", 1, 0)).unwrap();
+    let earlier = draft.layout().clone();
+
+    let edit = to("widget:W", 0, 9999);
+    draft.apply_making_room(&edit, "Pasta").unwrap();
+
+    // Without a change, going back would take away the earlier one.
+    assert_ne!(*draft.layout(), earlier);
+    let widget = Entry::item(ItemId::new("widget:W"));
+    assert!(draft.layout().pages[0].contains(&widget));
+}
+
+#[test]
+fn what_was_moved_to_a_full_dock_stays_there() {
+    let mut draft = full_of([("d", 4), ("a", 3)]);
+    let edit = move_to(vec![item("a1")], Place::Dock { index: 4 });
+
+    draft.apply_making_room(&edit, "Pasta").unwrap();
+
+    let expected = "d0 d1 d2 a1 | a0 a2 d3";
+    assert_eq!(draw(draft.layout()), expected);
+}
+
+#[test]
+fn a_widget_of_unknown_size_does_not_leave_its_screen_to_make_room() {
+    let page = vec![
+        app("a0", "A"),
+        widget("W", "a", "kind", "huge"),
+        app("a1", "A"),
+    ];
+    let read = state(vec![vec![], page, vec![app("b0", "B")]]);
+    let mut draft = Draft::new(Snapshot::from_raw(&read), GridSpec::default());
+    let to = Place::Screen {
+        screen: 0,
+        index: 1,
+    };
+
+    let edit = move_to(vec![item("a0")], to);
+    draft.apply_making_room(&edit, "Pasta").unwrap();
+
+    assert_eq!(draw(draft.layout()), " | widget:W a1 | b0 a0");
+}
+
+#[test]
+fn an_app_makes_room_for_another_and_the_widget_stays() {
+    let mut first: Vec<_> = (0..16).map(|n| app(&format!("a{n}"), "A")).collect();
+    first.push(widget("W", "a", "kind", "medium"));
+    let read = state(vec![vec![], first, vec![app("b0", "B"), app("b1", "B")]]);
+    let mut draft = Draft::new(Snapshot::from_raw(&read), GridSpec::default());
+    let start = Place::Screen {
+        screen: 0,
+        index: 0,
+    };
+
+    let edit = move_to(vec![item("b0")], start);
+    draft.apply_making_room(&edit, "Pasta").unwrap();
+
+    let first = &draft.layout().pages[0];
+    assert_eq!(first.len(), 17);
+    assert!(first.contains(&Entry::item(ItemId::new("widget:W"))));
 }
 
 #[test]

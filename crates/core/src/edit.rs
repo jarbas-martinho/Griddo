@@ -87,6 +87,20 @@ pub enum Edit {
     },
 }
 
+impl Edit {
+    /// What the person took somewhere else.
+    pub(crate) fn moved(&self) -> &[Picked] {
+        match self {
+            Self::Move { picked, .. } => picked,
+            Self::Nudge { picked, .. } => slice::from_ref(picked),
+            Self::CreateFolder { .. }
+            | Self::RenameFolder { .. }
+            | Self::DissolveFolder { .. }
+            | Self::MoveScreen { .. } => &[],
+        }
+    }
+}
+
 /// Why a change was refused. The layout stays as it was.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum EditError {
@@ -169,34 +183,6 @@ pub(crate) fn preview(
         Edit::MoveScreen { from, to } => editor.move_screen(*from, *to)?,
     }
     Ok(editor.layout)
-}
-
-/// Whether what was picked for a screen is still there after the layout was made to fit.
-pub(crate) fn is_done(edit: &Edit, asked: &Layout, made: &Layout) -> bool {
-    let Edit::Move {
-        picked,
-        to: Place::Screen { .. },
-    } = edit
-    else {
-        return true;
-    };
-    let is_picked = |entry: &Entry| {
-        picked.iter().any(|picked| match (picked, entry) {
-            (Picked::Item { id }, Entry::Item { id: other }) => id == other,
-            (Picked::Folder { id }, Entry::Folder(folder)) => *id == folder.id,
-            _ => false,
-        })
-    };
-    let on = |layout: &Layout, screen: usize| {
-        let entries = layout.pages.get(screen).into_iter().flatten();
-        entries.filter(|entry| is_picked(entry)).count()
-    };
-    // The screens before it may have been left empty, so its number is looked for again.
-    let screen = asked
-        .pages
-        .iter()
-        .position(|page| page.iter().any(is_picked));
-    screen.is_none_or(|screen| on(made, screen) == on(asked, screen))
 }
 
 /// An id for a folder created in Griddo that no other folder of the layout has.

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { CleanDialog } from '../dialogs/clean';
 import type { Fate, InstalledApp, Removed, ServiceRequest } from '../service/types';
-import { COPY, failure, FakeService, homeOf, installed, settle } from '../test/fake';
+import { COPY, fails, failure, FakeService, homeOf, installed, settle } from '../test/fake';
 import { listenToWork } from '../state/work';
 import { arrive } from '../state/phone';
 import { get, patch, set, useApp } from '../state/store';
@@ -344,6 +344,13 @@ describe('the removal', () => {
     expect(row('Atlas').getByText('Continua no iPhone')).toBeVisible();
   });
 
+  test('that the person stopped after a refusal tells both', async () => {
+    await start();
+    await end({ apps: [fateOf('game', { type: 'removed' }), fateOf('atlas', { type: 'stillThere', code: 'device.refused' }), fateOf('radio', { type: 'notTried' })] });
+    expect(title()).toHaveTextContent('1 app removido');
+    expect(screen.getByText('Um app não saiu: o iPhone recusou. Tente remover no próprio iPhone. Você pediu para parar. O outro continua no iPhone.')).toBeVisible();
+  });
+
   test('that broke tells why, and what nobody can be sure of', async () => {
     await start();
     await end({
@@ -355,15 +362,29 @@ describe('the removal', () => {
     expect(document.querySelector('.big-num')).toBeNull();
     expect(row('Atlas').getByText('Não deu para conferir')).toBeVisible();
     expect(screen.getByText(/Não deu para ler o iPhone depois da remoção/)).toBeVisible();
+    // Going back would throw away what the iPhone still has to tell.
+    expect(screen.queryByRole('button', { name: 'Voltar para a lista' })).toBeNull();
 
     // The cable is back, and the apps are listed again.
     service.answers.cleanup = APPS.filter(({ name }) => name !== 'Atlas');
     await act(async () => { arrive(homeOf()); await settle(); });
     expect(title()).toHaveTextContent('2 apps removidos');
+    expect(screen.getByText('Um app continua no iPhone.')).toBeVisible();
+    expect(button('Voltar para a lista')).toBeEnabled();
     expect(row('Atlas').getByText('Removido')).toBeVisible();
     expect(screen.getByText('1,3 GB', { selector: '.big-num b' })).toBeVisible();
     expect(screen.queryByText(/Não deu para ler o iPhone depois da remoção/)).toBeNull();
     expect(screen.queryByText(/saiu do cabo/)).toBeNull();
+  });
+
+  test('that nobody can be sure of does not hold who has the iPhone back on the cable', async () => {
+    await start();
+    await end({ apps: [fateOf('game', { type: 'unknown' }), fateOf('atlas', { type: 'notTried' })], stoppedBy: 'device.disconnected', home: null });
+    service.answers.cleanup = fails('device.timedOut');
+    await act(async () => { arrive(homeOf()); await settle(); });
+    expect(title()).toHaveTextContent('Não deu para conferir o que saiu');
+    await userEvent.click(button('Voltar para a lista'));
+    expect(get().clean).toMatchObject({ state: 'list', result: null });
   });
 
   test('that the iPhone refused is not told as a stop, and the list is one click away', async () => {

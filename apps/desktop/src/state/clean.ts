@@ -115,6 +115,10 @@ export async function stopRemoval(): Promise<void> {
 /** Whether something left this iPhone since it was opened. */
 export const hasCleaned = ({ cleaned, result }: Clean): boolean => cleaned || (result?.apps.some(({ fate }) => fate.type === 'removed') ?? false);
 
+/** Whether the iPhone still has to come back and tell what became of some apps. Until then the result cannot be left behind. */
+export const isUnsettled = ({ clean: { result }, link }: State): boolean =>
+  link.type !== 'open' && (result?.apps.some(({ fate }) => fate.type === 'unknown') ?? false);
+
 /** Leaves the result behind and goes back to the list, with what the person chose for the apps that are still there. */
 export const finishCleaning = (): void => patch('clean', (clean) => {
   const { listed, on, off, sort, down, result } = clean;

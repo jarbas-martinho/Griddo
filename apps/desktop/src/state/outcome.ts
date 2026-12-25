@@ -9,12 +9,13 @@ export function outcome({ apps, stoppedBy }: Removed, { t }: Translator): { titl
   const gone = count('removed');
   const n = apps.length - gone;
   const unsure = count('unknown') > 0;
+  const [refused, untried] = [count('stillThere'), count('notTried')];
+  // The person who stopped has to know about the one that the iPhone refused too.
+  const why = [refused && t('clean.refusedS', { n: refused }), untried && t('clean.stopS', { n: untried })].filter(Boolean).join(' ');
   return {
     unsure,
     title: unsure ? t('clean.unsureT') : t('clean.doneT', { n: gone }),
-    lead: !n ? t('clean.doneS')
-      : stoppedBy || unsure ? t('clean.brokeS', { n })
-        : count('notTried') ? t('clean.stopS', { n }) : t('clean.refusedS', { n }),
+    lead: !n ? t('clean.doneS') : unsure ? t('clean.brokeS', { n }) : stoppedBy ? t('clean.leftS', { n }) : why,
   };
 }
 

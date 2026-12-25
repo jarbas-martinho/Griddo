@@ -8,7 +8,9 @@ import { Icon } from '../parts/icon';
 import { Note, Sheet } from '../parts/panel';
 import { ServiceError } from '../service';
 import type { CleanupApp, Fate } from '../service/types';
-import { chosen, finishCleaning, include, prepareRemoval, protectedIdle, sortBy, sorted, stopRemoval, toggle, totalBytes } from '../state/clean';
+import {
+  chosen, finishCleaning, include, isUnsettled, prepareRemoval, protectedIdle, sortBy, sorted, stopRemoval, toggle, totalBytes,
+} from '../state/clean';
 import { go } from '../state/navigation';
 import { outcome } from '../state/outcome';
 import { type Clean, type CleanSort, useApp, useTexts } from '../state/store';
@@ -214,6 +216,7 @@ function Removal() {
   const clean = useApp((state) => state.clean);
   const { queue, step, stopping, result } = clean;
   const open = useApp(({ link }) => link.type === 'open');
+  const unsettled = useApp(isUnsettled);
   // With the cable back, there is nothing left to plug in.
   const stoppedBy = open && result?.stoppedBy === 'device.disconnected' ? null : result?.stoppedBy;
   const gone = queue.filter((app, place) => turnOf(clean, app.bundleId, place) === 'removed');
@@ -222,7 +225,7 @@ function Removal() {
     : step?.type === 'checking' ? t('clean.checkT')
       : step?.type === 'removing' ? t('clean.runT', { i: step.number, n: step.total }) : t('clean.copyT');
   const lead = ended ? ended.lead : t(step?.type === 'checking' ? 'clean.checkS' : 'clean.runS');
-  const back = gone.length < queue.length && <Button kind="ghost" size="lg" onClick={finishCleaning}>{t('clean.list')}</Button>;
+  const back = gone.length < queue.length && !unsettled && <Button kind="ghost" size="lg" onClick={finishCleaning}>{t('clean.list')}</Button>;
   return (
     <>
       <Paper locked><div className="table"><Table apps={queue} locked /></div></Paper>

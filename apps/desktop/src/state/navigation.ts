@@ -1,4 +1,4 @@
-import { finishCleaning, hasCleaned } from './clean';
+import { finishCleaning, hasCleaned, isUnsettled } from './clean';
 import { openCopies } from './copies';
 import { undo } from './draft';
 import { closeToast } from './messages';
@@ -21,7 +21,7 @@ export function go(step: StepId): void {
   if (isBusy(get())) return;
   closeToast();
   if (step !== 'write' || get().writing.state === 'done') leaveReview();
-  if (get().clean.state === 'done') finishCleaning();
+  if (get().clean.state === 'done' && !isUnsettled(get())) finishCleaning();
   if (step === 'write') {
     // The review is about the draft of now, and an answer would put another one in its place.
     stopThinking();

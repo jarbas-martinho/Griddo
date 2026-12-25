@@ -93,6 +93,7 @@
   "clean.h.size": "Size",
   "clean.h.st": "Status",
   "clean.left": "Free",
+  "clean.leftS": "{n|One app is|# apps are} still on the iPhone.",
   "clean.list": "Back to the list",
   "clean.listed": "included by you",
   "clean.loading": "Reading the apps on the iPhone",

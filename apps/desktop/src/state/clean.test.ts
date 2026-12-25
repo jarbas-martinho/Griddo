@@ -5,6 +5,7 @@ import {
   chosen, finishCleaning, include, prepareRemoval, protectedIdle, remove, setIdleWeeks, sorted, stopRemoval, suggested, toggle, totalBytes,
 } from './clean';
 import { measureApps, reviewApps } from './apps';
+import { go, stepDone } from './navigation';
 import { arrive } from './phone';
 import { get, patch, set } from './store';
 import { acceptReading, mark, protect } from './usage';
@@ -259,6 +260,8 @@ describe('removing', () => {
     await prepareRemoval();
     await remove();
     expect(get().spoken).toMatch(/^Não deu para conferir o que saiu/);
+    // The person may look at something else in the meantime.
+    go('screens');
     // The list from before the cable came out tells nothing.
     await reviewApps();
     expect(get().clean.result?.apps.map(({ fate }) => fate.type)).toEqual(['unknown', 'unknown', 'notTried']);
@@ -270,6 +273,9 @@ describe('removing', () => {
     expect(get().clean.result?.apps.map(({ fate }) => fate.type)).toEqual(['removed', 'stillThere', 'notTried']);
     expect(get().spoken).toMatch(/^1 app removido/);
     expect(service.requests('remove')).toHaveLength(1);
+    expect(stepDone(get(), 'clean')).toBe(true);
+    go('clean');
+    expect(get().clean).toMatchObject({ state: 'list', result: null, cleaned: true });
   });
 });
 

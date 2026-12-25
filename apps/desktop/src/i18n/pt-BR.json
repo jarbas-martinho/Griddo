@@ -93,6 +93,7 @@
   "clean.h.size": "Tamanho",
   "clean.h.st": "Situação",
   "clean.left": "Livre",
+  "clean.leftS": "{n|Um app continua|# apps continuam} no iPhone.",
   "clean.list": "Voltar para a lista",
   "clean.listed": "incluído por você",
   "clean.loading": "Lendo os apps do iPhone",

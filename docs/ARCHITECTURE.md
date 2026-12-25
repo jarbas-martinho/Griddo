@@ -182,8 +182,10 @@ A interface está em `apps/desktop/src`, em React e TypeScript.
 - **Duas pontes.** `service/bridge.ts` define como se fala com o serviço. `service/tauri.ts` fala com a janela e `service/browser.ts` fala com o `dev-server`. O resto da interface não sabe qual está em uso.
 - **Nenhum cálculo de layout em TypeScript.** O Rust devolve o layout e a célula de cada item, e o CSS desenha. A interface traduz a posição do ponteiro em um `Place` (`board/aim.ts`) e, para pôr uma tela em ordem de uso, diz a ordem dos itens (`sortScreen`, em `state/draft.ts`). Onde cada um cabe é o Rust que decide. Com a regra escrita duas vezes, o que se vê e o que se grava poderiam divergir.
 - **Tipos gerados.** `src/bindings` sai dos tipos do Rust, pela biblioteca `ts-rs`. Ninguém edita essa pasta: `scripts/check-bindings.sh` a refaz e falha se ela estava velha.
-- **Textos.** `i18n/pt-BR.json` e `i18n/en-US.json` têm as mesmas chaves. Um `code` de falha vira a chave `fail.<code>`, e um teste confere se todo código do Rust tem texto.
+- **Textos.** `i18n/pt-BR.json` e `i18n/en-US.json` têm as mesmas chaves. Um `code` de falha vira a chave `fail.<code>`. Os testes conferem se todo código do Rust tem texto e se todo texto é usado.
 - **Estilos.** CSS comum em `styles/`: `tokens.css` tem cores, medidas e movimento, `app.css` tem a aparência das peças, `griddo.css` tem o que só o programa precisa e `font.css` tem a letra. Claro e escuro saem do mesmo token, com `light-dark()`.
+- **Teclado.** Quando o código muda o foco de lugar, usa `giveFocus` (`parts/keyboard.ts`). Depois de um clique, o WebKit do Linux e do macOS só mostra onde está o foco se alguém pedir.
+- **Clique duplo.** O segundo clique só vale na mesma coisa que recebeu o primeiro (`frame/clicks.ts`), porque entre um e outro a tela pode ter mudado debaixo do ponteiro.
 
 As cores têm significado:
 

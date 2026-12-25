@@ -74,7 +74,7 @@ O que não se vê pelo nome:
 - **`patience`** diz quantas vezes e com que intervalo ler as telas depois de gravar. O mínimo é 2 porque são duas leituras iguais seguidas que mostram que o iPhone terminou.
 - **`cable.address`** só aceita endereço numérico com porta, como `127.0.0.1:27015`. Vazio usa o lugar de sempre do sistema.
 - **`ai.addresses`** troca o endereço de um provedor. A tela só o oferece para "Outro endereço". Um `http` só vale para este computador ou para a rede de casa.
-- **`ai.effort`** e **`ai.maxOutputTokens`** vão para qualquer provedor. No Claude, o primeiro só vai quando a API diz que o modelo o aceita, e o segundo vai sempre. Nos outros, se um dos dois é recusado, o Griddo pergunta de novo sem esse e vale o padrão do modelo. Por enquanto, a interface só os mostra quando o provedor é o Claude.
+- **`ai.effort`** e **`ai.maxOutputTokens`** vão para qualquer provedor. No Claude, o primeiro só vai quando a API diz que o modelo o aceita, e o segundo vai sempre. Nos outros, se um dos dois é recusado, o Griddo pergunta de novo sem esse e vale o padrão do modelo.
 
 Os limites estão em `crates/service/src/settings.rs`. Os tipos e os valores de sempre estão lá, em `crates/core/src`, em `crates/ai/src/provider.rs` e em `crates/device/src/config.rs`. Um número fora do limite é levado ao limite mais próximo, tanto ao ler como ao salvar, para que nenhum valor deixe o Griddo esperando para sempre. Um número que não cabe no campo, como um negativo, faz o arquivo inteiro ser tratado como danificado.
 

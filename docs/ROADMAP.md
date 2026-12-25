@@ -11,7 +11,7 @@ O estado de cada parte em 25 de dezembro de 2026, o que falta para a primeira ve
 | iPhone simulado (`crates/simulator`) | Pronta | |
 | IA (`crates/ai`) | Cinco provedores e qualquer outro que fale o mesmo protocolo, testados contra servidores que os imitam | Uma conversa de verdade com cada provedor |
 | Serviço (`crates/service`) | Pronta | |
-| Interface (`apps/desktop/src`) | As seis etapas, as cópias, os ajustes e a ajuda, em dois idiomas | |
+| Interface (`apps/desktop/src`) | As seis etapas, as cópias, os ajustes e a ajuda, em dois idiomas | Uso por uma pessoa com um leitor de tela |
 | Janela (`apps/desktop/src-tauri`) | Passa nos testes nos três sistemas. Foi usada no Linux, com o iPhone simulado | Uso por uma pessoa no Windows e no macOS, e com um iPhone real |
 | Instaladores | Montados no GitHub para Windows, Linux e macOS (Intel e Apple). O programa instalado abre em cada um, sem iPhone | Assinatura |
 

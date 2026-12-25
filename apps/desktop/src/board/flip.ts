@@ -49,12 +49,13 @@ export function capture(layout: Layout, motion: Motion = {}): void {
   for (const { key, box } of motion.from ?? []) before.boxes.set(key, { box, element: null });
 }
 
-function giveFocusBack(): void {
+function giveFocusBack(homes: Map<string, string>): void {
   if (held.length && document.activeElement === document.body) {
     // Nothing behind an open folder can have the keyboard, not even what just left it.
     const folder = document.querySelector('.folder-view');
     const find = (key: string) => (folder ?? document).querySelector<HTMLElement>(`.board [data-item="${CSS.escape(key)}"]`);
-    const element = held.map(find).find((found) => found !== null) ?? folder?.querySelector<HTMLElement>('.it');
+    // What went into a closed folder leaves the keyboard on the folder.
+    const element = [...held, ...held.slice(0, 1).map((key) => homes.get(key) ?? '')].map(find).find((found) => found !== null) ?? folder?.querySelector<HTMLElement>('.it');
     element?.focus({ preventScroll: true });
     element?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still() ? 'auto' : 'smooth' });
   }
@@ -63,7 +64,7 @@ function giveFocusBack(): void {
 
 /** Takes everything from where it was to where it is now, just after the screens changed. */
 export function play(layout: Layout): void {
-  giveFocusBack();
+  giveFocusBack(homesOf(layout));
   const captured = before;
   before = null;
   if (!captured || performance.now() - captured.at > OLD_MS) return;

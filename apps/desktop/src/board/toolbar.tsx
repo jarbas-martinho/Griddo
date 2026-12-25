@@ -8,6 +8,7 @@ import { isFound } from '../state/search';
 import { get, patch, useApp, useTexts } from '../state/store';
 import { clamp } from './aim';
 import { capture, still } from './flip';
+import { focusOn, stopOfBoard } from './focus';
 import { scrollToScreen } from './scroll';
 
 export const ZOOM = { least: 0.6, most: 1.6, step: 0.15 };
@@ -106,8 +107,10 @@ function Find() {
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return;
           event.stopPropagation();
+          const next = document.querySelector<HTMLElement>('.board .it.is-hit') ?? stopOfBoard();
           patch('board', { find: '' });
-          event.currentTarget.blur();
+          if (next) focusOn(next);
+          else event.currentTarget.blur();
         }}
       />
       <i aria-live="polite">{words.trim() && found}</i>

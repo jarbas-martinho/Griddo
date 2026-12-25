@@ -9,7 +9,7 @@ const SIZES: Partial<Record<string, TextKey>> = { small: 'hp.rulesS', medium: 'h
 export const usedSpaces = (cells: readonly (Cell | null)[] = []): number =>
   cells.reduce((sum, cell) => sum + (cell ? cell.span.columns * cell.span.rows : 0), 0);
 
-/** The screens in words, for who prefers to read and for who does not see the pictures. */
+/** The new screens in words, for who prefers to read and for who does not see the pictures. */
 export function ScreensText({ screens: { layout, cells } }: { screens: ScreensView }) {
   const { t } = useTexts();
   const items = useApp((state) => state.items);
@@ -26,17 +26,20 @@ export function ScreensText({ screens: { layout, cells } }: { screens: ScreensVi
     );
   };
   return (
-    <div className="as-text">
-      <section>
-        <h3>{t('g.dock')}</h3>
-        <p>{layout.dock.map((entry) => (entry.type === 'folder' ? entry.name : nameOf(entry.id))).join(', ')}</p>
-      </section>
-      {layout.pages.map((page, screen) => (
-        <section key={screen}>
-          <h3>{t('g.screen', { n: screen + 1 })}<span>{t('g.spaces', { a: usedSpaces(cells[screen]), b: room })}</span></h3>
-          <ol>{page.map(line)}</ol>
+    <>
+      <h2 className="sr">{t('w.new')}</h2>
+      <div className="as-text">
+        <section>
+          <h3>{t('g.dock')}</h3>
+          <p>{layout.dock.map((entry) => (entry.type === 'folder' ? entry.name : nameOf(entry.id))).join(', ')}</p>
         </section>
-      ))}
-    </div>
+        {layout.pages.map((page, screen) => (
+          <section key={screen}>
+            <h3>{t('g.screen', { n: screen + 1 })}<span>{t('g.spaces', { a: usedSpaces(cells[screen]), b: room })}</span></h3>
+            <ol>{page.map(line)}</ol>
+          </section>
+        ))}
+      </div>
+    </>
   );
 }

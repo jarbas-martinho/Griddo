@@ -147,7 +147,7 @@ describe('while the AI thinks', () => {
     await press('Montar sugestão');
     expect(title()).toHaveTextContent('Montando a sugestão');
     const steps = screen.getAllByRole('listitem').map(({ textContent }) => textContent);
-    expect(steps).toEqual(['Lendo 6 apps e 0 widgets', 'Esperando a resposta do One', 'Conferindo se tudo cabe']);
+    expect(steps).toEqual(['Lendo 6 apps e 0 widgets: feito', 'Esperando a resposta do One: agora', 'Conferindo se tudo cabe: falta']);
     await press('Parar');
     expect(service.requests('aiCancel')).toHaveLength(1);
     give(failure('ai.cancelled'));

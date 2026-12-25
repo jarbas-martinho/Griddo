@@ -1,4 +1,4 @@
-import { type MouseEvent, useLayoutEffect, useRef } from 'react';
+import { type MouseEvent, useEffect, useLayoutEffect, useRef } from 'react';
 import { Button, IconButton } from '../parts/button';
 import { cx } from '../parts/cx';
 import { Icon } from '../parts/icon';
@@ -12,6 +12,7 @@ import { usedSpaces } from './as-text';
 import { useBox } from './box';
 import { boardUnit } from './fit';
 import { play } from './flip';
+import { keepFocus } from './focus';
 import { FolderView } from './folder';
 import { BoardItem } from './item';
 import { dockCell } from './mini';
@@ -147,9 +148,11 @@ export function Board() {
   const screens = useApp(shown);
   const grid = useApp(({ home }) => home?.grid);
   const editing = useApp((state) => canEdit(state) || state.board.drag !== null);
-  const { view, zoom, focus, folder } = useApp(({ board }) => board);
+  const { view, zoom, focus, folder, picked, menu, drag } = useApp(({ board }) => board);
 
   useLayoutEffect(() => { if (screens) play(screens.layout); }, [screens]);
+  const free = !folder && !menu && !drag;
+  useEffect(() => { if (free) keepFocus(); }, [screens, picked, zoom, free]);
 
   const unit = grid && box.width > 0 ? boardUnit(box, grid, zoom) : 0;
   // The message at the foot of the window is not inside the board, and has to stay over the dock and the bar.

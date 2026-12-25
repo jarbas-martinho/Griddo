@@ -673,6 +673,8 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   position: absolute;
   inset: 0;
   overflow: auto;
+  /* What the keyboard goes to stays clear of the tools and of the dock. */
+  scroll-padding: 112px 24px 126px;
   overscroll-behavior: contain;
   display: flex;
   padding: 74px 24px 126px;
@@ -724,12 +726,15 @@ textarea.field { height: auto; padding: 8px 12px; line-height: 1.42; resize: non
   color: #fff;
   border: 2px solid #fff;
 }
-.it.is-dim { opacity: .24; }
+.it.is-dim:not(:focus-visible) { opacity: .24; }
 .it.is-hit > .app-ico, .it.is-hit > .folder-box {
   outline: 3px solid #ffd84d;
   outline-offset: 2px;
   border-radius: calc(var(--u) * .28);
 }
+/* Another ring, or the one of the keyboard would be the same as the one that is there already. */
+.it:is(.is-sel, .is-hit):focus-visible > :is(.app-ico, .folder-box, .wd) { outline: 3px solid #fff; outline-offset: 5px; box-shadow: 0 0 0 3px #fff; }
+.it.is-hit:focus-visible > :is(.app-ico, .folder-box) { box-shadow: 0 0 0 3px #ffd84d; }
 .it.is-hole > * { opacity: 0; }
 .it.is-hole::before {
   content: "";

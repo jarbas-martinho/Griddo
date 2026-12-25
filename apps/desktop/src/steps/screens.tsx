@@ -175,7 +175,7 @@ function Thinking() {
         {steps.map((step, place) => (
           <li key={step} className={place === 0 ? 'is-ok' : place === 1 ? 'is-now' : undefined}>
             <span className="ck">{place === 0 ? <Icon name="check" size={14} /> : place === 1 && <span className="spin" />}</span>
-            <div><b>{step}</b></div>
+            <div><b>{step}<span className="sr">: {t(place === 0 ? 'g.did' : place === 1 ? 'g.doing' : 'g.todo')}</span></b></div>
           </li>
         ))}
       </ol>

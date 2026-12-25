@@ -106,3 +106,48 @@ test('picking something takes an older message off the bar of what is picked', a
   await userEvent.click(icon(/^Mail/));
   expect(get()).toMatchObject({ toast: null, board: { picked: ['item:mail'] } });
 });
+
+describe('the keyboard is never left on nothing', () => {
+  const press = async (keys: string) => {
+    await userEvent.keyboard(keys);
+    await act(settle);
+  };
+  const focusOn = (element: HTMLElement) => { act(() => { element.focus(); }); };
+
+  test('when the bar of what is picked goes away', async () => {
+    focusOn(icon(/^Bank/));
+    await press(' ');
+    focusOn(icon(/^Limpar seleção/));
+    await press('{Enter}');
+    expect(icon(/^Bank/)).toHaveFocus();
+  });
+
+  test('when the search is left, which goes to what it found', async () => {
+    focusOn(screen.getByRole('searchbox'));
+    await press('maps{Escape}');
+    expect(icon(/^Maps/)).toHaveFocus();
+    focusOn(screen.getByRole('searchbox'));
+    await press('{Escape}');
+    expect(icon(/^Maps/)).toHaveFocus();
+  });
+
+  test('when a tool turns itself off, which gives it to the one beside it', async () => {
+    service.answers.undo = draftOf(LAYOUT, { canRedo: true });
+    act(() => { patch('board', { zoom: 0.75 }); });
+    focusOn(icon(/^Diminuir/));
+    await press('{Enter}');
+    expect(icon(/^Ajustar à janela/)).toHaveFocus();
+
+    arrive({ ...homeOf({}, LAYOUT), draft: draftOf(LAYOUT, { canUndo: true }) });
+    await act(settle);
+    focusOn(icon(/^Desfazer/));
+    await press('{Enter}');
+    expect(icon(/^Refazer/)).toHaveFocus();
+  });
+
+  test('but the mouse does not send it anywhere', async () => {
+    await userEvent.click(icon(/^Bank/));
+    await userEvent.click(icon(/^Limpar seleção/));
+    expect(document.body).toHaveFocus();
+  });
+});

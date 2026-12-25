@@ -22,7 +22,7 @@ Primeira versão. Ainda não há instalador publicado.
 
 - iPhone simulado que responde e falha como um de verdade, usado nos testes, na demonstração e no servidor de desenvolvimento.
 - Interface no navegador com `docker compose up --build`, sem instalar Rust nem Node.
-- Conferência automática em Windows, Linux e macOS, que também percorre a interface no Chromium e no WebKit e instala e abre o programa em cada sistema. No Windows, percorre também a janela instalada, do conectar ao restaurar. Uma tag `v*` cria o rascunho da versão, com os instaladores.
+- Conferência automática em Windows, Linux e macOS, que também percorre a interface no Chromium e no WebKit e instala e abre o programa em cada sistema. No Windows e no macOS, percorre também a janela instalada, do conectar ao restaurar. Uma tag `v*` cria o rascunho da versão, com os instaladores.
 - Licença MIT. As das bibliotecas, da fonte e dos ícones vão dentro do programa, juntadas a cada montagem, e aparecem no fim dos ajustes. O `.AppImage` leva também as das bibliotecas do sistema que carrega.
 - Os testes da interface acusam um texto ou um estilo que nada usa.
 
@@ -32,4 +32,4 @@ Primeira versão. Ainda não há instalador publicado.
 - A IA só foi testada com servidores que imitam os provedores. Falta uma conversa de verdade com cada um.
 - Nada está assinado: o Windows e o macOS avisam que o programa é de origem desconhecida.
 - Ninguém usou o programa com um leitor de tela. O alto contraste só foi visto no Chromium, que imita o do Windows.
-- Nenhuma pessoa usou a janela ainda. No Linux e no Windows, o caminho inteiro foi percorrido por um roteiro automático, com o iPhone simulado. No macOS, sabe-se só que o programa instalado abre, em um computador do GitHub e sem iPhone.
+- Nenhuma pessoa usou a janela ainda. No Windows, no macOS e no Linux, o caminho inteiro foi percorrido por um roteiro automático, com o iPhone simulado.

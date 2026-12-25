@@ -44,7 +44,7 @@ Para abrir a janela de verdade, com o iPhone no cabo, veja [docs/DEPLOYMENT.md](
 | Parte | Onde |
 |---|---|
 | Ler, gravar e restaurar as telas | iPhone com iOS 27.3, no Windows 11, sem a janela do programa |
-| A janela do programa | No Linux e no Windows, do conectar ao restaurar, por um roteiro automático e com o iPhone simulado. No macOS, só se sabe que o programa instalado abre |
+| A janela do programa | No Windows, no macOS e no Linux, do conectar ao restaurar, por um roteiro automático e com o iPhone simulado |
 | Remover apps e o primeiro "Confiar neste computador?" | Só no iPhone simulado |
 | Sugestão e leitura de prints por IA | Só com servidores que imitam os provedores |
 

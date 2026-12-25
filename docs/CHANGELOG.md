@@ -23,7 +23,7 @@ Primeira versão. Ainda não há instalador publicado.
 - iPhone simulado que responde e falha como um de verdade, usado nos testes, na demonstração e no servidor de desenvolvimento.
 - Interface no navegador com `docker compose up --build`, sem instalar Rust nem Node.
 - Conferência automática em Windows, Linux e macOS, que também percorre a interface no Chromium e no WebKit e instala e abre o programa em cada sistema. Uma tag `v*` cria o rascunho da versão, com os instaladores.
-- As licenças das bibliotecas, da fonte e dos ícones vão dentro do programa, juntadas a cada montagem.
+- As licenças das bibliotecas, da fonte e dos ícones vão dentro do programa, juntadas a cada montagem, e aparecem no fim dos ajustes.
 - Os testes da interface acusam um texto ou um estilo que nada usa.
 
 ### O que ainda não foi provado

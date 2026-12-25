@@ -128,7 +128,8 @@ for (const part of parts) {
   }
 }
 
-const line = '='.repeat(80);
+/** As long as the line that fits in the box where the interface shows this. */
+const line = '='.repeat(72);
 const sections = [...groups.values()].map(({ text, names }) => `${line}\n${names.sort().join('\n')}\n\n${text}\n`);
 mkdirSync(dirname(resolve(file)), { recursive: true });
 writeFileSync(resolve(file), `Griddo is made with the work of many people. Each part keeps its own license.\n\n${sections.sort().join('\n')}`);

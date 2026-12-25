@@ -163,7 +163,7 @@ export interface Toast {
   action: { label: string; run: () => void } | null;
 }
 
-export type DialogId = 'key' | 'clean' | 'sent';
+export type DialogId = 'key' | 'clean' | 'sent' | 'licenses';
 
 /** Everything about one iPhone. It starts again when another one is opened. */
 export interface OneIphone {

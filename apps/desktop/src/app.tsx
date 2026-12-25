@@ -7,6 +7,7 @@ import { Side } from './frame/side';
 import { Spoken, Toast } from './frame/toast';
 import { CleanDialog } from './dialogs/clean';
 import { KeyDialog } from './dialogs/key';
+import { LicensesDialog } from './dialogs/licenses';
 import { SentDialog } from './dialogs/sent';
 import { cx } from './parts/cx';
 import { openCopies } from './state/copies';
@@ -26,7 +27,7 @@ const VIEWS: Record<StepId, ReactNode> = {
   connect: <ConnectStep />, copy: <CopyStep />, usage: <UsageStep />, clean: <CleanStep />, screens: <ScreensStep />, write: <WriteStep />,
   copies: <CopiesStep />, settings: <SettingsStep />, help: <HelpStep />,
 };
-const DIALOGS: Record<DialogId, ReactNode> = { key: <KeyDialog />, clean: <CleanDialog />, sent: <SentDialog /> };
+const DIALOGS: Record<DialogId, ReactNode> = { key: <KeyDialog />, clean: <CleanDialog />, sent: <SentDialog />, licenses: <LicensesDialog /> };
 /** These have no sheet at the right. */
 const FULL: StepId[] = ['settings', 'help'];
 

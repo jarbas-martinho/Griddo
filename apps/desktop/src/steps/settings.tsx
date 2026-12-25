@@ -265,7 +265,13 @@ export function SettingsStep() {
         <h1 tabIndex={-1}>{t('st.title')}</h1>
         {settingsLost && <Note icon="warning" tone="warn">{t('st.lostS')}</Note>}
         <General /><Ai /><Suggestions /><Cleanup /><Copies /><Advanced />
-        <section className="about"><Logo /><p>{t('app.tagline')} {t('st.aboutS')}<span>{t('st.version', { v: version })}</span></p></section>
+        <section className="about">
+          <Logo />
+          <p>
+            {t('app.tagline')} {t('st.aboutS')}<span>{t('st.version', { v: version })}</span>
+            <button type="button" className="link" onClick={() => { set({ dialog: 'licenses' }); }}>{t('lic.title')}</button>
+          </p>
+        </section>
       </div>
     </main>
   );

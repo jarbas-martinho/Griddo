@@ -73,6 +73,12 @@ test('the demonstration goes from the start to the screens restored', async ({ g
   });
 });
 
+test('the licenses of the libraries are inside the program', async ({ griddo }) => {
+  await speak(griddo, 'pt-BR', 'Português');
+  await griddo.button('lic.title').click();
+  await expect(griddo.dialog.getByRole('region')).toContainText('https://crates.io/crates/idevice/');
+});
+
 test('what was chosen is there when the program opens again', async ({ griddo, program }) => {
   await speak(griddo, 'en-US', 'English');
   await speak(griddo, 'pt-BR', 'Português');

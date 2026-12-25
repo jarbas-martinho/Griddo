@@ -35,6 +35,12 @@ describe('the program', () => {
     expect(saved()?.language).toBe('en-US');
   });
 
+  test('shows the licenses of what it is made with', async () => {
+    show();
+    await userEvent.click(button('Licenças das bibliotecas'));
+    expect(get().dialog).toBe('licenses');
+  });
+
   test('changes its colors and its movement', async () => {
     show();
     await userEvent.click(radio('Escura'));

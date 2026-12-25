@@ -155,7 +155,7 @@ Os testes de `apps/desktop/e2e` percorrem a interface com o serviço de verdade 
 
 ### Licenças das bibliotecas
 
-O programa leva dentro dele o trabalho de centenas de projetos, e a maioria pede que a licença acompanhe cada cópia. Ao montar o programa, `scripts/notices.mjs` junta os textos do que entra nele naquele sistema: as bibliotecas do Rust e da interface, a fonte e os ícones. Eles ficam em `dist/notices.txt`, que vai com a interface.
+O programa leva dentro dele o trabalho de centenas de projetos, e a maioria pede que a licença acompanhe cada cópia. Ao montar o programa, `scripts/notices.mjs` junta os textos do que entra nele naquele sistema: as bibliotecas do Rust e da interface, a fonte e os ícones. Eles ficam em `dist/notices.txt`, que vai com a interface e aparece em **Ajustes > Licenças das bibliotecas**. Quem abre a interface sem montar o programa vê ali um aviso de que os textos não vieram.
 
 Para ver de uma vez os textos de todos os sistemas, na raiz, depois do `npm ci` em `apps/desktop`:
 

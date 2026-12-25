@@ -1,4 +1,6 @@
+import { expect } from '@playwright/test';
 import type { Language } from '../../src/service/types';
+import { keptLanguage } from './kept';
 import { type Mac, test } from './mac';
 
 /** Chooses a language, whatever the one that the last run left. */
@@ -66,7 +68,9 @@ test('the demonstration goes from the start to the screens restored', async ({ m
 
 test('what was chosen is there when the program opens again', async ({ mac }) => {
   await speak(mac, 'en-US', 'English');
+  await expect.poll(keptLanguage).not.toBe('pt-BR');
   await speak(mac, 'pt-BR', 'Português');
+  await expect.poll(keptLanguage).toBe('pt-BR');
   await mac.close();
 
   await mac.open();

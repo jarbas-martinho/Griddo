@@ -1,5 +1,6 @@
 import type { Language } from '../../src/service/types';
 import { Griddo } from '../support/griddo';
+import { keptLanguage } from './kept';
 import { complaintsSoFar, expect, test } from './program';
 
 /** What the window shows, small. It goes to the log too, which is what can be read from anywhere. */
@@ -81,11 +82,15 @@ test('the licenses of the libraries are inside the program', async ({ griddo }) 
 
 test('what was chosen is there when the program opens again', async ({ griddo, program }) => {
   await speak(griddo, 'en-US', 'English');
+  await expect.poll(keptLanguage).not.toBe('pt-BR');
   await speak(griddo, 'pt-BR', 'Português');
+  await expect.poll(keptLanguage).toBe('pt-BR');
   await program.close();
 
   const again = new Griddo(await program.open(), '');
   again.language = 'pt-BR';
+  await expect(again.page.getByRole('navigation')).toBeVisible();
+  await expect(again.page.locator('html')).toHaveAttribute('lang', 'pt-BR');
   await expect(again.step('settings')).toBeVisible();
 });
 

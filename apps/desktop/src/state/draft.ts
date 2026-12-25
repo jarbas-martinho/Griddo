@@ -3,7 +3,7 @@ import { ask, type ServiceError } from '../service';
 import type { DraftView, Edit, Layout, Place, ScreensView } from '../service/types';
 import { allItems, END, find, foldersOf, inOrder, itemKey, itemsOf, keyOf, movedAlong, picked } from './layout';
 import { closeToast, complain, say, toast } from './messages';
-import { get, patch, set, type State, texts } from './store';
+import { get, patch, set, type State, texts, type Writing } from './store';
 import { oneByOne } from './turns';
 
 /** What is on the board: the iPhone of now, the draft, or how the draft would be. */
@@ -15,6 +15,11 @@ export const canEdit = ({ home, step, board, suggestion }: State): boolean =>
   home !== null && step === 'screens' && board.view === 'draft' && suggestion.state !== 'ready' && suggestion.state !== 'thinking';
 
 const draft = (): Layout => get().home?.draft.layout ?? { dock: [], pages: [] };
+
+/** What was about to be written, or was sent and got no answer, is not this draft. Giving up a copy cannot undo it any more. */
+const withoutProposal = (writing: Writing): Writing =>
+  writing.state === 'review' ? { ...writing, proposal: null, problem: null }
+    : writing.state === 'failed' ? { ...writing, proposal: null, undoable: false } : writing;
 
 /** Puts another draft on the board. What was about to be written no longer is, and what was already written stays told. */
 export function showDraft(next: DraftView, motion?: Motion): void {
@@ -30,7 +35,7 @@ export function showDraft(next: DraftView, motion?: Motion): void {
     home: { ...home, draft: next },
     // An open folder that is gone closes, or the screens would go on waiting behind it.
     board: { ...state.board, picked: [], menu: null, drag: null, ...(!stays && { folder: null, renaming: false }) },
-    writing: state.writing.state === 'review' ? { ...state.writing, proposal: null, problem: null } : state.writing,
+    writing: withoutProposal(state.writing),
   }));
 }
 

@@ -4,12 +4,15 @@ import { resumeMeasuring } from './apps';
 import { edit, inTurn } from './draft';
 import { complain } from './messages';
 import { byId, see } from './phone';
-import { get, patch, set, texts, type Writing } from './store';
+import { get, patch, set, type State, texts, type Writing } from './store';
 
 /** The iPhone stopped answering while the new screens were on their way, and they may have arrived. */
 const UNSURE = 'write.unconfirmed';
 /** After these, the iPhone has to be found on the cable again. */
 const CUT = ['device.disconnected', UNSURE];
+
+/** Whether the screens may be on the iPhone and nobody looked yet. Until then there is nothing else to say about a write. */
+export const isUnconfirmed = ({ writing: { state, problem } }: State): boolean => state === 'failed' && problem?.code === UNSURE;
 
 /** What a write goes through, in words. */
 export const STEPS = ['w.s1', 'w.s2', 'w.s3', 'w.s4', 'w.s5'] as const;
@@ -97,7 +100,8 @@ export async function retry(): Promise<void> {
   if (same && !unsure) {
     await send(proposal);
   } else if (proposal ?? problem) {
-    const arrived = !unsure || problem ? null : same ? 'none' : 'part';
+    // After another change to the draft, what is left to write does not tell what arrived.
+    const arrived = !unsure || problem || !approved ? null : same ? 'none' : 'part';
     patch('writing', { state: 'review', step: null, proposal, problem, result: null, arrived });
   } else {
     // The iPhone may also take longer to show the new screens than Griddo waits for them.

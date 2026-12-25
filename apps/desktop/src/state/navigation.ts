@@ -4,7 +4,7 @@ import { undo } from './draft';
 import { closeToast } from './messages';
 import { get, patch, set, type State, type StepId, WRITING } from './store';
 import { stopThinking } from './suggest';
-import { propose } from './write';
+import { isUnconfirmed, propose } from './write';
 
 /** Whether something is being done on the iPhone, which nobody should walk away from. */
 export const isBusy = ({ writing, clean }: State): boolean => writing.state === 'running' || clean.state === 'running';
@@ -20,7 +20,8 @@ function leaveReview(): void {
 export function go(step: StepId): void {
   if (isBusy(get())) return;
   closeToast();
-  if (step !== 'write' || get().writing.state === 'done') leaveReview();
+  const unconfirmed = isUnconfirmed(get());
+  if (!unconfirmed && (step !== 'write' || get().writing.state === 'done')) leaveReview();
   if (get().clean.state === 'done' && !isUnsettled(get())) finishCleaning();
   if (step === 'write') {
     // The review is about the draft of now, and an answer would put another one in its place.
@@ -31,7 +32,7 @@ export function go(step: StepId): void {
   patch('board', { folder: null, renaming: false, picked: [], menu: null, drag: null });
   set({ step, dialog: null });
   if (!get().home) return;
-  if (step === 'write') void propose();
+  if (step === 'write' && !unconfirmed) void propose();
   if (step === 'copies' || step === 'copy') void openCopies();
 }
 

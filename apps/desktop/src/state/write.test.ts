@@ -4,7 +4,7 @@ import { aftermathOf, COPY, draftOf, fails, FakeService, homeOf, layoutOf, settl
 import { edit } from './draft';
 import { go } from './navigation';
 import { arrive } from './phone';
-import { get, set } from './store';
+import { get, patch, set } from './store';
 import { listenToWork } from './work';
 import { cameBack, groupCameBack, propose, retry, write } from './write';
 
@@ -190,6 +190,35 @@ describe('after the iPhone stopped answering with the screens on their way', () 
     await retry();
     expect(get()).toMatchObject({ link: { type: 'searching' }, writing: { state: 'failed', problem: { code: 'write.unconfirmed' } } });
     expect(get().toast?.text).toMatch(/O iPhone está bloqueado/);
+  });
+
+  test.each(['connect', 'screens', 'copy', 'write'] as const)('waits to be looked at, also after going to %s and back', async (step) => {
+    go(step);
+    arrive(homeOf());
+    go('write');
+    await settle();
+    expect(get().writing).toMatchObject({ state: 'failed', problem: { code: 'write.unconfirmed' }, proposal, before: COPY.id });
+    service.answers.propose = fails('write.nothingChanged');
+    await retry();
+    expect(get().writing).toMatchObject({ state: 'done', written: true, arrived: 'all', proposal });
+    expect(service.requests('write')).toHaveLength(1);
+  });
+
+  test('does not take what the person changed since for a part that did not arrive', async () => {
+    patch('writing', { job: 'restore', undoable: true });
+    go('screens');
+    arrive(homeOf());
+    service.answers.edit = draftOf(layoutOf(['phone'], ['bank'], ['mail']), { changed: true, canUndo: true });
+    await edit({ type: 'moveScreen', from: 0, to: 1 });
+    go('write');
+    service.answers.propose = { ...proposal, fingerprint: 'yes-2' };
+    await retry();
+    expect(get().writing).toMatchObject({ state: 'review', proposal: { fingerprint: 'yes-2' }, arrived: null });
+    // Giving up a copy undoes it, and now that would undo the last thing that the person did.
+    go('screens');
+    await settle();
+    expect(service.requests('undo')).toEqual([]);
+    expect(service.requests('write')).toHaveLength(1);
   });
 
   test('says why the draft no longer can be written', async () => {

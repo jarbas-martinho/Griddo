@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::{collections::BTreeSet, sync::Arc, time::Duration};
+use std::{collections::BTreeSet, io::Cursor, sync::Arc, time::Duration};
 
 use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
@@ -84,6 +84,29 @@ async fn every_app_on_the_screens_is_installed_and_has_an_icon() {
     assert!(icon.starts_with(b"\x89PNG"));
     assert_eq!(icon, iphone.icon_png("notion.id").await.unwrap());
     assert_ne!(icon, iphone.icon_png("com.spotify.client").await.unwrap());
+}
+
+/// The interface shows the picture as it comes, so the round corners have to be in it.
+#[tokio::test]
+async fn an_icon_comes_with_the_corners_of_ios() {
+    let icon = demo().icon_png("notion.id").await.unwrap();
+    let mut reader = png::Decoder::new(Cursor::new(icon)).read_info().unwrap();
+    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+    let picture = reader.next_frame(&mut pixels).unwrap();
+    assert_eq!(picture.color_type, png::ColorType::Rgba);
+
+    let last = picture.width - 1;
+    let opacity = |x: u32, y: u32| pixels[(y * picture.width + x) as usize * 4 + 3];
+    for (x, y) in [(0, 0), (last, 0), (0, last), (last, last)] {
+        assert_eq!(opacity(x, y), 0, "the corner at {x}, {y}");
+    }
+    let middle = last / 2;
+    let touched = [(middle, 0), (0, middle), (last, middle), (middle, last)];
+    for (x, y) in touched.into_iter().chain([(middle, middle)]) {
+        assert_eq!(opacity(x, y), 255, "the point at {x}, {y}");
+    }
+    let soft = (0..=last).filter(|at| (1..255).contains(&opacity(*at, last / 20)));
+    assert!(soft.count() > 0, "the border is not smooth");
 }
 
 #[tokio::test]

@@ -49,17 +49,25 @@ impl Face {
     /// The color of a point of the same square, where a pixel is this big.
     fn at(&self, x: f32, y: f32, pixel: f32) -> Color {
         let background = mix(self.top, self.bottom, ((y + 1.0) / 2.0).clamp(0.0, 1.0));
-        // Half a pixel to each side of the border makes it look smooth.
-        let outside = (self.shape)(x / 0.62, y / 0.62) * 0.62 / pixel;
-        mix(background, [1.0; 3], (0.5 - outside).clamp(0.0, 1.0) * 0.94)
+        let outside = (self.shape)(x / 0.62, y / 0.62) * 0.62;
+        mix(background, [1.0; 3], covered(outside / pixel) * 0.94)
     }
 }
 
+/// How much of a pixel is inside of a border that is this many pixels away. Half a pixel to each
+/// side makes the border look smooth.
+fn covered(outside: f32) -> f32 {
+    (0.5 - outside).clamp(0.0, 1.0)
+}
+
+/// An icon as the iPhone sends it: with the corners of iOS, and nothing behind them.
 pub(crate) fn icon(identifier: &str) -> Result<Vec<u8>, DeviceError> {
     let face = Face::of(identifier);
     let pixel = 2.0 / ICON_SIDE as f32;
     draw(ICON_SIDE, ICON_SIDE, |column, row| {
-        face.at(column * pixel - 1.0, row * pixel - 1.0, pixel)
+        let (x, y) = (column * pixel - 1.0, row * pixel - 1.0);
+        let outside = (x.abs().powi(5) + y.abs().powi(5)).powf(0.2) - 1.0;
+        (face.at(x, y, pixel), covered(outside / pixel))
     })
 }
 
@@ -123,7 +131,7 @@ pub(crate) fn first_screen(state: &RawIconState, grid: &GridSpec) -> Result<Vec<
         let sky = mix(sky[0], sky[1], y / SCREEN.1 as f32);
         let behind = mix(sky, [1.0; 3], if y > DOCK { 0.22 } else { 0.0 });
         let mut on_top = tiles.iter().filter_map(|tile| tile.at(x, y));
-        on_top.next().unwrap_or(behind)
+        (on_top.next().unwrap_or(behind), 1.0)
     })
 }
 
@@ -145,21 +153,23 @@ fn name_of<'a>(snapshot: &'a Snapshot, entry: &'a Entry) -> &'a str {
     }
 }
 
+/// Asks for the color and the opacity of each pixel.
 fn draw(
     width: u32,
     height: u32,
-    pixel: impl Fn(f32, f32) -> Color,
+    pixel: impl Fn(f32, f32) -> (Color, f32),
 ) -> Result<Vec<u8>, DeviceError> {
-    let mut pixels = Vec::with_capacity((width * height * 3) as usize);
+    let mut pixels = Vec::with_capacity((width * height * 4) as usize);
     for row in 0..height {
         for column in 0..width {
-            let color = pixel(column as f32 + 0.5, row as f32 + 0.5);
-            pixels.extend(color.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8));
+            let ([red, green, blue], opacity) = pixel(column as f32 + 0.5, row as f32 + 0.5);
+            let channels = [red, green, blue, opacity];
+            pixels.extend(channels.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8));
         }
     }
     let mut file = Vec::new();
     let mut encoder = png::Encoder::new(&mut file, width, height);
-    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     encoder
         .write_header()

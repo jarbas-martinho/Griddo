@@ -5,7 +5,7 @@ import { canEdit } from './draft';
 import { toast } from './messages';
 import { go } from './navigation';
 import { arrive } from './phone';
-import { get, patch, set } from './store';
+import { get, patch, set, texts } from './store';
 import { chooseWho, dropSuggestion, keepSuggestion, showWhatIsSent, stopThinking, suggest } from './suggest';
 import { write } from './write';
 
@@ -37,10 +37,24 @@ describe('the rules', () => {
   });
 
   test('say why when they could not do it', async () => {
-    service.answers.organize = fails('core.noRoom');
+    const problem = failure('write.nothingChanged');
+    service.answers.organize = fails(problem.code);
     await suggest();
-    expect(get().suggestion).toMatchObject({ state: 'failed', problem: { code: 'core.noRoom' } });
+    expect(get()).toMatchObject({ suggestion: { state: 'failed', problem: { code: problem.code } }, spoken: texts().failure(problem) });
     expect(canEdit(get())).toBe(true);
+  });
+
+  test('are seen on the draft, with nothing over it or faded', async () => {
+    patch('board', { view: 'now', folder: 'Play#1', renaming: true, picked: ['item:mail'], find: 'ma' });
+    await suggest();
+    expect(get()).toMatchObject({ suggestion: { state: 'ready' }, board: { view: 'draft', folder: null, renaming: false, picked: [], find: '' } });
+  });
+
+  test('are not asked away from the screens', async () => {
+    set({ step: 'clean' });
+    await suggest();
+    expect(service.requests('organize')).toEqual([]);
+    expect(get().suggestion.state).toBe('idle');
   });
 });
 
@@ -77,6 +91,12 @@ describe('a suggestion', () => {
     expect(service.requests('undo')).toEqual([]);
     expect(get().suggestion.state).toBe('idle');
   });
+
+  test('still waits when the person chooses who builds the next one', async () => {
+    await suggest();
+    chooseWho('ai');
+    expect(get().suggestion).toMatchObject({ by: 'ai', state: 'ready', before: old });
+  });
 });
 
 describe('the AI', () => {
@@ -110,17 +130,72 @@ describe('the AI', () => {
     expect(get().suggestion.state).toBe('idle');
   });
 
-  test('can be told to stop while it thinks', async () => {
-    let refuse: () => void = () => undefined;
-    service.answers.aiOrganize = () => new Promise((_, reject) => { refuse = () => { reject(failure('ai.cancelled')); }; });
-    const asking = suggest();
-    expect(get().suggestion.state).toBe('thinking');
-    expect(canEdit(get())).toBe(false);
-    stopThinking();
-    expect(service.requests('aiCancel')).toHaveLength(1);
-    refuse();
-    await asking;
-    expect(get().suggestion).toMatchObject({ state: 'idle', problem: null });
+  describe('that is told to stop while it thinks', () => {
+    interface Asked { answer: (value: AiSuggestion) => void; refuse: (code: string) => void; done: Promise<void> }
+    const start = (): Asked => {
+      let [give, take]: [Asked['answer'], Asked['refuse']] = [() => undefined, () => undefined];
+      service.answers.aiOrganize = () => new Promise((resolve, reject) => { [give, take] = [resolve, (code) => { reject(failure(code)); }]; });
+      const done = suggest();
+      return { answer: give, refuse: take, done };
+    };
+
+    test('stops at once', async () => {
+      const { refuse, done } = start();
+      expect(get().suggestion.state).toBe('thinking');
+      expect(canEdit(get())).toBe(false);
+      stopThinking();
+      expect(service.requests('aiCancel')).toHaveLength(1);
+      expect(get().suggestion.state).toBe('idle');
+      expect(canEdit(get())).toBe(true);
+      refuse('ai.cancelled');
+      await done;
+      expect(get().suggestion).toMatchObject({ state: 'idle', problem: null });
+    });
+
+    test('stops when the person chooses the rules', () => {
+      start();
+      chooseWho('rules');
+      expect(service.requests('aiCancel')).toHaveLength(1);
+      expect(get().suggestion).toMatchObject({ by: 'rules', state: 'idle' });
+    });
+
+    test('has what it answers in spite of that taken back', async () => {
+      const { answer: give, done } = start();
+      stopThinking();
+      give(answer);
+      await done;
+      expect(service.requests('undo')).toHaveLength(1);
+      expect(get()).toMatchObject({ suggestion: { state: 'idle' }, home: { draft: { layout: old } } });
+    });
+
+    test('has nothing taken back when its answer changed nothing', async () => {
+      const { answer: give, done } = start();
+      stopThinking();
+      give({ ...answer, draft: draftOf(old, { canUndo: true }) });
+      await done;
+      expect(service.requests('undo')).toEqual([]);
+    });
+
+    test('says nothing about a problem that came after it', async () => {
+      const { refuse, done } = start();
+      stopThinking();
+      refuse('ai.wrongKey');
+      await done;
+      expect(get().suggestion).toMatchObject({ state: 'idle', problem: null });
+    });
+
+    test('leaves the next one alone', async () => {
+      const first = start();
+      stopThinking();
+      const second = start();
+      first.refuse('ai.cancelled');
+      await first.done;
+      expect(get().suggestion.state).toBe('thinking');
+      second.answer(answer);
+      await second.done;
+      expect(service.requests('undo')).toEqual([]);
+      expect(get()).toMatchObject({ suggestion: { state: 'ready' }, home: { draft: { layout: tidy } } });
+    });
   });
 
   describe('that answers after the person went on to write', () => {
@@ -142,10 +217,14 @@ describe('the AI', () => {
       await settle();
     };
 
-    test('has its draft reviewed, and not an empty one', async () => {
+    test('is taken back, and what the person arranged is reviewed', async () => {
+      expect(service.requests('aiCancel')).toHaveLength(1);
       expect(get().writing.proposal?.fingerprint).toBe('before');
       await answered();
-      expect(get()).toMatchObject({ suggestion: { state: 'ready' }, writing: { state: 'review', proposal: { fingerprint: 'after' } } });
+      expect(service.requests('undo')).toHaveLength(1);
+      expect(get()).toMatchObject({
+        suggestion: { state: 'idle' }, home: { draft: { layout: old } }, writing: { state: 'review', proposal: { fingerprint: 'after' } },
+      });
     });
 
     test('does not take away the result of the write', async () => {
@@ -156,13 +235,6 @@ describe('the AI', () => {
       await answered();
       expect(get().writing).toMatchObject({ state: 'done', result: { outcome: 'done' } });
       expect(service.requests('propose')).toHaveLength(1);
-    });
-
-    test('is kept when it is what the person writes', async () => {
-      await answered();
-      service.answers.write = () => new Promise(() => undefined);
-      void write();
-      expect(get()).toMatchObject({ writing: { state: 'running' }, suggestion: { state: 'idle' } });
     });
   });
 

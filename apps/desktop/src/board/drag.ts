@@ -145,6 +145,7 @@ function onKey(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopPropagation();
   cancel();
+  swallowReleaseClick();
 }
 
 /** The box of an element, when the pointer is over it or almost. */
@@ -282,6 +283,15 @@ function swallowClick(): void {
   const swallow = (event: Event) => { event.stopPropagation(); event.preventDefault(); };
   addEventListener('click', swallow, { capture: true, once: true });
   setTimeout(() => { removeEventListener('click', swallow, true); }, 50);
+}
+
+/** After Escape the button is still down, and the click only comes when the person lets it go. */
+function swallowReleaseClick(): void {
+  const ended = new AbortController();
+  const { signal } = ended;
+  addEventListener('pointerup', () => { ended.abort(); swallowClick(); }, { signal });
+  // Another press says that this one ended where the page could not see it.
+  addEventListener('pointerdown', () => { ended.abort(); }, { capture: true, signal });
 }
 
 function onUp(): void {

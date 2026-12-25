@@ -49,16 +49,18 @@ test('Escape in the middle of a drag leaves everything as it was', async ({ grid
   await expect(griddo.button('g.undo')).toBeDisabled();
 });
 
-test('letting go after Escape picks nothing', async ({ griddo, page }) => {
-  // The end of a drag swallows the click that comes with it, and `cancel` of src/board/drag.ts does not.
-  test.fail();
+test('letting go after Escape picks nothing, and the next click does', async ({ griddo, page }) => {
+  const picked = page.getByRole('toolbar', { name: griddo.t('scr.sel', { n: 1 }) });
   await griddo.lookAt(4);
   await griddo.take(griddo.app('Duolingo'));
   await griddo.press('Escape');
   await expect(griddo.ghost).not.toBeAttached();
   await page.mouse.up();
   await expect(griddo.dock).toBeVisible();
-  expect(await page.getByRole('toolbar', { name: griddo.t('scr.sel', { n: 1 }) }).count()).toBe(0);
+  expect(await picked.count()).toBe(0);
+
+  await griddo.app('Agenda').click();
+  await expect(picked).toBeVisible();
 });
 
 test('letting go does not count as a click, and the next click does', async ({ griddo }) => {

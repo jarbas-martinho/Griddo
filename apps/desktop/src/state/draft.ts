@@ -204,7 +204,7 @@ export async function sortScreen(screen: number): Promise<void> {
   await edit({ type: 'move', picked: wanted.map((entry) => picked(keyOf(entry))), to: { type: 'screen', screen, index: 0 } }, texts().t('scr.t.sorted'));
 }
 
-async function travel(type: 'undo' | 'redo' | 'reset', motion?: Motion): Promise<void> {
+export async function travel(type: 'undo' | 'redo' | 'reset', motion?: Motion): Promise<void> {
   try {
     const next = await inTurn(() => ask({ type }));
     showDraft(next, motion);

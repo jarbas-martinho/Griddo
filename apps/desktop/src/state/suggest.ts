@@ -1,14 +1,17 @@
 import { ask, type ServiceError } from '../service';
-import { canEdit, showDraft, undo } from './draft';
-import { complain, toast } from './messages';
+import { canEdit, showDraft, travel, undo } from './draft';
+import { closeToast, complain, say, toast } from './messages';
 import { get, patch, set, type Suggestion, texts } from './store';
 import { reviewAgain } from './write';
 
 const BIG = { big: true };
 
-/** Chooses who builds the suggestion. The AI needs a key first. */
+let asked = 0;
+
+/** Chooses who builds the next suggestion. The AI needs a key first. */
 export function chooseWho(by: Suggestion['by']): void {
-  patch('suggestion', { by, state: 'idle', problem: null });
+  stopThinking();
+  patch('suggestion', ({ state }): Partial<Suggestion> => (state === 'ready' ? { by } : { by, state: 'idle', problem: null }));
   if (by === 'ai' && !get().ai.ready) set({ dialog: 'key' });
 }
 
@@ -22,8 +25,15 @@ function words(): string {
 /** Builds a suggestion and puts it on the board, where it waits to be kept or dropped. */
 export async function suggest(): Promise<void> {
   const { home, ai, wishes, settings, suggestion: { by } } = get();
-  if (!home || !canEdit(get())) return;
+  if (!home) return;
   if (by === 'ai' && !ai.ready) { set({ dialog: 'key' }); return; }
+  // It is seen on the draft, with nothing over it or faded.
+  patch('board', { view: 'draft', folder: null, renaming: false, picked: [], find: '' });
+  if (!canEdit(get())) return;
+  closeToast();
+  asked += 1;
+  const mine = asked;
+  const isAwaited = () => mine === asked && get().suggestion.state === 'thinking';
   patch('suggestion', { state: 'thinking', problem: null, summary: '', forgotten: [], before: null });
   try {
     const { draft, summary, forgotten } = by === 'ai'
@@ -32,19 +42,31 @@ export async function suggest(): Promise<void> {
     const before = get().home;
     if (before?.device.id !== home.device.id) return;
     const changed = JSON.stringify(before.draft.layout) !== JSON.stringify(draft.layout);
+    if (!isAwaited()) {
+      // It went into the draft just before the person gave up on it.
+      if (changed) {
+        await travel('undo');
+        void reviewAgain();
+      }
+      return;
+    }
     showDraft(draft, BIG);
     patch('suggestion', { state: 'ready', summary, forgotten, before: changed ? before.draft.layout : null });
-    void reviewAgain();
   } catch (error) {
+    if (!isAwaited()) return;
     const problem = error as ServiceError;
-    if (get().suggestion.state !== 'thinking') return;
-    patch('suggestion', problem.code === 'ai.cancelled' ? { state: 'idle' } : { state: 'failed', problem });
+    if (problem.code === 'ai.cancelled') { patch('suggestion', { state: 'idle' }); return; }
+    patch('suggestion', { state: 'failed', problem });
+    say(texts().failure(problem));
   }
 }
 
-/** Gives up while the AI thinks. */
+/** Gives up on the suggestion that is being built. The person goes on at once, without waiting for an answer. */
 export function stopThinking(): void {
-  if (get().suggestion.state === 'thinking' && get().suggestion.by === 'ai') void ask({ type: 'aiCancel' }).catch(() => undefined);
+  const { state, by } = get().suggestion;
+  if (state !== 'thinking') return;
+  patch('suggestion', { state: 'idle' });
+  if (by === 'ai') void ask({ type: 'aiCancel' }).catch(() => undefined);
 }
 
 /** Keeps the suggestion in the draft. The iPhone is still as it was. */

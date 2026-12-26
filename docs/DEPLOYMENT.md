@@ -296,7 +296,7 @@ O site que apresenta o Griddo fica em `site`, separado do programa. `node build.
 | Apps da demonstração | `site/apps.json` |
 | Nome no Cloudflare e regras de entrega | `site/wrangler.jsonc` e `site/src/_headers` |
 
-Duas variáveis valem mais que `config.json` durante a montagem: `GRIDDO_VERSION`, a versão dos instaladores, e `SITE_URL`, o endereço do site. Sem o endereço, a página funciona, mas não mostra imagem quando alguém a compartilha.
+Duas variáveis valem mais que `config.json` durante a montagem: `GRIDDO_VERSION`, a versão dos instaladores, e `SITE_URL`, o endereço do site. O endereço de hoje é https://griddo.telos-alternare.workers.dev. Quando o site ganhar um domínio, mude `siteUrl` em `config.json`: a imagem que aparece ao compartilhar o link depende dele.
 
 Para ver o site como o Cloudflare o entrega, em http://127.0.0.1:8787:
 

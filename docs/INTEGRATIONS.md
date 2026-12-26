@@ -120,7 +120,7 @@ Depois, rode `scripts/check-bindings.sh`, que gera de novo os tipos da interface
 
 ## Contatos do iCloud
 
-**O programa instalado ainda não usa esta parte.** Ela existe em `crates/contacts-icloud` e no [teste de conexão](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Foi provada contra um servidor que imita o iCloud, não com uma conta de verdade.
+**O programa instalado ainda não usa esta parte.** Ela existe em `crates/contacts-icloud` e no [teste de conexão](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Conectar e contar já funcionou com uma conta de verdade. A leitura dos cartões (passo 5) só foi provada contra um servidor que imita o iCloud.
 
 O iCloud oferece os contatos por CardDAV (RFC 6352). A pessoa entra com o e-mail da conta Apple e uma senha específica de app, que ela cria em [account.apple.com](https://account.apple.com) e pode cancelar quando quiser. A conta precisa da autenticação de dois fatores.
 

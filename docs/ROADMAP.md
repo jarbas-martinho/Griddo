@@ -13,7 +13,7 @@ O estado de cada parte em 25 de dezembro de 2026, o que falta para deixar de ser
 | Serviço (`crates/service`) | Pronta | |
 | Interface (`apps/desktop/src`) | As seis etapas, as cópias, os ajustes e a ajuda, em dois idiomas | Uso por uma pessoa com um leitor de tela |
 | Janela (`apps/desktop/src-tauri`) | Passa nos testes nos três sistemas. No Windows, no macOS e no Linux, um roteiro automático percorreu o caminho inteiro, com o iPhone simulado. Uma pessoa a instalou e usou no Windows 11, com um iPhone real | Uso por uma pessoa no Linux e no macOS |
-| Contatos (`crates/contacts`, `crates/contacts-icloud`) | Leitura, regras e teste de conexão, provados com cartões inventados e um servidor que imita o iCloud. O programa instalado ainda não os usa | Conectar a uma conta de verdade. O resto está em [Contatos](#contatos) |
+| Contatos (`crates/contacts`, `crates/contacts-icloud`) | Leitura, regras e teste de conexão, provados com cartões inventados e um servidor que imita o iCloud. Conectar e contar também funcionou com uma conta de verdade. O programa instalado ainda não os usa | Ler os cartões de uma conta de verdade. O resto está em [Contatos](#contatos) |
 | Instaladores | Montados no GitHub para Windows, Linux e macOS (Intel e Apple). O programa instalado abre em cada um, sem iPhone | Assinatura |
 
 ## Antes de deixar de ser uma versão de teste
@@ -28,7 +28,7 @@ O estado de cada parte em 25 de dezembro de 2026, o que falta para deixar de ser
 
 Arrumar os contatos da pessoa com a mesma ideia das telas: o Griddo sugere, a pessoa confere e só então algo muda. O caminho escolhido é a conta do iCloud, que leva a mudança ao iPhone sozinha. A ordem é esta:
 
-1. **Conectar e contar**, com uma conta de verdade, sem mostrar nomes. O teste está em [DEPLOYMENT.md](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Se a conta não deixar, o plano para aqui.
+1. **Conectar e contar**, com uma conta de verdade, sem mostrar nomes. Já foi feito, com o teste de [DEPLOYMENT.md](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Falta ler os cartões, com `diagnosis`.
 2. **Gravar em uma conta de testes**: criar, mudar e apagar um contato inventado, com foto e em uma lista, e conferir no iPhone.
 3. **Gravar com segurança**: cópia antes, revisão, uma mudança por vez e leitura depois, como nas telas.
 4. **Telas na interface**, em português e em inglês.

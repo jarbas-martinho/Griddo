@@ -1,0 +1,27 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Apple Inc.//iPhone OS 27.3//EN
+N:ARAÚJO;LÍVIA;DA;;
+FN:LÍVIA DA ARAÚJO
+ORG:Padaria São João;
+TITLE:Confeiteira
+item1.TEL;type=pref:011 90000-1234
+item1.X-ABLabel:Zap
+TEL;type=CELL;type=VOICE:(11) 3000-1234
+item2.EMAIL;type=INTERNET:livia@example.com
+item2.X-ABLabel:_$!<Other>!$_
+item3.ADR;type=HOME;type=pref:;;Rua das Acácias\, 10\nApto 5;São Paulo;SP;01000-000;Brasil
+item3.X-ABADR:br
+NOTE:Aniversário da filha em março\, prefere mensagem de manhã e avisa quand
+ o viaja para a casa da mãe
+BDAY;value=date:1990-05-12
+PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwME
+ BQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/
+item4.X-ABRELATEDNAMES;type=pref:Célia
+item4.X-ABLabel:_$!<Mother>!$_
+X-SOCIALPROFILE;type=instagram;x-user=livia.exemplo:https://example.com/livia
+X-GRIDDO-DESCONHECIDO;x-qualquer="a:b;c":fica como está
+linha sem sentido que ninguém entende
+UID:00000000-0000-4000-8000-000000000001
+REV:2026-12-01T10:00:00Z
+END:VCARD

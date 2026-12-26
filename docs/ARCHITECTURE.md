@@ -22,11 +22,13 @@ As setas mostram o caminho de um pedido, não as dependências entre os crates, 
 | `crates/device` | Leva dados pelo cabo | Decidir o que pode ser gravado ou removido | `core` |
 | `crates/simulator` | Imita um iPhone em memória | Ter opinião sobre a organização das telas | `core` |
 | `crates/ai` | Conversa com os provedores de IA | Gravar, remover ou mudar o desenho | `core` |
+| `crates/contacts` | Lê cartões de contato e sugere consertos | Falar com a rede ou mudar um cartão sem uma sugestão aceita | nenhum outro crate do projeto |
+| `crates/contacts-icloud` | Lê os contatos de uma conta do iCloud | Gravar na conta ou mandar a senha a outro lugar | `contacts` |
 | `crates/service` | Responde aos pedidos da interface e guarda o iPhone aberto | Gravar ou remover sem a aprovação do núcleo | `core`, `ai`, `device`, `simulator` |
 | `crates/dev-server` | Oferece o mesmo serviço por HTTP a um navegador | Alcançar um iPhone real | `core`, `service`, `simulator` |
 | `apps/desktop` | Mostra as telas e recebe as escolhas da pessoa | Calcular layouts ou montar dados para o iPhone | `core`, `ai`, `service` (só a janela, `src-tauri`) |
 
-O núcleo e a IA usam o `simulator` nos próprios testes. A única entrada e saída do núcleo são os arquivos das cópias (`backup.rs`).
+O núcleo e a IA usam o `simulator` nos próprios testes. A única entrada e saída do núcleo são os arquivos das cópias (`backup.rs`). As duas partes de contatos ainda não se ligam às outras: o programa instalado não as leva.
 
 ## Contrato com o iPhone
 
@@ -167,6 +169,18 @@ Por isso a pior resposta possível dá um desenho ruim, não um item perdido. At
 
 O que é enviado, os provedores e as chaves estão em [INTEGRATIONS.md](INTEGRATIONS.md) e em [SECURITY.md](SECURITY.md).
 
+## Contatos
+
+`crates/contacts` aplica aos contatos a mesma ideia das telas: o que não se conhece é preservado, e nada muda sem o sim da pessoa. O programa ainda não o usa. O que falta está em [ROADMAP.md](ROADMAP.md#contatos).
+
+- **O cartão é guardado como veio.** `Card` guarda as linhas do vCard. Um conserto troca só as linhas dele, e o resto, como a foto e os campos que só a Apple conhece, volta igual, byte por byte. Montar o cartão de novo a partir dos campos mudaria linhas em que ninguém mexeu.
+- **Sugerir não muda nada.** `suggestions()` devolve o antes, o depois e o motivo. `Card::accept()` aplica uma sugestão e a recusa se o cartão já não for o que ela descreve. O que é palpite vem marcado (`is_guess`).
+- **Telefones do Brasil têm regras próprias** (`phone.rs`, com os números em `data/brazil.json`): o país, o nono dígito e o DDD que faltam. Serviços como 190, 0800 e 4004 ficam como estão, e o que não está claro, como um ramal, também. Para os outros países, quem diz se um número é válido é a biblioteca `rlibphonenumber`.
+- **Repetidos são só apontados.** `repeated()` junta quem tem em comum um telefone, um e-mail ou o nome, e diz qual deles. Nada é unido nem apagado.
+- **`Diagnosis` são só números.** É o que se pode mostrar ou contar a alguém sem expor ninguém.
+
+`crates/contacts-icloud` busca os cartões. Como é a conversa está em [INTEGRATIONS.md](INTEGRATIONS.md#contatos-do-icloud).
+
 ## Serviço
 
 `crates/service` responde a tudo o que a interface pede. Os pedidos são o enum `Request`, e cada variante chama um método de `Service`. A resposta é o valor pedido ou um `Failure { code, detail }`: o `code` escolhe o texto que a pessoa lê, e o `detail` é técnico e não vai para o log, porque pode citar apps e pastas. A lista está em [API.md](API.md).
@@ -229,4 +243,6 @@ As cores têm significado:
 | Sem cálculo de layout em TypeScript | O que se vê é o que se grava | Cada passo do arrasto pergunta ao Rust |
 | Tipos do TypeScript gerados do Rust | Uma mudança incompatível aparece ao compilar a interface | É preciso refazer `src/bindings` |
 | CSS comum, com tokens | Nenhuma biblioteca de estilos para manter | Os nomes das classes valem para a interface inteira |
+| Contatos em partes separadas, sem nada que grave | A leitura pode ser provada em uma conta de verdade antes de existir um jeito de estragá-la | Gravar vai pedir código novo |
+| Um leitor de vCard próprio, que guarda as linhas | As bibliotecas montam o cartão de novo e mudam linhas em que ninguém mexeu | O formato é cuidado aqui |
 | `idevice` com versão exata, presa em `crates/device` | A API dela ainda muda | Atualizar é um trabalho manual |

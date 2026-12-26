@@ -8,7 +8,7 @@ Comece pela [arquitetura](ARCHITECTURE.md) para entender o projeto, ou por [usar
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Como instalar, rodar, conferir e publicar uma versão |
 | [API.md](API.md) | Quais pedidos a interface faz ao Rust e quais falhas podem voltar |
 | [DATA_DICTIONARY.md](DATA_DICTIONARY.md) | O que fica no disco, em que formato, e o que cada ajuste aceita |
-| [INTEGRATIONS.md](INTEGRATIONS.md) | Como o programa fala com o iPhone, com a IA e com o cofre de senhas |
+| [INTEGRATIONS.md](INTEGRATIONS.md) | Como o programa fala com o iPhone, com a IA, com os contatos do iCloud e com o cofre de senhas |
 | [SECURITY.md](SECURITY.md) | O que o programa lê, guarda e envia, e como relatar uma falha |
 | [ROADMAP.md](ROADMAP.md) | O que está pronto, o que falta provar e o que vem depois |
 | [CHANGELOG.md](CHANGELOG.md) | O que mudou em cada versão |

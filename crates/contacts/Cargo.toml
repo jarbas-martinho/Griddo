@@ -1,0 +1,22 @@
+[package]
+name = "griddo-contacts"
+description = "Reads contact cards and suggests how to tidy them, with no access to an account or to the network"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rlibphonenumber = "2.2"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true

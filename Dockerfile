@@ -4,6 +4,7 @@
 #
 #   docker compose up --build         the interface at http://127.0.0.1:5173 (see compose.yaml)
 #   docker build --target checks .    the checks of .github/workflows/ci.yml that run on Linux
+#   docker compose run --rm --build contacts    the test of the contacts of iCloud, in the terminal
 #
 # The versions of Rust, Node and Playwright are the ones of .github and of apps/desktop.
 
@@ -13,13 +14,16 @@ RUN useradd --create-home --uid 1000 griddo && install -d -o griddo -g griddo /g
 WORKDIR /griddo
 
 
-FROM rust AS service-build
+FROM rust AS sources
 USER griddo
 COPY --chown=1000:1000 .cargo .cargo
 COPY --chown=1000:1000 Cargo.toml Cargo.lock ./
 COPY --chown=1000:1000 crates crates
 # The server reads the policy of the window, and Cargo wants to see every crate of the workspace.
 COPY --chown=1000:1000 apps/desktop/src-tauri apps/desktop/src-tauri
+
+
+FROM sources AS service-build
 RUN --mount=type=cache,id=griddo-registry,target=/usr/local/cargo/registry,uid=1000,gid=1000,sharing=locked \
     --mount=type=cache,id=griddo-service,target=/griddo/target,uid=1000,gid=1000,sharing=locked \
     cargo build --locked -p griddo-dev-server && \
@@ -36,6 +40,22 @@ USER griddo
 ENV GRIDDO_DEV_ADDRESS=0.0.0.0:4870
 EXPOSE 4870
 CMD ["griddo-dev-server"]
+
+
+FROM sources AS contacts-build
+RUN --mount=type=cache,id=griddo-registry,target=/usr/local/cargo/registry,uid=1000,gid=1000,sharing=locked \
+    --mount=type=cache,id=griddo-service,target=/griddo/target,uid=1000,gid=1000,sharing=locked \
+    cargo build --locked -p griddo-contacts-icloud --example check && \
+    cp target/debug/examples/check /home/griddo/
+
+
+# Talks to a real iCloud account, only to read. Nothing stays in the image or in the container.
+FROM debian:12.15-slim AS contacts
+RUN useradd --create-home --uid 1000 griddo
+COPY --from=rust /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=contacts-build /home/griddo/check /usr/local/bin/griddo-contacts-check
+USER griddo
+ENTRYPOINT ["griddo-contacts-check"]
 
 
 FROM node:24.24.0-bookworm-slim AS interface-packages

@@ -3,3 +3,5 @@
 *.webp binary
 *.ico binary
 *.icns binary
+# A contact card ends its lines like the internet does, and a test compares every byte.
+*.vcf -text

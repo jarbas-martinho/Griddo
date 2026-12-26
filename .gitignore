@@ -22,6 +22,10 @@ test-results/
 !**/tests/fixtures/*.plist
 !apps/desktop/src-tauri/*.plist
 
+# Neither does the address book of anybody
+*.vcf
+!**/tests/fixtures/*.vcf
+
 # Systems and editors
 .DS_Store
 Thumbs.db

@@ -197,7 +197,7 @@ Para ver de uma vez os textos de todos os sistemas, na raiz, depois do `npm ci` 
 node scripts/notices.mjs target/notices.txt
 ```
 
-Se uma biblioteca vem sem o texto da licença e o script não o acha em outro lugar, a montagem para e o erro diz o nome dela.
+Se uma biblioteca vem sem o texto da licença e o script não o acha em outro lugar, a montagem para e o erro diz o nome dela. Nesse caso, guarde o texto no repositório, com os autores que ela cita, e ponha o caminho na lista `kept` do script, como está feito com a `rlibphonenumber`.
 
 **O `.AppImage` leva também bibliotecas do sistema**, como o WebKitGTK e o GTK, tiradas do computador que o monta. Antes de montar os instaladores no Linux, `scripts/system-licenses.mjs` junta as licenças delas, que ficam dentro do arquivo em `/usr/share/doc` e `/usr/share/common-licenses`. Só um Debian ou um Ubuntu sabe dizer de quem é cada biblioteca: em outro sistema, o `.AppImage` sai sem essas licenças e não deve ser distribuído. Este comando, na raiz, confere se falta alguma:
 

@@ -104,8 +104,12 @@ function others() {
   return !target || target.includes('windows') ? [...parts, loader] : parts;
 }
 
+/** The packages that leave out a text which has to say whose it is, and where we keep it. */
+const kept = { rlibphonenumber: 'crates/contacts/LICENSE-LIBPHONENUMBER.txt' };
+
 /** The text of a package that names its license and leaves it out of its folder. */
 function missing({ name, license, repository, authors }, parts) {
+  if (Object.hasOwn(kept, name)) return [read(root, kept[name])];
   if (offersMit(license)) return [mit(authors.join(', ') || `the authors of ${name}`)];
   // The one of a sister package, or of any other when the license does not say who gives it.
   const same = parts.find((other) => other.texts.length > 0 && other.license === license && (other.repository === repository || license === 'MPL-2.0'));

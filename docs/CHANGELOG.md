@@ -6,6 +6,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ### Para quem desenvolve
 
+- **Um site para apresentar o Griddo**, em `site`, em português e inglês, com uma demonstração que se arrasta, o vídeo e os instaladores de cada sistema. Fica no Cloudflare. Os textos, os endereços e a versão dos instaladores ficam em arquivos próprios.
 - **Contatos, o começo.** Duas partes novas, que o programa instalado ainda não usa. `crates/contacts` lê cartões de contato, sugere consertos em telefones e nomes e acha quem pode estar repetido. `crates/contacts-icloud` conversa com uma conta do iCloud.
 - **Gravar contatos.** Só o que a pessoa aprovou é gravado, depois de uma cópia, um contato por vez e nunca por cima do que mudou no iPhone. Depois o Griddo lê de novo e compara. Uma cópia desfaz a mudança. Tudo foi provado contra um servidor que imita o iCloud. O teste `write-test`, no terminal, faz o caminho inteiro em um contato inventado. Uma pessoa o usou no iCloud de verdade: ele gravou e desfez, e a foto e a lista do contato continuaram lá.
 - O `diagnosis` separa os telefones que só não têm o +55 dos que não têm o nono dígito.

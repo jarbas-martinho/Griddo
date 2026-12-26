@@ -1,0 +1,208 @@
+{
+  "title": "Griddo para iPhone",
+  "description": "O Griddo organiza as telas do iPhone pelo computador, com o cabo USB. Mostra todas as telas lado a lado, sugere uma arrumação, acha apps parados e grava só depois do seu sim. Grátis e de código aberto, para Windows, macOS e Linux.",
+  "skip": "Ir para o conteúdo",
+  "languageLink": "English",
+  "nav": {
+    "how": "Como funciona",
+    "tested": "O que foi testado",
+    "code": "Código",
+    "download": "Baixar"
+  },
+  "hero": {
+    "title": "Arrume as telas do iPhone no computador",
+    "lead": "O Griddo mostra todas as telas lado a lado, sugere uma arrumação e grava tudo pelo cabo USB. É grátis e de código aberto.",
+    "download": "Baixar",
+    "downloadFor": "Baixar para {system}",
+    "send": "Mandar para o computador",
+    "video": "Ver o vídeo",
+    "note": "Versão de teste, para Windows, macOS e Linux.",
+    "noteMobile": "O Griddo roda no computador. Mande o link para você e baixe por lá.",
+    "copied": "Link copiado. Cole em um e-mail ou mensagem para você.",
+    "copyFailed": "Copie o endereço desta página: {url}"
+  },
+  "demo": {
+    "label": "Demonstração: organize a tela e grave no iPhone",
+    "screen": "Tela no computador",
+    "hint": "Arraste um app, ou deixe o Griddo organizar.",
+    "hintTouch": "Segure e arraste um app, ou deixe o Griddo organizar.",
+    "organize": "Organizar",
+    "undo": "Desfazer",
+    "write": "Gravar no iPhone",
+    "planned": "Só o desenho mudou. O iPhone continua como estava.",
+    "writing": "Gravando pelo cabo…",
+    "done": "Gravado. O iPhone ficou igual ao desenho.",
+    "moved": "{name}, posição {position} de {total}",
+    "folders": [
+      "Trabalho",
+      "Dinheiro",
+      "Viagem",
+      "Jogos"
+    ]
+  },
+  "video": {
+    "title": "Veja o Griddo em 45 segundos",
+    "label": "Vídeo de demonstração do Griddo, com um iPhone inventado"
+  },
+  "how": {
+    "title": "Do cabo à tela pronta",
+    "steps": [
+      {
+        "title": "Ligue o iPhone no cabo",
+        "text": "O Griddo lê as telas como estão hoje e guarda uma cópia antes de qualquer mudança. Se não gostar do resultado, restaure a cópia.",
+        "shot": null
+      },
+      {
+        "title": "Veja quais apps estão parados",
+        "text": "Uma lista com o tamanho e o último uso de cada app. Você escolhe o que sai. Apps reconhecidos como de banco, senhas, saúde, mensagens e fotos nunca entram na sugestão.",
+        "shot": "clean",
+        "alt": "Tela Limpeza do Griddo: lista de apps parados, com tamanho e último uso, e 6,7 GB a liberar"
+      },
+      {
+        "title": "Arraste, ou peça uma sugestão",
+        "text": "Mova apps entre telas e pastas, com desfazer. Ou escolha um dos três estilos prontos, que funcionam sem IA. Se preferir IA, use a sua própria chave.",
+        "shot": "suggest",
+        "alt": "Tela Telas do Griddo: prévia de uma sugestão com 70 apps em 3 telas, antes eram 5"
+      },
+      {
+        "title": "Confira tudo antes",
+        "text": "Hoje e depois, lado a lado, com a lista do que muda.",
+        "shot": "review",
+        "alt": "Tela Gravar do Griddo: as telas de hoje e as novas, com a lista do que muda"
+      },
+      {
+        "title": "Grave no iPhone",
+        "text": "O desenho novo passa pelo cabo. No fim, o Griddo lê o iPhone de novo e compara com o que você aprovou.",
+        "shot": "write",
+        "alt": "Griddo gravando: apps passam pelo cabo laranja até o iPhone",
+        "cable": true
+      }
+    ]
+  },
+  "safe": {
+    "title": "Nada muda sem o seu sim",
+    "items": [
+      {
+        "title": "Seus dados ficam com você",
+        "text": "O Griddo não tem servidor, não pede conta e não coleta estatísticas. O que ele lê do iPhone fica no seu computador."
+      },
+      {
+        "title": "A IA é opcional",
+        "text": "Ela vem desligada. Quando você usa, os nomes dos apps, a arrumação e os prints que você mandar ler vão para o provedor que você escolheu: Claude, ChatGPT, Gemini, OpenRouter ou outro. Com o Ollama no seu computador, nada sai dele."
+      },
+      {
+        "title": "Remover um app não tem volta",
+        "text": "A cópia guarda as telas, não os apps. Remover um app apaga também os dados dele, por isso o Griddo sempre pede a sua confirmação."
+      }
+    ]
+  },
+  "tested": {
+    "title": "O que já foi testado",
+    "lead": "O Griddo mexe em um aparelho de verdade. Por isso, dizemos até onde cada parte foi provada.",
+    "part": "Parte",
+    "where": "Onde foi testada",
+    "rows": [
+      [
+        "Ler, gravar e restaurar as telas",
+        "Um iPhone real com iOS 27.3, no Windows 11"
+      ],
+      [
+        "O programa no macOS e no Linux",
+        "Só com um iPhone simulado"
+      ],
+      [
+        "Remover apps e o primeiro “Confiar neste computador?”",
+        "Só com um iPhone simulado"
+      ],
+      [
+        "Sugestão e leitura de prints por IA",
+        "ChatGPT, com uma chave real. Os outros provedores, só em simulação"
+      ]
+    ]
+  },
+  "download": {
+    "title": "Baixe e organize o seu",
+    "lead": "Versão {version}, de teste. Grátis.",
+    "choose": "Seu sistema",
+    "backup": {
+      "title": "Faça um backup completo do iPhone",
+      "text": "No iCloud ou no computador. A cópia do Griddo guarda só as telas.",
+      "link": "Como fazer, no site da Apple",
+      "url": "https://support.apple.com/guide/iphone/back-up-iphone-iph3ecf67d29/ios"
+    },
+    "installTitle": "Baixe e instale",
+    "prepareTitle": "Prepare o computador",
+    "systems": {
+      "windows": {
+        "name": "Windows",
+        "prepare": "Instale o app Dispositivos Apple, da Microsoft Store, e abra uma vez.",
+        "prepareLink": "Abrir na Microsoft Store",
+        "prepareUrl": "https://apps.microsoft.com/detail/9np83lwlpz9k?hl=pt-BR&gl=BR",
+        "warning": "O instalador ainda não é assinado, e o Windows avisa que a origem é desconhecida. Para seguir, escolha “Mais informações” e “Executar assim mesmo”."
+      },
+      "macos": {
+        "name": "macOS",
+        "prepare": "Nada a instalar. É preciso o macOS 13.3 ou mais novo.",
+        "warning": "O instalador ainda não é assinado, e o macOS bloqueia a primeira abertura. Para seguir, vá em Ajustes do Sistema, Privacidade e Segurança, e escolha “Abrir Mesmo Assim”."
+      },
+      "linux": {
+        "name": "Linux",
+        "prepare": "O .deb e o .rpm já trazem o que falta. Para o AppImage, instale o usbmuxd.",
+        "warning": "Para computadores x64."
+      }
+    },
+    "files": {
+      "exe": "Baixar para Windows",
+      "msi": "Instalador .msi",
+      "dmgArm": "Baixar para Mac com chip Apple",
+      "dmgIntel": "Mac com Intel",
+      "deb": "Baixar .deb",
+      "rpm": "Baixar .rpm",
+      "appimage": "Baixar AppImage"
+    },
+    "checksums": "Conferir o arquivo (SHA-256)",
+    "release": "Notas da versão"
+  },
+  "faq": {
+    "title": "Perguntas comuns",
+    "items": [
+      [
+        "Preciso de jailbreak ou de um app no iPhone?",
+        "Não. Basta o cabo USB e tocar em “Confiar” no iPhone quando ele perguntar."
+      ],
+      [
+        "Funciona direto no celular?",
+        "Não. O Griddo é um programa de computador, e o iPhone fica ligado nele pelo cabo."
+      ],
+      [
+        "Os widgets continuam no lugar?",
+        "Sim, e você também pode movê-los. Às vezes um widget volta ao ajuste padrão. O Griddo avisa quando isso acontece, e você escolhe o ajuste de novo no iPhone."
+      ],
+      [
+        "E os apps que estão só na Biblioteca de Apps?",
+        "Ao gravar, o iOS devolve esses apps ao fim da última tela. O Griddo mostra antes quais são, menos alguns da própria Apple."
+      ],
+      [
+        "Ele muda o papel de parede ou os ajustes?",
+        "Não. O Griddo mexe na posição dos apps, das pastas e dos widgets que já existem, e remove só os apps que você confirmar."
+      ]
+    ]
+  },
+  "community": {
+    "title": "Feito em código aberto",
+    "text": "Encontrou um problema ou tem uma ideia? Conte em português ou em inglês. Não é preciso saber programar.",
+    "issues": "Contar um problema ou uma ideia",
+    "code": "Ver o código no GitHub",
+    "contributing": "Como contribuir"
+  },
+  "footer": {
+    "by": "Criado por",
+    "license": "Licença MIT",
+    "security": "Segurança e privacidade",
+    "apple": "O Griddo é um projeto independente, sem ligação com a Apple nem aprovação dela. iPhone, iOS e macOS são marcas da Apple Inc. As imagens mostram um iPhone inventado."
+  },
+  "notFound": {
+    "title": "Esta página não existe",
+    "home": "Ir para o site do Griddo"
+  }
+}

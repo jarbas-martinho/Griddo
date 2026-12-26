@@ -28,6 +28,8 @@ As setas mostram o caminho de um pedido, não as dependências entre os crates, 
 | `crates/dev-server` | Oferece o mesmo serviço por HTTP a um navegador | Alcançar um iPhone real | `core`, `service`, `simulator` |
 | `apps/desktop` | Mostra as telas e recebe as escolhas da pessoa | Calcular layouts ou montar dados para o iPhone | `core`, `ai`, `service` (só a janela, `src-tauri`) |
 
+O site, em `site`, só apresenta o Griddo. Não faz parte do programa e não usa nada dele.
+
 O núcleo e a IA usam o `simulator` nos próprios testes. A única entrada e saída do núcleo são os arquivos das cópias (`backup.rs`), e a de `contacts` também (`copies.rs`). As duas partes de contatos ainda não se ligam às outras: o programa instalado não as leva.
 
 ## Contrato com o iPhone

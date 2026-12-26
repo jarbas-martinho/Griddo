@@ -1,0 +1,208 @@
+{
+  "title": "Griddo for iPhone",
+  "description": "Griddo organizes your iPhone Home Screen from your computer, over the USB cable. See every screen side by side, get a suggested layout, find idle apps, and apply it only after you say yes. Free and open source, for Windows, macOS and Linux.",
+  "skip": "Skip to content",
+  "languageLink": "Português",
+  "nav": {
+    "how": "How it works",
+    "tested": "What is tested",
+    "code": "Code",
+    "download": "Download"
+  },
+  "hero": {
+    "title": "Tidy your iPhone screens on your computer",
+    "lead": "Griddo shows every screen side by side, suggests a layout and sends it all through the USB cable. It is free and open source.",
+    "download": "Download",
+    "downloadFor": "Download for {system}",
+    "send": "Send to your computer",
+    "video": "Watch the video",
+    "note": "Test version, for Windows, macOS and Linux.",
+    "noteMobile": "Griddo runs on a computer. Send yourself the link and download it there.",
+    "copied": "Link copied. Paste it in an email or message to yourself.",
+    "copyFailed": "Copy this page’s address: {url}"
+  },
+  "demo": {
+    "label": "Demo: organize the screen and apply it to the iPhone",
+    "screen": "Screen on the computer",
+    "hint": "Drag an app, or let Griddo organize.",
+    "hintTouch": "Hold and drag an app, or let Griddo organize.",
+    "organize": "Organize",
+    "undo": "Undo",
+    "write": "Apply to iPhone",
+    "planned": "Only the plan changed. The iPhone is still as it was.",
+    "writing": "Sending through the cable…",
+    "done": "Applied. The iPhone now matches the plan.",
+    "moved": "{name}, position {position} of {total}",
+    "folders": [
+      "Work",
+      "Money",
+      "Travel",
+      "Games"
+    ]
+  },
+  "video": {
+    "title": "See Griddo in 45 seconds",
+    "label": "Griddo demo video, with a made-up iPhone"
+  },
+  "how": {
+    "title": "From the cable to a tidy screen",
+    "steps": [
+      {
+        "title": "Plug in your iPhone",
+        "text": "Griddo reads your screens as they are today and saves a snapshot before any change. If you don’t like the result, restore the snapshot.",
+        "shot": null
+      },
+      {
+        "title": "See which apps sit idle",
+        "text": "A list with the size and last use of each app. You choose what goes. Apps recognized as banking, passwords, health, messages or photos are never suggested.",
+        "shot": "clean",
+        "alt": "Griddo’s Clean up screen: a list of idle apps with size and last use, and the space to free up"
+      },
+      {
+        "title": "Drag, or ask for a suggestion",
+        "text": "Move apps between screens and folders, with undo. Or pick one of three ready-made styles that work without AI. If you prefer AI, use your own key.",
+        "shot": "suggest",
+        "alt": "Griddo’s Screens step: preview of a suggestion with 70 apps on 3 screens, down from 5"
+      },
+      {
+        "title": "Review everything first",
+        "text": "Today and after, side by side, with a list of what changes.",
+        "shot": "review",
+        "alt": "Griddo’s Apply step: today’s screens and the new ones, with the list of changes"
+      },
+      {
+        "title": "Apply it to the iPhone",
+        "text": "The new layout goes through the cable. At the end, Griddo reads the iPhone again and compares it with what you approved.",
+        "shot": "write",
+        "alt": "Griddo applying: apps travel along the orange cable to the iPhone",
+        "cable": true
+      }
+    ]
+  },
+  "safe": {
+    "title": "Nothing changes without your yes",
+    "items": [
+      {
+        "title": "Your data stays with you",
+        "text": "Griddo has no server, asks for no account and collects no statistics. What it reads from the iPhone stays on your computer."
+      },
+      {
+        "title": "AI is optional",
+        "text": "It is off by default. When you use it, app names, your layout and the screenshots you ask it to read go to the provider you chose: Claude, ChatGPT, Gemini, OpenRouter or another. With Ollama on your computer, nothing leaves it."
+      },
+      {
+        "title": "Removing an app can’t be undone",
+        "text": "The snapshot keeps your screens, not your apps. Removing an app also erases its data, so Griddo always asks you to confirm."
+      }
+    ]
+  },
+  "tested": {
+    "title": "What is tested",
+    "lead": "Griddo changes a real device, so we say exactly how far each part has been proven.",
+    "part": "Part",
+    "where": "Where it was tested",
+    "rows": [
+      [
+        "Read, apply and restore the screens",
+        "A real iPhone with iOS 27.3, on Windows 11"
+      ],
+      [
+        "The app on macOS and Linux",
+        "Simulated iPhone only"
+      ],
+      [
+        "Removing apps and the first “Trust This Computer?”",
+        "Simulated iPhone only"
+      ],
+      [
+        "AI suggestions and screenshot reading",
+        "ChatGPT, with a real key. The other providers, only in simulation"
+      ]
+    ]
+  },
+  "download": {
+    "title": "Download it and tidy yours",
+    "lead": "Version {version}, a test version. Free.",
+    "choose": "Your system",
+    "backup": {
+      "title": "Make a full backup of your iPhone",
+      "text": "In iCloud or on the computer. Griddo’s snapshot keeps only the screens.",
+      "link": "How to do it, on Apple’s site",
+      "url": "https://support.apple.com/guide/iphone/back-up-iphone-iph3ecf67d29/ios"
+    },
+    "installTitle": "Download and install",
+    "prepareTitle": "Prepare the computer",
+    "systems": {
+      "windows": {
+        "name": "Windows",
+        "prepare": "Install the Apple Devices app from the Microsoft Store and open it once.",
+        "prepareLink": "Open in Microsoft Store",
+        "prepareUrl": "https://apps.microsoft.com/detail/9np83lwlpz9k",
+        "warning": "The installer is not signed yet, so Windows says the publisher is unknown. To continue, choose “More info” and “Run anyway”."
+      },
+      "macos": {
+        "name": "macOS",
+        "prepare": "Nothing to install. You need macOS 13.3 or newer.",
+        "warning": "The installer is not signed yet, so macOS blocks the first launch. To continue, go to System Settings, Privacy & Security, and choose “Open Anyway”."
+      },
+      "linux": {
+        "name": "Linux",
+        "prepare": "The .deb and .rpm bring what is needed. For the AppImage, install usbmuxd.",
+        "warning": "For x64 computers."
+      }
+    },
+    "files": {
+      "exe": "Download for Windows",
+      "msi": ".msi installer",
+      "dmgArm": "Download for Mac with Apple chip",
+      "dmgIntel": "Mac with Intel",
+      "deb": "Download .deb",
+      "rpm": "Download .rpm",
+      "appimage": "Download AppImage"
+    },
+    "checksums": "Check the file (SHA-256)",
+    "release": "Release notes"
+  },
+  "faq": {
+    "title": "Common questions",
+    "items": [
+      [
+        "Do I need a jailbreak or an app on the iPhone?",
+        "No. You only need the USB cable, and to tap “Trust” on the iPhone when it asks."
+      ],
+      [
+        "Does it work on the phone itself?",
+        "No. Griddo is a computer program, and the iPhone stays connected to it by cable."
+      ],
+      [
+        "Do widgets stay in place?",
+        "Yes, and you can move them too. Sometimes a widget goes back to its default setting. Griddo tells you when that happens, and you pick the setting again on the iPhone."
+      ],
+      [
+        "What about apps that are only in the App Library?",
+        "When a layout is applied, iOS puts them back at the end of the last screen. Griddo shows you which ones first, except for some of Apple’s own."
+      ],
+      [
+        "Does it change the wallpaper or settings?",
+        "No. Griddo changes the position of apps, folders and existing widgets, and removes only the apps you confirm."
+      ]
+    ]
+  },
+  "community": {
+    "title": "Built in the open",
+    "text": "Found a problem or have an idea? Tell us in English or Portuguese. You don’t need to know how to code.",
+    "issues": "Report a problem or an idea",
+    "code": "See the code on GitHub",
+    "contributing": "How to contribute"
+  },
+  "footer": {
+    "by": "Created by",
+    "license": "MIT license",
+    "security": "Security and privacy",
+    "apple": "Griddo is an independent project, not affiliated with or endorsed by Apple. iPhone, iOS and macOS are trademarks of Apple Inc. The images show a made-up iPhone."
+  },
+  "notFound": {
+    "title": "This page does not exist",
+    "home": "Go to the Griddo site"
+  }
+}

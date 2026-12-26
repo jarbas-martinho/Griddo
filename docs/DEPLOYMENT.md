@@ -264,12 +264,14 @@ git push origin v0.2.0
 8. Baixe os instaladores do rascunho e abra cada um no sistema dele.
 9. Revise o texto e publique o rascunho. Até aí, ninguém de fora o vê. Marque-o como a versão mais recente ("latest"): marcada como "pre-release", a 0.1.0 não apareceu na página principal do repositório. Enquanto o [planejamento](ROADMAP.md) tiver pendências, o texto diz que é uma versão de teste e o que falta provar.
 
+10. Mude `release.version`, em `site/config.json`, e publique o [site](#site), que aponta para os instaladores dessa versão.
+
 ### Versões que mudam juntas
 
 | O que | Onde |
 |---|---|
 | Rust | `Dockerfile` e `.github/actions/rust/action.yml`. A mínima é `rust-version`, em `Cargo.toml` |
-| Node | `Dockerfile`, `ci.yml`, `installers.yml` e `audit.yml` |
+| Node | `Dockerfile`, `site/Dockerfile`, `ci.yml`, `installers.yml` e `audit.yml` |
 | Playwright | A imagem no `Dockerfile` e `@playwright/test`, em `apps/desktop/package.json`. Cada versão só conhece os próprios navegadores |
 | Tauri | `tauri`, em `apps/desktop/src-tauri/Cargo.toml`, e `@tauri-apps/api` e `@tauri-apps/cli`, em `apps/desktop/package.json` |
 
@@ -282,3 +284,31 @@ A assinatura entra no passo "Build the installers", de `installers.yml`. Os segr
 | macOS, assinar | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` e `APPLE_SIGNING_IDENTITY` |
 | macOS, autenticar na Apple | `APPLE_ID`, `APPLE_PASSWORD` e `APPLE_TEAM_ID` |
 | Windows | `bundle.windows.signCommand`, em `tauri.conf.json`, e o que esse comando pedir |
+
+## Site
+
+O site que apresenta o Griddo fica em `site`, separado do programa. `node build.mjs` monta em `dist` uma página para cada idioma, sem nenhuma biblioteca. O Cloudflare serve esses arquivos.
+
+| O que mudar | Onde |
+|---|---|
+| Textos | `site/texts`, um arquivo por idioma, com as mesmas chaves |
+| Versão e nomes dos instaladores, endereços, idiomas | `site/config.json` |
+| Apps da demonstração | `site/apps.json` |
+| Nome no Cloudflare e regras de entrega | `site/wrangler.jsonc` e `site/src/_headers` |
+
+Duas variáveis valem mais que `config.json` durante a montagem: `GRIDDO_VERSION`, a versão dos instaladores, e `SITE_URL`, o endereço do site. Sem o endereço, a página funciona, mas não mostra imagem quando alguém a compartilha.
+
+Para ver o site como o Cloudflare o entrega, em http://127.0.0.1:8787:
+
+```sh
+docker compose up --build site
+```
+
+Para conferir e publicar, em `site`, depois de `npm ci`:
+
+```sh
+npm test
+npm run deploy      # monta e publica. Na primeira vez, o navegador pede para entrar na conta do Cloudflare
+```
+
+Os arquivos são gratuitos e sem limite de acessos no plano grátis. Só os vídeos passam por código (`site/worker.js`), porque o Safari pede um vídeo em pedaços e o Cloudflare entrega um arquivo comum sempre inteiro. Esses pedidos contam no limite do plano grátis, de 100 mil por dia na conta inteira. Acima dele, o vídeo para até o dia seguinte, e o resto do site continua.

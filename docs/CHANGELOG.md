@@ -6,7 +6,9 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ### Para quem desenvolve
 
-- **Contatos, o começo.** Duas partes novas, que o programa instalado ainda não usa. `crates/contacts` lê cartões de contato, sugere consertos em telefones e nomes e acha quem pode estar repetido. `crates/contacts-icloud` lê os contatos de uma conta do iCloud e não tem como mudar nada nela.
+- **Contatos, o começo.** Duas partes novas, que o programa instalado ainda não usa. `crates/contacts` lê cartões de contato, sugere consertos em telefones e nomes e acha quem pode estar repetido. `crates/contacts-icloud` conversa com uma conta do iCloud.
+- **Gravar contatos, sem uma conta de verdade ainda.** Só o que a pessoa aprovou é gravado, depois de uma cópia, um contato por vez e nunca por cima do que mudou no iPhone. Depois o Griddo lê de novo e compara. Uma cópia desfaz a mudança. Tudo foi provado contra um servidor que imita o iCloud. O teste `write-test`, no terminal, faz o caminho inteiro em um contato inventado, para uma conta de testes.
+- O `diagnosis` separa os telefones que só não têm o +55 dos que não têm o nono dígito.
 - Um teste de conexão com o iCloud, no terminal, que só mostra quantidades: `docker compose run --rm --build contacts`. Uma pessoa o usou com a própria conta: ele conectou, contou e leu os cartões, sem encontrar um que não entendesse.
 
 ## [0.1.0] - 2026-12-25

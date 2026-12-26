@@ -1,17 +1,21 @@
-//! Finds the address books of an account, counts the cards and reads them.
+//! Finds the address books of an account, counts the cards, reads them and writes the approved
+//! ones.
 
 use std::{collections::HashMap, fmt, time::Duration};
 
-use griddo_contacts::Card;
+use async_trait::async_trait;
+use griddo_contacts::{
+    AccountError, ApprovedCard, Card, CardId, ContactAccount, Contents, StoredCard,
+};
 use reqwest::{
-    Client, Method, StatusCode,
-    header::{CONTENT_TYPE, RETRY_AFTER},
+    Client, Method, RequestBuilder, Response, StatusCode,
+    header::{CONTENT_TYPE, IF_MATCH, RETRY_AFTER},
     redirect::Policy,
 };
 use url::Url;
 
 use crate::{
-    ICloudError, Login, Server,
+    Login, Server,
     answer::{Entry, escaped, read},
 };
 
@@ -43,30 +47,6 @@ impl Default for Options {
     }
 }
 
-/// A card as the account keeps it.
-#[derive(Clone, PartialEq, Eq)]
-pub struct StoredCard {
-    /// Where it is in the account.
-    pub link: Url,
-    /// Changes with the card. It is how to know later that nobody changed it in the meantime.
-    pub version: String,
-    pub card: Card,
-}
-
-impl fmt::Debug for StoredCard {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "StoredCard({:?})", self.card)
-    }
-}
-
-/// What came out of an account.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Contents {
-    pub cards: Vec<StoredCard>,
-    /// Cards that Griddo does not understand. They are only counted.
-    pub unreadable: usize,
-}
-
 /// The contacts of an account that let us in.
 pub struct AddressBook {
     client: Client,
@@ -85,7 +65,11 @@ impl fmt::Debug for AddressBook {
 
 impl AddressBook {
     /// Enters the account and finds where the contacts are.
-    pub async fn open(server: Server, login: Login, options: Options) -> Result<Self, ICloudError> {
+    pub async fn open(
+        server: Server,
+        login: Login,
+        options: Options,
+    ) -> Result<Self, AccountError> {
         // A redirect could take the password to a place that nobody chose.
         let mut client = Client::builder()
             .connect_timeout(options.timeout)
@@ -95,7 +79,7 @@ impl AddressBook {
             client = client.no_proxy();
         }
         let mut book = Self {
-            client: client.build().map_err(|_| ICloudError::Unreachable)?,
+            client: client.build().map_err(|_| AccountError::Unreachable)?,
             server,
             login,
             batch: options.batch.max(1),
@@ -110,13 +94,13 @@ impl AddressBook {
         let books = books.map(|entry| book.server.follow(&home, &entry.link));
         book.books = books.collect::<Result<_, _>>()?;
         if book.books.is_empty() {
-            return Err(ICloudError::NoAddressBook);
+            return Err(AccountError::NoAddressBook);
         }
         Ok(book)
     }
 
     /// How many cards there are, with the lists, without reading any of them.
-    pub async fn count(&self) -> Result<usize, ICloudError> {
+    pub async fn count(&self) -> Result<usize, AccountError> {
         let mut count = 0;
         for book in &self.books {
             count += self.cards_in(book).await?.len();
@@ -124,16 +108,26 @@ impl AddressBook {
         Ok(count)
     }
 
-    /// Reads every card. A card that is deleted in the meantime is not in the answer.
-    pub async fn read(&self) -> Result<Contents, ICloudError> {
-        let mut contents = Contents::default();
-        for book in &self.books {
-            let links = self.cards_in(book).await?;
-            for links in links.chunks(self.batch) {
-                self.read_batch(book, links, &mut contents).await?;
-            }
+    async fn read_cards(
+        &self,
+        book: &Url,
+        links: &[Url],
+        contents: &mut Contents,
+    ) -> Result<(), AccountError> {
+        for links in links.chunks(self.batch) {
+            self.read_batch(book, links, contents).await?;
         }
-        Ok(contents)
+        Ok(())
+    }
+
+    /// The address of a card, if it is one of this account.
+    fn link_of(&self, id: &CardId) -> Result<(usize, Url), AccountError> {
+        let link = self.server.follow(self.server.address(), id.as_str())?;
+        let is_in = |book: &Url| {
+            link.origin() == book.origin() && link.path().starts_with(book.path()) && link != *book
+        };
+        let book = self.books.iter().position(is_in);
+        Ok((book.ok_or(AccountError::StrangeAddress)?, link))
     }
 
     async fn read_batch(
@@ -141,7 +135,7 @@ impl AddressBook {
         book: &Url,
         links: &[Url],
         contents: &mut Contents,
-    ) -> Result<(), ICloudError> {
+    ) -> Result<(), AccountError> {
         let list: String = links
             .iter()
             .map(|link| format!("<D:href>{}</D:href>", escaped(link.path())))
@@ -156,16 +150,16 @@ impl AddressBook {
         }
         for link in links {
             // Silence is not the same as saying that the card is gone.
-            let entry = answers.remove(link).ok_or(ICloudError::Incomplete)?;
+            let entry = answers.remove(link).ok_or(AccountError::Incomplete)?;
             if entry.status == Some(404) {
                 continue;
             }
             let (Some(version), Some(text)) = (entry.version, entry.card) else {
-                return Err(ICloudError::Incomplete);
+                return Err(AccountError::Incomplete);
             };
             match Card::read(&text) {
                 Ok(card) => contents.cards.push(StoredCard {
-                    link: link.clone(),
+                    id: CardId::new(link.as_str()),
                     version,
                     card,
                 }),
@@ -175,7 +169,7 @@ impl AddressBook {
         Ok(())
     }
 
-    async fn cards_in(&self, book: &Url) -> Result<Vec<Url>, ICloudError> {
+    async fn cards_in(&self, book: &Url) -> Result<Vec<Url>, AccountError> {
         let entries = self.list(book).await?;
         let cards = entries.into_iter().filter(|entry| !entry.is_collection);
         let mut links: Vec<Url> = cards
@@ -188,11 +182,11 @@ impl AddressBook {
         Ok(links)
     }
 
-    async fn list(&self, place: &Url) -> Result<Vec<Entry>, ICloudError> {
+    async fn list(&self, place: &Url) -> Result<Vec<Entry>, AccountError> {
         let entries = self.ask("PROPFIND", place, "1", LIST.to_owned()).await?;
         // RFC 6352 and RFC 5323: this is how a server says that there was more.
         if entries.iter().any(|entry| entry.status == Some(507)) {
-            return Err(ICloudError::Incomplete);
+            return Err(AccountError::Incomplete);
         }
         Ok(entries)
     }
@@ -202,11 +196,11 @@ impl AddressBook {
         place: &Url,
         body: &str,
         link: impl Fn(Entry) -> Option<String>,
-    ) -> Result<Url, ICloudError> {
+    ) -> Result<Url, AccountError> {
         let entries = self.ask("PROPFIND", place, "0", body.to_owned()).await?;
         let link = entries.into_iter().find_map(link);
         self.server
-            .follow(place, &link.ok_or(ICloudError::NoAddressBook)?)
+            .follow(place, &link.ok_or(AccountError::NoAddressBook)?)
     }
 
     async fn ask(
@@ -215,36 +209,107 @@ impl AddressBook {
         place: &Url,
         depth: &str,
         body: String,
-    ) -> Result<Vec<Entry>, ICloudError> {
-        let method = Method::from_bytes(method.as_bytes()).map_err(|_| ICloudError::BadAnswer)?;
+    ) -> Result<Vec<Entry>, AccountError> {
+        let method = Method::from_bytes(method.as_bytes()).map_err(|_| AccountError::BadAnswer)?;
         let request = self
-            .client
-            .request(method, place.clone())
-            .basic_auth(&self.login.email, Some(self.login.password.reveal()))
+            .request(method, place)
             .header("Depth", depth)
             .header(CONTENT_TYPE, "application/xml; charset=utf-8")
             .body(body);
         let answer = request.send().await.map_err(|error| error_of(&error))?;
         match answer.status() {
             StatusCode::MULTI_STATUS => {}
-            StatusCode::UNAUTHORIZED => return Err(ICloudError::WrongPassword),
-            StatusCode::FORBIDDEN => return Err(ICloudError::NotAllowed),
-            StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE => {
-                let wait = answer.headers().get(RETRY_AFTER);
-                let seconds = wait.and_then(|wait| wait.to_str().ok()?.trim().parse().ok());
-                return Err(ICloudError::Busy(seconds.map(Duration::from_secs)));
-            }
-            StatusCode::INSUFFICIENT_STORAGE => return Err(ICloudError::Incomplete),
-            status => return Err(ICloudError::Failed(status.as_u16())),
+            StatusCode::INSUFFICIENT_STORAGE => return Err(AccountError::Incomplete),
+            _ => return Err(refusal(&answer)),
         }
         read(&answer.text().await.map_err(|error| error_of(&error))?)
     }
+
+    fn request(&self, method: Method, place: &Url) -> RequestBuilder {
+        let password = Some(self.login.password.reveal());
+        let request = self.client.request(method, place.clone());
+        request.basic_auth(&self.login.email, password)
+    }
 }
 
-fn error_of(error: &reqwest::Error) -> ICloudError {
+#[async_trait]
+impl ContactAccount for AddressBook {
+    fn owner(&self) -> &str {
+        &self.login.email
+    }
+
+    /// A card that is deleted in the meantime is not in the answer.
+    async fn read(&self) -> Result<Contents, AccountError> {
+        let mut contents = Contents::default();
+        for book in &self.books {
+            let links = self.cards_in(book).await?;
+            self.read_cards(book, &links, &mut contents).await?;
+        }
+        Ok(contents)
+    }
+
+    async fn read_some(&self, ids: &[CardId]) -> Result<Contents, AccountError> {
+        let mut links = vec![Vec::new(); self.books.len()];
+        for id in ids {
+            let (book, link) = self.link_of(id)?;
+            links[book].push(link);
+        }
+        let mut contents = Contents::default();
+        for (book, links) in self.books.iter().zip(links) {
+            self.read_cards(book, &links, &mut contents).await?;
+        }
+        Ok(contents)
+    }
+
+    async fn write_card(&self, card: ApprovedCard) -> Result<(), AccountError> {
+        let (_, link) = self.link_of(card.id())?;
+        // A weak version, or none, would let the card go over what changed in the meantime.
+        if !card.version().starts_with('"') {
+            return Err(AccountError::NoVersion);
+        }
+        let request = self
+            .request(Method::PUT, &link)
+            // Only over the version that the person saw, and never as a new card.
+            .header(IF_MATCH, card.version())
+            .header(CONTENT_TYPE, "text/vcard; charset=utf-8")
+            .body(card.text().to_owned());
+        let answer = request.send().await.map_err(|error| error_of(&error))?;
+        match answer.status() {
+            StatusCode::OK | StatusCode::CREATED | StatusCode::NO_CONTENT => Ok(()),
+            StatusCode::PRECONDITION_FAILED | StatusCode::NOT_FOUND | StatusCode::GONE => {
+                Err(AccountError::Changed)
+            }
+            StatusCode::INSUFFICIENT_STORAGE => Err(AccountError::Full),
+            StatusCode::BAD_REQUEST
+            | StatusCode::CONFLICT
+            | StatusCode::PAYLOAD_TOO_LARGE
+            | StatusCode::UNSUPPORTED_MEDIA_TYPE
+            | StatusCode::UNPROCESSABLE_ENTITY => {
+                Err(AccountError::Refused(answer.status().as_u16()))
+            }
+            _ => Err(refusal(&answer)),
+        }
+    }
+}
+
+/// What the answers that are the same for every request mean.
+fn refusal(answer: &Response) -> AccountError {
+    match answer.status() {
+        StatusCode::UNAUTHORIZED => AccountError::WrongPassword,
+        StatusCode::FORBIDDEN => AccountError::NotAllowed,
+        StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE => {
+            let wait = answer.headers().get(RETRY_AFTER);
+            let seconds = wait.and_then(|wait| wait.to_str().ok()?.trim().parse().ok());
+            AccountError::Busy(seconds.map(Duration::from_secs))
+        }
+        status => AccountError::Failed(status.as_u16()),
+    }
+}
+
+fn error_of(error: &reqwest::Error) -> AccountError {
     if error.is_timeout() {
-        ICloudError::TimedOut
+        AccountError::TimedOut
     } else {
-        ICloudError::Unreachable
+        AccountError::Unreachable
     }
 }

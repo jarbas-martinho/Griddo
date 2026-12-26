@@ -22,13 +22,13 @@ As setas mostram o caminho de um pedido, não as dependências entre os crates, 
 | `crates/device` | Leva dados pelo cabo | Decidir o que pode ser gravado ou removido | `core` |
 | `crates/simulator` | Imita um iPhone em memória | Ter opinião sobre a organização das telas | `core` |
 | `crates/ai` | Conversa com os provedores de IA | Gravar, remover ou mudar o desenho | `core` |
-| `crates/contacts` | Lê cartões de contato e sugere consertos | Falar com a rede ou mudar um cartão sem uma sugestão aceita | nenhum outro crate do projeto |
-| `crates/contacts-icloud` | Lê os contatos de uma conta do iCloud | Gravar na conta ou mandar a senha a outro lugar | `contacts` |
+| `crates/contacts` | Lê cartões de contato, sugere consertos e tem todas as regras para gravá-los | Falar com a rede ou mudar um cartão sem o sim da pessoa | nenhum outro crate do projeto |
+| `crates/contacts-icloud` | Leva cartões de uma conta do iCloud e para ela | Decidir o que pode ser gravado, criar ou apagar um contato, mandar a senha a outro lugar | `contacts` |
 | `crates/service` | Responde aos pedidos da interface e guarda o iPhone aberto | Gravar ou remover sem a aprovação do núcleo | `core`, `ai`, `device`, `simulator` |
 | `crates/dev-server` | Oferece o mesmo serviço por HTTP a um navegador | Alcançar um iPhone real | `core`, `service`, `simulator` |
 | `apps/desktop` | Mostra as telas e recebe as escolhas da pessoa | Calcular layouts ou montar dados para o iPhone | `core`, `ai`, `service` (só a janela, `src-tauri`) |
 
-O núcleo e a IA usam o `simulator` nos próprios testes. A única entrada e saída do núcleo são os arquivos das cópias (`backup.rs`). As duas partes de contatos ainda não se ligam às outras: o programa instalado não as leva.
+O núcleo e a IA usam o `simulator` nos próprios testes. A única entrada e saída do núcleo são os arquivos das cópias (`backup.rs`), e a de `contacts` também (`copies.rs`). As duas partes de contatos ainda não se ligam às outras: o programa instalado não as leva.
 
 ## Contrato com o iPhone
 
@@ -179,7 +179,28 @@ O que é enviado, os provedores e as chaves estão em [INTEGRATIONS.md](INTEGRAT
 - **Repetidos são só apontados.** `repeated()` junta quem tem em comum um telefone, um e-mail ou o nome, e diz qual deles. Nada é unido nem apagado.
 - **`Diagnosis` são só números.** É o que se pode mostrar ou contar a alguém sem expor ninguém.
 
-`crates/contacts-icloud` busca os cartões. Como é a conversa está em [INTEGRATIONS.md](INTEGRATIONS.md#contatos-do-icloud).
+### Gravar um contato
+
+O caminho repete o das telas. O trait `ContactAccount` (`account.rs`) é o contrato com uma conta: ler, ler alguns e gravar um cartão. Não há pedido para criar nem para apagar. `crates/contacts-icloud` o implementa, e como é a conversa está em [INTEGRATIONS.md](INTEGRATIONS.md#contatos-do-icloud).
+
+1. **Plano.** `ChangePlan::new()` aplica as sugestões aceitas em cópias dos cartões. Ele recusa uma lista, um cartão sem identidade (`UID`), que não teria como voltar, e qualquer linha que mude além das aceitas.
+2. **Revisão.** Cada `Change` diz o antes e o depois. `approve()` exige o `fingerprint` do plano que a pessoa viu e devolve `ApprovedChanges`, a única coisa que `write()` aceita.
+3. **Conferência e cópia.** `write()` lê os cartões de novo e deixa de fora os que mudaram ou sumiram. Os outros vão para um arquivo (`copies.rs`, com o formato em [DATA_DICTIONARY.md](DATA_DICTIONARY.md#cópia-dos-contatos)). Sem a cópia, nada é gravado.
+4. **Gravação.** Um cartão por vez, uma vez só, e só por cima da versão que a pessoa viu. Uma recusa que fala de um cartão não para os outros. Qualquer outro problema para tudo.
+5. **Leitura.** Os cartões são lidos de novo, com a paciência de `Patience`, porque a conta pode demorar a mostrar. Quem decide o resultado é o que a conta mostra, não o que ela respondeu.
+
+| Resultado (`Fate`) | O que quer dizer |
+|---|---|
+| `Changed` | A conta mostra o que foi aprovado |
+| `Adjusted` | Gravou, e a conta guardou algo diferente, que vem junto |
+| `Unchanged` | A conta recusou, e o cartão está como antes |
+| `Overtaken` | O cartão mudou em outro lugar, e o Griddo não gravou por cima |
+| `Gone` | O cartão não está mais na conta |
+| `NotTried` | O trabalho parou antes da vez dele |
+| `Unknown` | Não dá para saber. O Griddo não tenta de novo |
+
+- **Comparar é pelo que o cartão diz.** Uma conta pode escrever o cartão de outro jeito: outra ordem, outras dobras, outra data. `compare.rs` ignora isso e aponta o que uma pessoa notaria, como uma foto que sumiu.
+- **Desfazer é outro plano.** `ChangePlan::restore()` parte de uma cópia e segue o mesmo caminho, com revisão e com uma cópia nova. Um contato apagado não é criado de novo: o plano diz quantos são.
 
 ## Serviço
 
@@ -243,6 +264,8 @@ As cores têm significado:
 | Sem cálculo de layout em TypeScript | O que se vê é o que se grava | Cada passo do arrasto pergunta ao Rust |
 | Tipos do TypeScript gerados do Rust | Uma mudança incompatível aparece ao compilar a interface | É preciso refazer `src/bindings` |
 | CSS comum, com tokens | Nenhuma biblioteca de estilos para manter | Os nomes das classes valem para a interface inteira |
-| Contatos em partes separadas, sem nada que grave | A leitura pode ser provada em uma conta de verdade antes de existir um jeito de estragá-la | Gravar vai pedir código novo |
+| Contatos em partes separadas do programa | A leitura e a gravação são provadas em contas de teste antes de chegar a alguém | O programa ainda não leva o que já está pronto |
+| Só `contacts` cria `ApprovedCard` | O compilador impede que a conversa com a conta grave o que não foi aprovado | Quem implementa o contrato precisa de `test-support` nos testes |
+| Gravar só por cima da versão vista (`If-Match`) | O que a pessoa mudou no iPhone nesse meio tempo não se perde | Um contato que mudou pede outra revisão |
 | Um leitor de vCard próprio, que guarda as linhas | As bibliotecas montam o cartão de novo e mudam linhas em que ninguém mexeu | O formato é cuidado aqui |
 | `idevice` com versão exata, presa em `crates/device` | A API dela ainda muda | Atualizar é um trabalho manual |

@@ -120,7 +120,7 @@ Depois, rode `scripts/check-bindings.sh`, que gera de novo os tipos da interface
 
 ## Contatos do iCloud
 
-**O programa instalado ainda não usa esta parte.** Ela existe em `crates/contacts-icloud` e no [teste de conexão](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Os cinco passos abaixo já funcionaram com uma conta de verdade. As falhas só foram provadas contra um servidor que imita o iCloud.
+**O programa instalado ainda não usa esta parte.** Ela existe em `crates/contacts-icloud` e no [teste de conexão](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Os cinco primeiros passos abaixo já funcionaram com uma conta de verdade. A gravação e as falhas só foram provadas contra um servidor que imita o iCloud.
 
 O iCloud oferece os contatos por CardDAV (RFC 6352). A pessoa entra com o e-mail da conta Apple e uma senha específica de app, que ela cria em [account.apple.com](https://account.apple.com) e pode cancelar quando quiser. A conta precisa da autenticação de dois fatores.
 
@@ -131,8 +131,11 @@ O iCloud oferece os contatos por CardDAV (RFC 6352). A pessoa entra com o e-mail
 | 3 | `PROPFIND` nesse lugar | Quais são as agendas |
 | 4 | `PROPFIND` em cada agenda | O endereço e a versão de cada cartão, sem o conteúdo. É o que basta para contar |
 | 5 | `REPORT` em cada agenda | Os cartões, 50 por vez |
+| 6 | `PUT` no endereço de um cartão, com `If-Match` | Nada: é o que grava um cartão aprovado |
 
-- **Só lê.** Esses dois pedidos são os únicos que existem no código, e nenhum muda a conta.
+- **Só `PUT` muda a conta**, e só leva um `ApprovedCard`, que nasce depois da revisão e da cópia. As regras estão em [ARCHITECTURE.md](ARCHITECTURE.md#gravar-um-contato).
+- **Nunca por cima do que mudou.** O `If-Match` diz qual versão a pessoa viu. Se o cartão já é outro, a Apple recusa. Uma versão que não serve para essa comparação é recusada antes de sair.
+- **Nunca cria nem apaga.** Com `If-Match`, um `PUT` em um endereço vazio falha. Não há `DELETE` no código.
 - **A senha só vai para a Apple.** Os endereços vêm nas respostas do servidor, e o Griddo só segue os que são `https` e de `icloud.com`. Redirecionamentos não são seguidos.
 - **A senha principal da conta não sai do computador.** O que não tem o formato de uma senha de app é recusado antes de qualquer pedido.
 - **Uma parte nunca passa pelo todo.** Se o servidor corta a lista ou não responde sobre um cartão que listou, a leitura falha.
@@ -140,17 +143,23 @@ O iCloud oferece os contatos por CardDAV (RFC 6352). A pessoa entra com o e-mail
 
 | Código | Quando aparece |
 |---|---|
-| `icloud.wrongPassword` | 401 |
-| `icloud.notAllowed` | 403 |
-| `icloud.busy` | 429 ou 503 |
-| `icloud.timedOut` | Fim da espera |
-| `icloud.unreachable` | Não houve conexão |
-| `icloud.strangeAddress` | O servidor apontou para um endereço que não é dele |
-| `icloud.badAddress` | O endereço escolhido não é válido ou não usa `https` |
-| `icloud.noAddressBook` | A conta não mostrou uma agenda |
-| `icloud.incomplete` | 507, ou uma resposta sem tudo o que foi pedido |
-| `icloud.badAnswer` | A resposta não é a do protocolo |
-| `icloud.failed` | Qualquer outro número |
+| `account.wrongPassword` | 401 |
+| `account.notAllowed` | 403 |
+| `account.busy` | 429 ou 503 |
+| `account.timedOut` | Fim da espera |
+| `account.unreachable` | Não houve conexão |
+| `account.strangeAddress` | O servidor apontou para um endereço que não é dele |
+| `account.badAddress` | O endereço escolhido não é válido ou não usa `https` |
+| `account.noAddressBook` | A conta não mostrou uma agenda |
+| `account.incomplete` | 507 ao ler, ou uma resposta sem tudo o que foi pedido |
+| `account.badAnswer` | A resposta não é a do protocolo |
+| `account.changed` | 404, 410 ou 412 ao gravar: o cartão não é mais o que foi aprovado |
+| `account.noVersion` | A conta não diz com certeza qual versão do cartão ela tem |
+| `account.refused` | 400, 409, 413, 415 ou 422 ao gravar: a conta não aceita este cartão |
+| `account.full` | 507 ao gravar |
+| `account.failed` | Qualquer outro número |
+
+O que ainda não se sabe do iCloud de verdade: se ele muda o cartão ao guardar, o que faz com a foto e quanto demora a mostrar a mudança. O [teste de gravação](DEPLOYMENT.md#testar-a-gravação) existe para medir isso.
 
 ## Cofre de senhas
 

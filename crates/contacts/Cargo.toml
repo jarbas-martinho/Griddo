@@ -1,22 +1,32 @@
 [package]
 name = "griddo-contacts"
-description = "Reads contact cards and suggests how to tidy them, with no access to an account or to the network"
+description = "Contact cards, what could be tidier in them and the rules to change an account"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# Lets the crates that implement the account contract test themselves without the full flow.
+test-support = []
+
 [dependencies]
+async-trait.workspace = true
 rlibphonenumber = "2.2"
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["time"] }
 unicode-normalization.workspace = true
 
 [dev-dependencies]
 pretty_assertions.workspace = true
 proptest.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true

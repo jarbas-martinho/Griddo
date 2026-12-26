@@ -50,10 +50,13 @@ A resposta da IA só muda o desenho na tela do computador ou traz datas de últi
 
 ## Contatos
 
-**O programa instalado não lê contatos.** O código que lê existe, e só o [teste de conexão](DEPLOYMENT.md#testar-a-conexão-com-os-contatos) o usa, quando alguém o abre no terminal. Contatos são dados de outras pessoas, que não escolheram estar ali, e por isso o cuidado é maior:
+**O programa instalado não lê nem grava contatos.** O código existe, e só os testes de [DEPLOYMENT.md](DEPLOYMENT.md#testar-a-conexão-com-os-contatos) o usam, quando alguém os abre no terminal. Contatos são dados de outras pessoas, que não escolheram estar ali, e por isso o cuidado é maior:
 
 - o teste comum só conta os cartões, sem pedir o conteúdo deles. Com `diagnosis`, ele lê os cartões na memória e mostra só quantidades, nunca um nome, um telefone ou um e-mail;
-- nada é gravado, nem na conta nem no computador, e nada vai para a IA;
+- esses dois não gravam nada, nem na conta nem no computador;
+- `write-test` grava, e só em um contato inventado, chamado "griddo teste". Ele mostra o antes e o depois, espera a pessoa digitar que sim e oferece desfazer. Foi feito para uma conta de testes;
+- toda gravação vem depois de uma cópia dos contatos que vão mudar. **Essa cópia é um arquivo comum, sem senha**, com nomes, telefones e o que mais o contato tiver. Só o usuário do computador a abre no Linux e no macOS. No Windows valem as permissões da pasta. O nome da pasta não mostra o e-mail da conta, e o Griddo nunca apaga uma cópia;
+- nada vai para a IA;
 - a senha é uma senha específica de app, criada só para isto e digitada no terminal, sem aparecer nem ficar guardada. Ela só vai para os servidores do iCloud. A senha principal da conta Apple é recusada antes de sair do computador;
 - os tipos que levam cartões, e-mail e senha não mostram o conteúdo em uma mensagem de erro ou em um log;
 - arquivos `.vcf` ficam fora do repositório e das imagens do Docker. Os dos testes são inventados.

@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use crate::{
     card::Card,
-    phone::{PhoneReading, PhoneRules, read},
+    phone::{Added, PhoneReading, PhoneRules, read},
     repeated::repeated,
     suggest::{Reason, suggestions},
 };
@@ -19,6 +19,10 @@ pub struct Diagnosis {
     pub phones: usize,
     /// Phones that Griddo knows how to correct.
     pub phones_to_fix: usize,
+    /// Of the ones to correct, those that only miss the country.
+    pub phones_without_country: usize,
+    /// Of the ones to correct, those that miss the ninth digit, and maybe the country too.
+    pub phones_without_ninth_digit: usize,
     pub phones_without_area_code: usize,
     /// Phones that somebody has to look at.
     pub phones_unknown: usize,
@@ -43,7 +47,14 @@ impl Diagnosis {
                 diagnosis.phones += 1;
                 match read(&phone, rules) {
                     PhoneReading::Ready | PhoneReading::Service => {}
-                    PhoneReading::Fix(_) => diagnosis.phones_to_fix += 1,
+                    PhoneReading::Fix(fix) => {
+                        diagnosis.phones_to_fix += 1;
+                        match fix.adds {
+                            Added::Country => diagnosis.phones_without_country += 1,
+                            Added::NinthDigit => diagnosis.phones_without_ninth_digit += 1,
+                            Added::AreaCode => {}
+                        }
+                    }
                     PhoneReading::NoAreaCode => diagnosis.phones_without_area_code += 1,
                     PhoneReading::Unknown => diagnosis.phones_unknown += 1,
                 }

@@ -71,7 +71,7 @@ Quem usa um registro próprio do npm acrescenta `--secret id=npmrc,src=CAMINHO_D
 
 ### Testar a conexão com os contatos
 
-Este teste entra em uma conta do iCloud de verdade e conta os contatos. Ele só lê e só mostra quantidades. O programa instalado ainda não tem essa parte.
+Este teste entra em uma conta do iCloud de verdade e conta os contatos. Os três comandos abaixo só leem e só mostram quantidades. O programa instalado ainda não tem essa parte.
 
 1. Em [account.apple.com](https://account.apple.com), na seção "Início de sessão e segurança", escolha "Senhas específicas de apps" e crie uma. A conta precisa da autenticação de dois fatores.
 2. Na raiz do projeto, rode um dos comandos abaixo e digite o e-mail e essa senha quando ele pedir. A senha não aparece.
@@ -84,6 +84,18 @@ Este teste entra em uma conta do iCloud de verdade e conta os contatos. Ele só 
 | `docker compose run --rm --build -v "CAMINHO_DO_ARQUIVO:/agenda.vcf:ro" contacts file /agenda.vcf` | O mesmo, com um arquivo exportado e sem entrar em conta nenhuma |
 
 Com o Rust instalado, `cargo run -p griddo-contacts-icloud --example check` faz o mesmo que o primeiro. Os outros dois são `-- diagnosis` e `-- file agenda.vcf`.
+
+#### Testar a gravação
+
+**Este teste muda uma conta de verdade.** Use uma conta Apple de testes, não a sua. Ele só mexe em um contato chamado "griddo teste", e para se não houver exatamente um.
+
+1. No iPhone, com a conta de testes, crie um contato com o nome "griddo teste", o telefone `11 90000-1234` e uma foto. Ponha-o em uma lista e espere um minuto.
+2. Rode `docker compose run --rm --build contacts write-test` e entre como no teste acima.
+3. Leia o antes e o depois. Digite `gravar` para seguir.
+4. Confira o contato no iPhone: o nome, o telefone, a foto e a lista.
+5. De volta ao terminal, digite `desfazer`, e confira de novo.
+
+No Docker, a cópia do contato some junto com o contêiner, então desfaça antes de sair. Com o Rust instalado, use `-- write-test` e diga em `GRIDDO_CONTACTS_COPIES` a pasta das cópias.
 
 O que acontece com os dados está em [SECURITY.md](SECURITY.md#contatos), e os erros, em [INTEGRATIONS.md](INTEGRATIONS.md#contatos-do-icloud).
 
@@ -207,6 +219,7 @@ Todas são opcionais, menos a última em um Windows sem o NASM.
 | `GRIDDO_DEV_SERVICE` | Vite | `http://127.0.0.1:4870` | Endereço do servidor de desenvolvimento |
 | `GRIDDO_CONTACTS_AREA_CODE` | Teste dos contatos | Nenhum | DDD dos telefones que não têm um, como `11` |
 | `GRIDDO_CONTACTS_ADDRESS` | Teste dos contatos, sem o Docker | `https://contacts.icloud.com/` | Outro servidor de contatos, para testar sem o iCloud |
+| `GRIDDO_CONTACTS_COPIES` | Teste de gravação dos contatos | Nenhum (`/copies` no Docker) | Pasta da cópia feita antes de gravar. Sem ela, o teste não grava |
 | `CHOKIDAR_USEPOLLING` | Docker Compose | `true` | Procurar mudanças de tempos em tempos. No Linux, `false` poupa processador |
 | `GRIDDO_CHROMIUM` | Testes no navegador | Nenhum | Caminho de um Chromium já instalado. Com ele, os testes no WebKit não rodam |
 | `AWS_LC_SYS_PREBUILT_NASM` | Compilação no Windows | Nenhum | `1` dispensa o NASM |

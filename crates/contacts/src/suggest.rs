@@ -33,7 +33,7 @@ pub struct Suggestion {
     /// Whether it is better that somebody looks at it, instead of accepting many at once.
     pub is_guess: bool,
     #[serde(skip)]
-    edits: Vec<Edit>,
+    pub(crate) edits: Vec<Edit>,
 }
 
 /// It has the data of a person.

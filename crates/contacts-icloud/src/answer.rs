@@ -1,8 +1,7 @@
 //! The answers of the server, in the XML of WebDAV.
 
+use griddo_contacts::AccountError;
 use roxmltree::{Document, Node};
-
-use crate::ICloudError;
 
 const DAV: &str = "DAV:";
 const CARDDAV: &str = "urn:ietf:params:xml:ns:carddav";
@@ -21,20 +20,20 @@ pub(crate) struct Entry {
     pub card: Option<String>,
 }
 
-pub(crate) fn read(body: &str) -> Result<Vec<Entry>, ICloudError> {
+pub(crate) fn read(body: &str) -> Result<Vec<Entry>, AccountError> {
     // It refuses a document type, so an answer cannot grow by itself.
-    let document = Document::parse(body).map_err(|_| ICloudError::BadAnswer)?;
+    let document = Document::parse(body).map_err(|_| AccountError::BadAnswer)?;
     let root = document.root_element();
     if !root.has_tag_name((DAV, "multistatus")) {
-        return Err(ICloudError::BadAnswer);
+        return Err(AccountError::BadAnswer);
     }
     let entries = root.children().filter(|node| is(node, "response"));
     entries.map(entry).collect()
 }
 
-fn entry(response: Node<'_, '_>) -> Result<Entry, ICloudError> {
+fn entry(response: Node<'_, '_>) -> Result<Entry, AccountError> {
     let mut entry = Entry {
-        link: text(child(response, "href")).ok_or(ICloudError::BadAnswer)?,
+        link: text(child(response, "href")).ok_or(AccountError::BadAnswer)?,
         status: child(response, "status").and_then(status),
         ..Entry::default()
     };

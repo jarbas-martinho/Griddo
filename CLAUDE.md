@@ -6,11 +6,12 @@ O Griddo organiza as telas de um iPhone pelo cabo USB. Ele mexe em um aparelho r
 
 - Só `crates/core` cria `ApprovedWrite` e `ApprovedRemoval`, depois das conferências e do sim da pessoa. O recurso `test-support` é só para testes.
 - Nunca repita sozinho uma gravação ou uma remoção: o pedido pode ter chegado. Leia o iPhone e decida.
-- A cópia das telas vem antes de gravar e de remover. Sem ela, nada segue. Nenhuma cópia é apagada ou sobrescrita.
+- A cópia das telas, ou dos contatos, vem antes de gravar e de remover. Sem ela, nada segue. Nenhuma cópia é apagada ou sobrescrita.
 - As proteções da limpeza (`crates/core/data/protected.json`) não têm como ser desligadas. Um app protegido só sai se a pessoa o escolher depois do aviso.
 - A IA só sugere. A resposta dela passa por `repair()` e pela revisão da pessoa.
 - Nada de um iPhone real entra no repositório: telas, cópias, listas de apps, contatos, quantidades, identificadores. Exemplos são inventados.
-- `crates/contacts-icloud` só lê. Um pedido que grave na conta só entra com cópia, revisão da pessoa e leitura depois, como nas telas.
+- Só `crates/contacts` cria `ApprovedCard`, depois da cópia e do sim da pessoa. `crates/contacts-icloud` nunca cria nem apaga um contato, e só grava por cima da versão que a pessoa viu.
+- Só rode `write-test` contra um servidor que imita o iCloud. Em uma conta de verdade, quem roda é a pessoa.
 - Nunca escreva no log chaves, o identificador do iPhone (UDID), nomes de apps ou o `detail` de uma falha. O limite `warn` para bibliotecas de fora em `apps/desktop/src-tauri/src/logs.rs` fica: em `debug`, a `idevice` escreve chaves.
 
 ## Comandos
@@ -54,8 +55,8 @@ A janela real sai de `npm run tauri -- dev`, em `apps/desktop`. Ela usa o iPhone
 | Assuntos, apps protegidos, nomes dos apps do iOS, provedores de IA | `crates/core/data`, `crates/ai/data` |
 | Conversa com o iPhone | `crates/device/src` |
 | Falhas e hábitos do iPhone, para os testes | `crates/simulator/src` |
-| Cartões de contato, consertos e repetidos | `crates/contacts/src`, com os dados em `crates/contacts/data` |
-| Conversa com o iCloud e teste de conexão | `crates/contacts-icloud/src` e `examples/check.rs` |
+| Cartões de contato, consertos, repetidos, regras para gravar e cópias | `crates/contacts/src`, com os dados em `crates/contacts/data` |
+| Conversa com o iCloud, teste de conexão e de gravação | `crates/contacts-icloud/src` e `examples/check.rs` |
 | Textos enviados à IA | Instruções em `crates/ai/prompts`, o resto em `crates/ai/src/organize.rs` e `usage.rs` |
 | Pedido novo da interface | `request.rs`, `service.rs` ou `ai.rs`, `view.rs`, em `crates/service/src` |
 | Ajuste novo | `crates/service/src/settings.rs`, com limites, e `apps/desktop/src/steps/settings.tsx` |

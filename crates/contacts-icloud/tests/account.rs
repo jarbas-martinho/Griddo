@@ -4,9 +4,8 @@
 
 use std::time::Duration;
 
-use griddo_contacts_icloud::{
-    AddressBook, AppPassword, Contents, ICloudError, Login, Options, Server,
-};
+use griddo_contacts::{AccountError, ContactAccount, Contents};
+use griddo_contacts_icloud::{AddressBook, AppPassword, Login, Options, Server};
 use pretty_assertions::assert_eq;
 use wiremock::{
     Mock, MockServer, Request, ResponseTemplate,
@@ -40,7 +39,7 @@ fn login(password: &str) -> Login {
     }
 }
 
-async fn enter(server: &MockServer, options: Options) -> Result<AddressBook, ICloudError> {
+async fn enter(server: &MockServer, options: Options) -> Result<AddressBook, AccountError> {
     AddressBook::open(Server::at(&server.uri()).unwrap(), login(PASSWORD), options).await
 }
 
@@ -208,7 +207,7 @@ async fn a_part_of_the_contacts_is_never_taken_for_all() {
     let first = server(None).await;
     listing(&first, answer(&cut)).await;
     let book = enter(&first, Options::default()).await.unwrap();
-    assert_eq!(book.count().await, Err(ICloudError::Incomplete));
+    assert_eq!(book.count().await, Err(AccountError::Incomplete));
 
     let second = server(None).await;
     listing(&second, answer(&listed())).await;
@@ -217,7 +216,7 @@ async fn a_part_of_the_contacts_is_never_taken_for_all() {
         .mount(&second)
         .await;
     let book = enter(&second, Options::default()).await.unwrap();
-    assert_eq!(book.read().await, Err(ICloudError::Incomplete));
+    assert_eq!(book.read().await, Err(AccountError::Incomplete));
 }
 
 #[tokio::test]
@@ -246,7 +245,7 @@ async fn the_password_does_not_go_to_a_strange_address() {
 
     let book = enter(&server, Options::default()).await;
 
-    assert_eq!(book.unwrap_err(), ICloudError::StrangeAddress);
+    assert_eq!(book.unwrap_err(), AccountError::StrangeAddress);
     assert_eq!(other.received_requests().await.unwrap().len(), 0);
 }
 
@@ -256,24 +255,24 @@ async fn each_refusal_has_its_name() {
     let wait = ResponseTemplate::new(503).insert_header("retry-after", "120");
     let bomb = r#"<!DOCTYPE a [<!ENTITY a "b">]><multistatus xmlns="DAV:">&a;</multistatus>"#;
     for (reply, expected) in [
-        (ResponseTemplate::new(401), ICloudError::WrongPassword),
-        (ResponseTemplate::new(403), ICloudError::NotAllowed),
-        (ResponseTemplate::new(429), ICloudError::Busy(None)),
-        (wait, ICloudError::Busy(Some(Duration::from_secs(120)))),
-        (ResponseTemplate::new(400), ICloudError::Failed(400)),
-        (moved, ICloudError::Failed(301)),
-        (answer(""), ICloudError::NoAddressBook),
+        (ResponseTemplate::new(401), AccountError::WrongPassword),
+        (ResponseTemplate::new(403), AccountError::NotAllowed),
+        (ResponseTemplate::new(429), AccountError::Busy(None)),
+        (wait, AccountError::Busy(Some(Duration::from_secs(120)))),
+        (ResponseTemplate::new(400), AccountError::Failed(400)),
+        (moved, AccountError::Failed(301)),
+        (answer(""), AccountError::NoAddressBook),
         (
             ResponseTemplate::new(207).set_body_string("<html/>"),
-            ICloudError::BadAnswer,
+            AccountError::BadAnswer,
         ),
         (
             ResponseTemplate::new(207).set_body_string(bomb),
-            ICloudError::BadAnswer,
+            AccountError::BadAnswer,
         ),
         (
             answer("").set_delay(Duration::from_secs(5)),
-            ICloudError::TimedOut,
+            AccountError::TimedOut,
         ),
     ] {
         let server = MockServer::start().await;
@@ -289,9 +288,9 @@ async fn each_refusal_has_its_name() {
         let error = enter(&server, options).await.unwrap_err();
 
         assert_eq!(error, expected);
-        assert!(error.code().starts_with("icloud."));
+        assert!(error.code().starts_with("account."));
     }
     let nobody = Server::at("http://127.0.0.1:9/").unwrap();
     let book = AddressBook::open(nobody, login(PASSWORD), Options::default()).await;
-    assert_eq!(book.unwrap_err(), ICloudError::Unreachable);
+    assert_eq!(book.unwrap_err(), AccountError::Unreachable);
 }

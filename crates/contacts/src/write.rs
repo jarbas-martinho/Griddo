@@ -36,6 +36,7 @@ impl Default for Patience {
 /// What is being done, for the person who waits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum ChangeStep {
     Copying,
     Writing {
@@ -49,6 +50,7 @@ pub enum ChangeStep {
 /// What became of a card.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "ContactFate"))]
 pub enum Fate {
     /// It says what was approved.
     Changed,

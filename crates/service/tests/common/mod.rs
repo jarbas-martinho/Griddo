@@ -13,13 +13,14 @@ use griddo_core::{
     snapshot::Snapshot,
 };
 use griddo_service::{Computer, Home, MemoryVault, Service, Vault};
-use griddo_simulator::{SimulatedGateway, SimulatedIphone};
+use griddo_simulator::{SimulatedAccount, SimulatedGateway, SimulatedIphone};
 use plist::Value;
 use tempfile::TempDir;
 
 pub struct Desk {
     pub service: Arc<Service>,
     pub iphone: Arc<SimulatedIphone>,
+    pub account: SimulatedAccount,
     pub vault: Arc<MemoryVault>,
     pub folder: TempDir,
 }
@@ -33,9 +34,17 @@ impl Desk {
     pub fn with<const N: usize>(iphones: [Arc<SimulatedIphone>; N]) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let vault = Arc::new(MemoryVault::default());
+        let account = SimulatedAccount::demo(Duration::ZERO);
+        let service = service_with(
+            folder.path(),
+            vault.clone(),
+            iphones.clone(),
+            account.clone(),
+        );
         Self {
-            service: Arc::new(service(folder.path(), vault.clone(), iphones.clone())),
+            service: Arc::new(service),
             iphone: iphones[0].clone(),
+            account,
             vault,
             folder,
         }
@@ -44,7 +53,8 @@ impl Desk {
     /// The same computer after the app is closed and opened again.
     pub fn restarted(&self) -> Service {
         let iphone = [self.iphone.clone()];
-        service(self.folder.path(), self.vault.clone(), iphone)
+        let account = self.account.clone();
+        service_with(self.folder.path(), self.vault.clone(), iphone, account)
     }
 
     pub async fn connect(&self) -> Home {
@@ -63,11 +73,22 @@ pub fn service<const N: usize>(
     vault: Arc<dyn Vault>,
     iphones: [Arc<SimulatedIphone>; N],
 ) -> Service {
+    let account = SimulatedAccount::demo(Duration::ZERO);
+    service_with(folder, vault, iphones, account)
+}
+
+pub fn service_with<const N: usize>(
+    folder: &Path,
+    vault: Arc<dyn Vault>,
+    iphones: [Arc<SimulatedIphone>; N],
+    account: SimulatedAccount,
+) -> Service {
     let gateway = Arc::new(SimulatedGateway::new(iphones));
     Service::new(Computer {
         folder: folder.to_owned(),
         cable: Box::new(move |_| gateway.clone()),
         vault,
+        address_books: Arc::new(account),
     })
 }
 

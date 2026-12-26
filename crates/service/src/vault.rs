@@ -1,4 +1,4 @@
-//! Where the keys of the AI companies are kept.
+//! Where the keys of the AI companies and the password of the contacts are kept.
 
 use std::{
     collections::BTreeMap,
@@ -12,7 +12,11 @@ use thiserror::Error;
 /// Name of the program in the password manager of the system.
 const PROGRAM: &str = "Griddo";
 
-/// A place for keys, by the names that [`griddo_ai::AiSettings::key_name`] gives them.
+/// How the names of the passwords of the contacts begin. No AI company is called this.
+const CONTACTS: &str = "contacts:";
+
+/// A place for keys, by the names that [`griddo_ai::AiSettings::key_name`] gives them, and for the
+/// password of the contacts.
 pub trait Vault: fmt::Debug + Send + Sync {
     fn get(&self, name: &str) -> Result<Option<ApiKey>, VaultError>;
     fn set(&self, name: &str, key: &ApiKey) -> Result<(), VaultError>;
@@ -52,7 +56,11 @@ pub struct SystemVault;
 
 impl SystemVault {
     fn entry(name: &str) -> Result<keyring::Entry, VaultError> {
-        let name = format!("ai:{name}");
+        // The keys of the AI companies came first, and are where they always were.
+        let name = match name.starts_with(CONTACTS) {
+            true => name.to_owned(),
+            false => format!("ai:{name}"),
+        };
         let entry = keyring::Entry::new(PROGRAM, &name)?;
         #[cfg(windows)]
         let entry = on_this_computer(entry, &name)?;

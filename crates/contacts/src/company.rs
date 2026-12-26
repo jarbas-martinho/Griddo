@@ -14,7 +14,7 @@ use crate::{
 /// Why some words look like a company.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "CompanyClue"))]
 pub enum Clue {
     /// One of the words is a kind of company, such as "clinic".
     Word {

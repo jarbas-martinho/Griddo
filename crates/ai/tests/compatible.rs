@@ -5,7 +5,7 @@
 mod common;
 
 use common::{assistant, nobody, question};
-use griddo_ai::AiError;
+use griddo_ai::{AiError, AiSettings, connect};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use wiremock::{
@@ -295,4 +295,36 @@ async fn tells_a_wrong_address_from_a_silent_one() {
 
     let silent = assistant("other", &nobody()).models().await;
     assert_eq!(silent, Err(AiError::Unreachable));
+}
+
+#[tokio::test]
+async fn a_question_about_people_asks_openrouter_for_who_keeps_nothing() {
+    let server = answering(200, reply("{}", "stop")).await;
+    let openrouter = assistant("openrouter", &server.uri());
+    let mut question = question();
+
+    openrouter.ask(&question).await.unwrap();
+    question.is_about_people = true;
+    openrouter.ask(&question).await.unwrap();
+
+    let requests = server.received_requests().await.unwrap();
+    let sent = |place: usize| requests[place].body_json::<Value>().unwrap()["provider"].clone();
+    assert_eq!(sent(0), Value::Null);
+    assert_eq!(sent(1), json!({ "zdr": true, "data_collection": "deny" }));
+}
+
+#[tokio::test]
+async fn a_question_about_people_never_reaches_a_model_that_keeps_it() {
+    let settings = AiSettings {
+        provider: "ollama".to_owned(),
+        models: [("ollama".to_owned(), "gpt-oss:120b-cloud".to_owned())].into(),
+        addresses: [("ollama".to_owned(), nobody())].into(),
+        ..AiSettings::default()
+    };
+    let mut question = question();
+    question.is_about_people = true;
+
+    let answer = connect(&settings, None).unwrap().ask(&question).await;
+
+    assert_eq!(answer.unwrap_err(), AiError::KeepsData);
 }

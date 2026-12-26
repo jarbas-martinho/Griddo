@@ -61,8 +61,10 @@ pub fn builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         .enable_macos_default_menu(false)
         .invoke_handler(generate_handler![
             commands::call,
+            commands::open_contact_copies_folder,
             commands::open_copies_folder,
             commands::open_key_page,
+            commands::open_password_page,
         ])
         .on_menu_event(|app, event| menu::on_event(app, &event))
         .on_window_event(window::on_event)
@@ -102,7 +104,7 @@ pub(crate) fn is_changing<R: Runtime>(app: &AppHandle<R>) -> bool {
 }
 
 /// Some ways to quit do not ask first: the Dock of macOS, or the system when it shuts down. The
-/// program then goes on without the window until the iPhone is not halfway any more.
+/// program then goes on without the window until nothing is halfway any more.
 fn finish_the_change<R: Runtime>(app: &AppHandle<R>) {
     if !is_changing(app) {
         return;
@@ -111,6 +113,8 @@ fn finish_the_change<R: Runtime>(app: &AppHandle<R>) {
     // The app being removed goes to the end, and the next ones stay.
     let service = app.state::<Arc<Service>>();
     drop(async_runtime::block_on(service.stop_removal()));
+    // The same goes for the contact being written.
+    drop(async_runtime::block_on(service.stop_contacts()));
     while service.is_changing() {
         thread::sleep(Duration::from_millis(50));
     }

@@ -1,13 +1,17 @@
-//! An iPhone made up in memory, to use and test Griddo without a device.
+//! An iPhone and an account of contacts made up in memory, to use and test Griddo without the real
+//! ones.
 //!
-//! It keeps what it receives and answers like the real one, including the ways in which the
-//! real one fails. It has no opinion on how the screens should look: that belongs to the core.
+//! They keep what they receive and answer like the real ones, including the ways in which the
+//! real ones fail. They have no opinion on how the screens or the cards should look: that belongs
+//! to the core and to the crate of the contacts.
 
+mod account;
 mod demo;
 mod gateway;
 mod iphone;
 mod picture;
 mod screens;
 
+pub use account::{AccountFault, SimulatedAccount};
 pub use gateway::SimulatedGateway;
 pub use iphone::{Fault, SimulatedIphone};

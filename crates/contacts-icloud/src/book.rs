@@ -239,11 +239,24 @@ impl ContactAccount for AddressBook {
     }
 
     /// A card that is deleted in the meantime is not in the answer.
-    async fn read(&self) -> Result<Contents, AccountError> {
-        let mut contents = Contents::default();
+    async fn read(
+        &self,
+        progress: &(dyn Fn(usize, usize) + Send + Sync),
+    ) -> Result<Contents, AccountError> {
+        let mut shelf = Vec::with_capacity(self.books.len());
         for book in &self.books {
-            let links = self.cards_in(book).await?;
-            self.read_cards(book, &links, &mut contents).await?;
+            shelf.push((book, self.cards_in(book).await?));
+        }
+        let total = shelf.iter().map(|(_, links)| links.len()).sum();
+        let mut contents = Contents::default();
+        let mut read = 0;
+        progress(read, total);
+        for (book, links) in shelf {
+            for links in links.chunks(self.batch) {
+                self.read_batch(book, links, &mut contents).await?;
+                read += links.len();
+                progress(read, total);
+            }
         }
         Ok(contents)
     }

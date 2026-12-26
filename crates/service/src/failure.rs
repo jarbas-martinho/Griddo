@@ -3,6 +3,7 @@
 use std::{fmt, io};
 
 use griddo_ai::{AiError, OrganizeError};
+use griddo_contacts::{AccountError, ChangeError, copies::CopyError};
 use griddo_core::{
     CoreError, backup::BackupError, device::DeviceError, edit::EditError, removal::RemovalError,
     write::WriteError,
@@ -10,7 +11,7 @@ use griddo_core::{
 use serde::Serialize;
 use thiserror::Error;
 
-use crate::vault::VaultError;
+use crate::{agenda::NoSuchContact, vault::VaultError};
 
 /// Why a request could not be answered.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -41,6 +42,16 @@ pub(crate) enum ServiceError {
     Cancelled,
     #[error("the address of the USB service is not like 127.0.0.1:27015")]
     BadCableAddress,
+    #[error("the address of the contacts is not valid or not safe")]
+    BadContactsAddress,
+    #[error("no account of contacts is open")]
+    NoAccount,
+    #[error("no e-mail and password were given")]
+    NoLogin,
+    #[error("this is not an e-mail")]
+    BadEmail,
+    #[error("this is not a password that Apple made for an app")]
+    NotAppPassword,
     #[error("the settings could not be saved: {0}")]
     SettingsNotSaved(io::Error),
     #[error("the reply could not be sent: {0}")]
@@ -53,6 +64,11 @@ impl ServiceError {
             Self::NoIphone => "service.noIphone",
             Self::Cancelled => "ai.cancelled",
             Self::BadCableAddress => "settings.badCableAddress",
+            Self::BadContactsAddress => "settings.badContactsAddress",
+            Self::NoAccount => "contacts.noAccount",
+            Self::NoLogin => "contacts.noLogin",
+            Self::BadEmail => "contacts.badEmail",
+            Self::NotAppPassword => "contacts.notAppPassword",
             Self::SettingsNotSaved(_) => "settings.notSaved",
             Self::BadReply(_) => "service.badReply",
         }
@@ -70,11 +86,15 @@ macro_rules! failures {
 }
 
 failures!(
+    AccountError,
     AiError,
     BackupError,
+    ChangeError,
+    CopyError,
     CoreError,
     DeviceError,
     EditError,
+    NoSuchContact,
     OrganizeError,
     RemovalError,
     ServiceError,

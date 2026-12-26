@@ -7,7 +7,16 @@ import type { Backup } from "./Backup";
 import type { BackupLook } from "./BackupLook";
 import type { BackupsView } from "./BackupsView";
 import type { CleanupApp } from "./CleanupApp";
+import type { CompanyAnswer } from "./CompanyAnswer";
+import type { CompanyQuestion } from "./CompanyQuestion";
 import type { Condition } from "./Condition";
+import type { ContactCopies } from "./ContactCopies";
+import type { ContactFields } from "./ContactFields";
+import type { ContactView } from "./ContactView";
+import type { ContactsDoor } from "./ContactsDoor";
+import type { ContactsPlan } from "./ContactsPlan";
+import type { ContactsView } from "./ContactsView";
+import type { ContactsWritten } from "./ContactsWritten";
 import type { DetectedDevice } from "./DetectedDevice";
 import type { DraftView } from "./DraftView";
 import type { Home } from "./Home";
@@ -26,4 +35,4 @@ import type { Written } from "./Written";
 /**
  * The reply to each request.
  */
-export type Replies = { devices: Array<DetectedDevice>, connect: Home, startDemo: Home, disconnect: null, refresh: Home, icon: string, firstScreen: string | null, condition: Condition, newPicture: PhonePicture | null, preview: ScreensView, edit: DraftView, undo: DraftView, redo: DraftView, reset: DraftView, guessWishes: Wishes, organize: DraftView, propose: ProposalView, write: Written, backups: BackupsView, saveBackup: Backup, importBackup: Backup, lookAtBackup: BackupLook, restore: Restored, cleanup: Array<CleanupApp>, setLastUses: Array<CleanupApp>, measureData: { [key in string]: number }, planRemoval: PlanView, remove: Removed, stopRemoval: null, about: About, settings: Settings, saveSettings: Settings, ai: AiView, setAiKey: AiView, forgetAiKey: AiView, testAiKey: Array<ModelChoice>, aiModels: Array<ModelChoice>, aiPreview: AiPreview, aiOrganize: AiSuggestion, aiReadUsage: UsageReading, aiCancel: null, };
+export type Replies = { devices: Array<DetectedDevice>, connect: Home, startDemo: Home, disconnect: null, refresh: Home, icon: string, firstScreen: string | null, condition: Condition, newPicture: PhonePicture | null, preview: ScreensView, edit: DraftView, undo: DraftView, redo: DraftView, reset: DraftView, guessWishes: Wishes, organize: DraftView, propose: ProposalView, write: Written, backups: BackupsView, saveBackup: Backup, importBackup: Backup, lookAtBackup: BackupLook, restore: Restored, cleanup: Array<CleanupApp>, setLastUses: Array<CleanupApp>, measureData: { [key in string]: number }, planRemoval: PlanView, remove: Removed, stopRemoval: null, about: About, settings: Settings, saveSettings: Settings, ai: AiView, setAiKey: AiView, forgetAiKey: AiView, testAiKey: Array<ModelChoice>, aiModels: Array<ModelChoice>, aiPreview: AiPreview, aiOrganize: AiSuggestion, aiReadUsage: UsageReading, aiCancel: null, contactsDoor: ContactsDoor, enterContacts: ContactsView, readContacts: ContactsView, contacts: ContactsView | null, leaveContacts: null, pickTips: Array<ContactView>, contactFields: ContactFields, editContact: ContactView, dropContactEdit: ContactView, fillCompany: Array<ContactView>, planContacts: ContactsPlan, writeContacts: ContactsWritten, stopContacts: null, contactCopies: ContactCopies, planContactCopy: ContactsPlan, companyQuestion: CompanyQuestion, askCompanies: CompanyAnswer, modelsForPeople: Array<ModelChoice>, };

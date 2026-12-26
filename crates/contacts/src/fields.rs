@@ -58,7 +58,11 @@ const NO_YEAR: (&str, &str) = ("X-APPLE-OMIT-YEAR", "1604");
 /// A whole contact, to be filled in.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(
+    feature = "ts",
+    derive(ts_rs::TS),
+    ts(export, rename = "ContactFields")
+)]
 pub struct Fields {
     pub prefix: String,
     pub first: String,
@@ -97,7 +101,7 @@ impl fmt::Debug for Fields {
 /// One of the things that a contact may have many of.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "ContactEntry"))]
 pub struct Entry {
     /// The line of the card where it came from. A new one has none.
     pub line: Option<usize>,
@@ -113,7 +117,11 @@ impl fmt::Debug for Entry {
 
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(
+    feature = "ts",
+    derive(ts_rs::TS),
+    ts(export, rename = "ContactAddress")
+)]
 pub struct Address {
     /// Like the one of [`Entry`].
     pub line: Option<usize>,
@@ -158,6 +166,23 @@ const PLAIN: [Kind; 7] = [
 ];
 
 impl Fields {
+    /// Whether both say the same, wherever in the card each thing is.
+    pub fn is_same(&self, other: &Self) -> bool {
+        let unbound = |fields: &Self| {
+            let mut fields = fields.clone();
+            for kind in PLAIN {
+                for entry in fields.list_mut(kind).into_iter().flatten() {
+                    entry.line = None;
+                }
+            }
+            for address in &mut fields.addresses {
+                address.line = None;
+            }
+            fields
+        };
+        unbound(self) == unbound(other)
+    }
+
     /// What the card says.
     pub fn of(card: &Card) -> Self {
         let text = |name| card.first(name).map(Property::text).unwrap_or_default();

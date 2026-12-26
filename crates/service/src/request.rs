@@ -3,6 +3,7 @@
 use std::{collections::BTreeMap, fmt};
 
 use griddo_ai::{ModelChoice, UsageReading};
+use griddo_contacts::Fields;
 use griddo_core::{
     backup::{Backup, BackupId},
     cleanup::{CleanupApp, LastUse},
@@ -14,6 +15,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
+    contact_view::{
+        CompanyAnswer, CompanyQuestion, ContactCopies, ContactView, ContactsDoor, ContactsPlan,
+        ContactsView, ContactsWritten, TipPick,
+    },
+    contacts::TypedLogin,
     failure::{Failure, ServiceError},
     file::FileContent,
     service::Service,
@@ -116,6 +122,25 @@ requests! {
     AiOrganize { wishes: Wishes, words: String } => ai_organize -> AiSuggestion;
     AiReadUsage { files: Vec<FileContent> } => ai_read_usage -> UsageReading;
     AiCancel => ai_cancel -> ();
+
+    ContactsDoor => contacts_door -> ContactsDoor;
+    EnterContacts { login: Option<TypedLogin>, keep: bool } => enter_contacts -> ContactsView;
+    ReadContacts => read_contacts -> ContactsView;
+    Contacts => contacts -> Option<ContactsView>;
+    LeaveContacts => leave_contacts -> ();
+    PickTips { picks: Vec<TipPick>, is_on: bool } => pick_tips -> Vec<ContactView>;
+    ContactFields { id: String, tip: Option<String> } => contact_fields -> Fields;
+    EditContact { id: String, fields: Fields } => edit_contact -> ContactView;
+    DropContactEdit { id: String } => drop_contact_edit -> ContactView;
+    FillCompany { ids: Vec<String>, company: String } => fill_company -> Vec<ContactView>;
+    PlanContacts => plan_contacts -> ContactsPlan;
+    WriteContacts { fingerprint: String } => write_contacts -> ContactsWritten;
+    StopContacts => stop_contacts -> ();
+    ContactCopies => contact_copies -> ContactCopies;
+    PlanContactCopy { id: String } => plan_contact_copy -> ContactsPlan;
+    CompanyQuestion => company_question -> CompanyQuestion;
+    AskCompanies => ask_companies -> CompanyAnswer;
+    ModelsForPeople => models_for_people -> Vec<ModelChoice>;
 }
 
 fn to_json(reply: &impl Serialize) -> Result<Value, Failure> {

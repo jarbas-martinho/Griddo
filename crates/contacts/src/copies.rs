@@ -23,10 +23,12 @@ const DETAILS: &str = "json";
 /// What there is to know about a copy without opening it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "ContactCopy"))]
 pub struct Copy {
     /// Name of its files, among those of the same account.
     pub id: String,
     #[serde(with = "time::serde::rfc3339")]
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
     pub created_at: OffsetDateTime,
     pub cards: usize,
     /// Fingerprint of the file with the cards.

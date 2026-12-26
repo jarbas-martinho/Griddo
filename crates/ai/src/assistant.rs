@@ -72,6 +72,8 @@ pub struct Question {
     pub pictures: Vec<Picture>,
     /// Format of the answer, as a JSON schema.
     pub schema: Value,
+    /// Whether it has the data of people who were not asked. It only goes where nobody keeps it.
+    pub is_about_people: bool,
 }
 
 /// How much was read and written, which is what the companies charge for.
@@ -139,6 +141,8 @@ pub enum AiError {
     NoKey,
     #[error("no model was chosen")]
     NoModel,
+    #[error("the model keeps what it receives, and the question is about people")]
+    KeepsData,
     #[error("the picture is not PNG, JPEG or WebP")]
     PictureFormat,
     #[error("the key was not accepted")]
@@ -176,6 +180,7 @@ impl AiError {
             Self::InsecureAddress => "ai.insecureAddress",
             Self::NoKey => "ai.noKey",
             Self::NoModel => "ai.noModel",
+            Self::KeepsData => "ai.keepsData",
             Self::PictureFormat => "ai.pictureFormat",
             Self::WrongKey => "ai.wrongKey",
             Self::NotAllowed => "ai.notAllowed",
@@ -227,5 +232,10 @@ pub(crate) fn name_to_send(name: &str, bundle_ids: &[String]) -> String {
     let name = bundle_ids.iter().fold(whole, |name, bundle_id| {
         name.replace(bundle_id.as_str(), end_of_identifier(bundle_id))
     });
-    name.replace(['\n', '|'], " ")
+    in_a_table(&name)
+}
+
+/// A text that takes one cell of a table, whatever it has.
+pub(crate) fn in_a_table(text: &str) -> String {
+    text.replace(['\n', '|'], " ")
 }

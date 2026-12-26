@@ -5,8 +5,10 @@
   "windows": ["main"],
   "permissions": [
     "allow-call",
+    "allow-open-contact-copies-folder",
     "allow-open-copies-folder",
     "allow-open-key-page",
+    "allow-open-password-page",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

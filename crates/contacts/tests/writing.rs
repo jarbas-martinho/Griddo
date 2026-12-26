@@ -98,7 +98,10 @@ impl ContactAccount for Account {
         "lia@example.com"
     }
 
-    async fn read(&self) -> Result<Contents, AccountError> {
+    async fn read(
+        &self,
+        _: &(dyn Fn(usize, usize) + Send + Sync),
+    ) -> Result<Contents, AccountError> {
         let ids: Vec<CardId> = self.cards().into_iter().map(|card| card.id).collect();
         self.read_some(&ids).await
     }

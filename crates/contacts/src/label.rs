@@ -15,7 +15,7 @@ use crate::{
 /// The things that a contact may have many of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "ContactKind"))]
 pub enum Kind {
     Phones,
     Emails,
@@ -82,7 +82,7 @@ pub fn known_labels() -> BTreeMap<Kind, Vec<String>> {
 /// What something is called. Empty when nobody said.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "ContactLabel"))]
 pub struct Label {
     /// One of the names of Apple, such as `Mobile`, or what the person wrote.
     pub text: String,

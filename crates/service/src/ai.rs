@@ -1,12 +1,14 @@
 //! The AI of each person. It only suggests: what it says goes to the draft or to the screen.
 
 use griddo_ai::{
-    AiError, AiSettings, ApiKey, Assistant, ModelChoice, Picture, Request, UsageReading,
-    organize_question,
+    AiError, AiSettings, ApiKey, Assistant, ModelChoice, PersonName, Picture, Request,
+    UsageReading, companies_question, find_companies, organize_question,
 };
+use griddo_contacts::Fields;
 use griddo_core::organize::Wishes;
 
 use crate::{
+    contact_view::{CompanyAnswer, CompanyQuestion},
     failure::{Failure, ServiceError},
     file::FileContent,
     service::{Service, now},
@@ -81,7 +83,7 @@ impl Service {
 
     /// The models that the key gives access to.
     pub async fn ai_models(&self) -> Result<Vec<ModelChoice>, Failure> {
-        self.unless_given_up(async { Ok(self.assistant().await?.models().await?) })
+        self.unless_given_up(async { Ok(self.assistant(&self.chosen().ai).await?.models().await?) })
             .await
     }
 
@@ -125,7 +127,7 @@ impl Service {
         wishes: Wishes,
         words: String,
     ) -> Result<AiSuggestion, Failure> {
-        let assistant = self.assistant().await?;
+        let assistant = self.assistant(&self.chosen().ai).await?;
         // The answer may take minutes, and the rest of the program does not wait for it.
         let work = self.work().await?;
         let (device, draft) = (work.device.id.clone(), work.draft.clone());
@@ -167,10 +169,66 @@ impl Service {
             .map(|file| Picture::new(file.into_bytes()))
             .collect::<Result<_, _>>()?;
         self.unless_given_up(async {
-            let assistant = self.assistant().await?;
+            let assistant = self.assistant(&self.chosen().ai).await?;
             let apps = self.work().await?.apps.clone();
             let today = now().date();
             Ok(griddo_ai::read_usage(&*assistant, pictures, &apps, today).await?)
+        })
+        .await
+    }
+
+    /// The models that may get a question about people.
+    pub async fn models_for_people(&self) -> Result<Vec<ModelChoice>, Failure> {
+        let provider = griddo_ai::provider(&self.chosen().ai.provider)?;
+        let mut models = self.ai_models().await?;
+        models.retain(|model| provider.is_for_people(&model.id));
+        Ok(models)
+    }
+
+    /// Everything that [`Service::ask_companies`] would send. Nothing is sent.
+    pub async fn company_question(&self) -> Result<CompanyQuestion, Failure> {
+        let settings = self.chosen().ai.about_people()?;
+        let provider = griddo_ai::provider(&settings.provider)?;
+        let people = names_of(self.agenda().await?.for_ai());
+        let names: Vec<PersonName> = people.into_iter().map(|(_, name)| name).collect();
+        let question = companies_question(&names);
+        Ok(CompanyQuestion {
+            provider: provider.name.clone(),
+            address: settings.address(provider)?,
+            model: settings.model(provider).map(str::to_owned),
+            instructions: question.instructions,
+            text: question.text,
+            names: names.iter().map(PersonName::line).collect(),
+        })
+    }
+
+    /// Asks the AI for companies in the names of the contacts. Each one becomes a suggestion that
+    /// starts without the yes of the person.
+    pub async fn ask_companies(&self) -> Result<CompanyAnswer, Failure> {
+        self.unless_given_up(async {
+            let assistant = self.assistant(&self.chosen().ai.about_people()?).await?;
+            // The answer may take minutes, and the rest of the program does not wait for it.
+            let agenda = self.agenda().await?;
+            let owner = agenda.account.owner().to_owned();
+            let people = names_of(agenda.for_ai());
+            drop(agenda);
+            let (ids, names): (Vec<String>, Vec<PersonName>) = people.into_iter().unzip();
+            let found = find_companies(&*assistant, &names).await?;
+
+            let mut agenda = self.agenda().await?;
+            if agenda.account.owner() != owner {
+                return Err(ServiceError::Cancelled.into());
+            }
+            let companies = found.companies.into_iter();
+            let companies = companies.filter_map(|(place, company)| {
+                let id = ids.get(place)?;
+                Some((id.clone(), company))
+            });
+            let heard = agenda.hear_ai(companies.collect());
+            Ok(CompanyAnswer {
+                contacts: agenda.some(&heard),
+                tokens: found.tokens,
+            })
         })
         .await
     }
@@ -193,15 +251,14 @@ impl Service {
         }
     }
 
-    async fn assistant(&self) -> Result<Box<dyn Assistant>, Failure> {
-        let settings = self.chosen().ai;
+    async fn assistant(&self, settings: &AiSettings) -> Result<Box<dyn Assistant>, Failure> {
         let provider = griddo_ai::provider(&settings.provider)?;
         // An AI on the computer itself needs neither a key nor the password manager.
         let key = match self.key_of(settings.key_name(provider)).await {
             Err(_) if !provider.needs_key => None,
             key => key?,
         };
-        Ok(griddo_ai::connect(&settings, key.as_ref())?)
+        Ok(griddo_ai::connect(settings, key.as_ref())?)
     }
 
     fn key_name(&self, provider: &str) -> Result<String, Failure> {
@@ -209,7 +266,7 @@ impl Service {
         Ok(self.chosen().ai.key_name(provider))
     }
 
-    async fn key_of(&self, name: String) -> Result<Option<ApiKey>, VaultError> {
+    pub(crate) async fn key_of(&self, name: String) -> Result<Option<ApiKey>, VaultError> {
         match self.passing_keys.get(&name)? {
             Some(key) => Ok(Some(key)),
             None => self.ask_vault(move |vault| vault.get(&name)).await,
@@ -217,7 +274,7 @@ impl Service {
     }
 
     /// The password manager may open a window of its own and wait for the person.
-    async fn ask_vault<T: Send + 'static>(
+    pub(crate) async fn ask_vault<T: Send + 'static>(
         &self,
         question: impl FnOnce(&dyn Vault) -> Result<T, VaultError> + Send + 'static,
     ) -> Result<T, VaultError> {
@@ -227,4 +284,21 @@ impl Service {
             Err(error) => Err(VaultError::new(error)),
         }
     }
+}
+
+/// Of each contact, only what the AI needs.
+fn names_of(people: Vec<(String, Fields)>) -> Vec<(String, PersonName)> {
+    let joined = |parts: [&str; 3]| {
+        let parts = parts.iter().filter(|part| !part.is_empty());
+        parts.copied().collect::<Vec<&str>>().join(" ")
+    };
+    let named = people.into_iter().map(|(id, own)| {
+        let name = PersonName {
+            name: joined([&own.prefix, &own.first, &own.middle]),
+            surname: joined([&own.last, &own.suffix, ""]),
+            job: own.job,
+        };
+        (id, name)
+    });
+    named.collect()
 }

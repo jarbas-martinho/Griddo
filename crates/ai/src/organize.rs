@@ -134,6 +134,7 @@ pub fn question(request: &Request<'_>) -> Question {
         text: describe(request),
         pictures: Vec::new(),
         schema: schema(),
+        is_about_people: false,
     }
 }
 

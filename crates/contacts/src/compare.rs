@@ -16,6 +16,7 @@ pub(crate) const LABEL: &str = "X-ABLABEL";
 /// Something that is not the same in two cards.
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Difference {
     /// Name of the property, such as `TEL`.
     pub property: String,

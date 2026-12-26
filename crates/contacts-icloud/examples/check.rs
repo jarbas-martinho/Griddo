@@ -79,7 +79,7 @@ async fn count(reads: bool) -> Result<(), String> {
     let count = book.count().await.map_err(explained)?;
     println!("Cartões na conta, com contatos e listas: {count}");
     if reads {
-        let contents = book.read().await.map_err(explained)?;
+        let contents = book.read(&|_, _| {}).await.map_err(explained)?;
         let cards: Vec<Card> = contents
             .cards
             .into_iter()
@@ -186,7 +186,7 @@ fn filled_in(card: &Card) -> Result<Fields, String> {
 
 /// Finds the made-up contact, and gives up unless there is exactly one.
 async fn made_up(account: &AddressBook) -> Result<StoredCard, String> {
-    let cards = account.read().await.map_err(explained)?.cards;
+    let cards = account.read(&|_, _| {}).await.map_err(explained)?.cards;
     let is_it = |own: &StoredCard| {
         !own.card.is_list() && own.card.full_name().trim().to_lowercase() == MADE_UP
     };

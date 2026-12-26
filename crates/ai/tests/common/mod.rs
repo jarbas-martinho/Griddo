@@ -88,5 +88,6 @@ pub fn question() -> Question {
         text: "Items".to_owned(),
         pictures: vec![Picture::new(b"\x89PNG".to_vec()).unwrap()],
         schema: json!({ "type": "object" }),
+        is_about_people: false,
     }
 }

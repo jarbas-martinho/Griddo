@@ -7,6 +7,7 @@ use serde::Serialize;
 use crate::{
     card::{Card, CardError, Edit},
     company::{Clue, Companies, Found, find, take_out},
+    copies::sha256,
     fields::Fields,
     name::{capitalized, is_shouted, is_whispered, without_extra_spaces},
     phone::{Added, PhoneReading, PhoneRules, read},
@@ -15,7 +16,7 @@ use crate::{
 /// Why something is suggested.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "TipReason"))]
 pub enum Reason {
     /// The number has no country, so it only works at home.
     Country,
@@ -45,7 +46,7 @@ pub struct Suggestion {
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "NewCompany"))]
 pub struct NewCompany {
     pub name: String,
     pub clue: Clue,
@@ -160,6 +161,20 @@ fn company(fields: &Fields, found: Found) -> Suggestion {
             name: found.fields.company,
             clue: found.clue,
         }),
+    }
+}
+
+impl Suggestion {
+    /// Says which suggestion this is, and stays the same while the card does.
+    pub fn key(&self) -> String {
+        let line = match &self.fix {
+            Fix::Lines(edits) => edits.first().map(|edit| edit.line),
+            Fix::Names { .. } => None,
+        };
+        let company = self.company.as_ref().map(|company| company.name.as_str());
+        let company = company.unwrap_or_default();
+        let what = format!("{:?}|{line:?}|{}|{company}", self.reason, self.before);
+        sha256(what.as_bytes())[..16].to_owned()
     }
 }
 

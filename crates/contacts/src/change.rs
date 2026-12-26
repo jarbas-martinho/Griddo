@@ -31,7 +31,8 @@ pub enum Wanted<'a> {
 }
 
 impl Wanted<'_> {
-    fn apply(self, card: &Card) -> Result<Card, ChangeError> {
+    /// The card as it would be, with nothing else different in it.
+    pub fn apply(self, card: &Card) -> Result<Card, ChangeError> {
         let suggestions = match self {
             Self::Suggestions(suggestions) => suggestions,
             Self::Fields { fields, region } => return Ok(card.with_fields(fields, region)?),
@@ -70,6 +71,18 @@ impl Change {
     /// The name that the contact has now.
     pub fn name(&self) -> String {
         self.before.full_name()
+    }
+
+    pub fn id(&self) -> &CardId {
+        &self.id
+    }
+
+    pub fn before(&self) -> &Card {
+        &self.before
+    }
+
+    pub fn after(&self) -> &Card {
+        &self.after
     }
 
     /// What to show to the person before asking for a yes.

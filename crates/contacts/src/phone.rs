@@ -239,6 +239,11 @@ fn international(digits: &str) -> Option<String> {
     formatted(&format!("+{digits}"), None)
 }
 
+/// Whether there are phone numbers in a place with these two letters.
+pub fn is_region(region: &str) -> bool {
+    region.len() == 2 && region.to_ascii_uppercase().parse::<Region>().is_ok()
+}
+
 fn elsewhere(text: &str, region: &str) -> PhoneReading {
     let region = region.to_ascii_uppercase().parse::<Region>().ok();
     let number = region.and_then(|region| formatted(text, Some(region)));

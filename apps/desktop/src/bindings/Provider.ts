@@ -20,4 +20,12 @@ keyPage: string | null, needsKey: boolean,
 /**
  * Model to start with. Without one, the person picks from the list.
  */
-model: string | null, };
+model: string | null, 
+/**
+ * The one to start with for questions about people, when the usual one keeps what it receives.
+ */
+modelForPeople: string | null, 
+/**
+ * Models that keep what they receive, or that send it to somebody else. The `*` is any text.
+ */
+keepers: Array<string>, };

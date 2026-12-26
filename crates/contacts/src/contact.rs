@@ -35,6 +35,19 @@ impl Card {
         }
     }
 
+    /// Which contacts are in a list, by their [`Card::identity`].
+    pub fn members(&self) -> impl Iterator<Item = String> {
+        let members = self.all("X-ADDRESSBOOKSERVER-MEMBER");
+        members.map(|(_, member)| {
+            let text = member.text();
+            text.trim().trim_start_matches("urn:uuid:").to_owned()
+        })
+    }
+
+    pub fn has_photo(&self) -> bool {
+        self.first("PHOTO").is_some()
+    }
+
     pub fn company(&self) -> String {
         let parts = self.first("ORG").map(Property::parts).unwrap_or_default();
         parts.first().map_or("", |name| name.trim()).to_owned()

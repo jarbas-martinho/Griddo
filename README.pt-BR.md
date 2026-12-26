@@ -102,7 +102,7 @@ O Griddo mexe em um aparelho real, por isso dizemos até onde cada parte foi pro
 | Pegar os prints novos pelo cabo | O mesmo iPhone e o mesmo sistema, na janela do programa |
 | A janela do programa, do conectar ao restaurar | Windows, Linux e macOS, por um roteiro automático e com o iPhone simulado. Também usada por uma pessoa no Windows 11, com um iPhone real |
 | Remover apps e o primeiro "Confiar neste computador?" | Só no iPhone simulado |
-| Contatos do iCloud | Ler uma conta inteira e mudar e desfazer um contato inventado, por uma pessoa no terminal, com uma conta real. As telas, a edição completa, muitos contatos seguidos e a busca com IA, só com uma conta inventada ou com servidores que imitam os de verdade |
+| Contatos do iCloud | Ler uma conta inteira e mudar e desfazer um contato inventado com um de cada campo, por uma pessoa no terminal, com uma conta real. As telas, muitos contatos seguidos e a busca com IA, só com uma conta inventada ou com servidores que imitam os de verdade |
 | Sugestão e leitura de prints por IA | ChatGPT (OpenAI), por uma pessoa com a própria chave. Os outros provedores, só com servidores que os imitam |
 
 O [planejamento](docs/ROADMAP.md) mostra o que falta para ele deixar de ser uma versão de teste.

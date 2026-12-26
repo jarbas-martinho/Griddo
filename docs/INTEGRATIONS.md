@@ -173,9 +173,9 @@ O iCloud oferece os contatos por CardDAV (RFC 6352). A pessoa entra com o e-mail
 | `account.full` | 507 ao gravar |
 | `account.failed` | Qualquer outro número |
 
-O que se viu no iCloud de verdade, com o [teste de gravação](DEPLOYMENT.md#testar-a-gravação), no nome e no telefone de um só contato inventado: ele aceitou o `PUT` por cima da versão lida, mostrou o que foi aprovado na leitura seguinte e fez o mesmo ao desfazer. No iPhone, a foto e a lista do contato continuaram lá.
+O que se viu no iCloud de verdade, com o [teste de gravação](DEPLOYMENT.md#testar-a-gravação), em um só contato inventado, primeiro só com o nome e o telefone e depois com um de cada campo: ele aceitou o `PUT` por cima da versão lida, mostrou o que foi aprovado na leitura seguinte e fez o mesmo ao desfazer. No iPhone, a foto e a lista do contato continuaram lá, o que foi olhado na primeira vez.
 
-O que ainda não se sabe: como ele guarda os outros campos, como endereços, datas e redes sociais, e como responde a muitos contatos seguidos e a um cartão que mudou no meio do caminho.
+O que ainda não se sabe: como ele responde a muitos contatos seguidos e a um cartão que mudou no meio do caminho.
 
 ## Cofre de senhas
 

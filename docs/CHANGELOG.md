@@ -22,7 +22,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ### O que ainda não foi provado
 
-- Uma pessoa gravou e desfez, no iCloud de verdade, o nome e o telefone de um contato inventado, e a foto e a lista dele continuaram lá. Isso foi antes das telas e da edição de todos os campos, que só foram testadas com uma conta simulada e com um servidor que imita o iCloud.
+- Uma pessoa gravou e desfez, no iCloud de verdade e pelo terminal, um contato inventado com um de cada campo. As telas dos contatos só foram testadas com uma conta simulada.
 - Falta gravar muitos contatos seguidos em uma conta de verdade, e ver o que ela responde quando um contato muda no meio.
 - A busca de empresas com IA só foi testada com um servidor que imita um provedor.
 

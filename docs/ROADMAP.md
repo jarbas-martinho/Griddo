@@ -13,7 +13,7 @@ O estado de cada parte em 26 de dezembro de 2026, o que falta para deixar de ser
 | Serviço (`crates/service`) | Pronta | |
 | Interface (`apps/desktop/src`) | As seis etapas, os contatos, as cópias, os ajustes e a ajuda, em dois idiomas | Uso por uma pessoa com um leitor de tela |
 | Janela (`apps/desktop/src-tauri`) | Passa nos testes nos três sistemas. No Windows, no macOS e no Linux, um roteiro automático percorreu o caminho inteiro, com o iPhone simulado. Uma pessoa a instalou e usou no Windows 11, com um iPhone real | Uso por uma pessoa no Linux e no macOS |
-| Contatos (`crates/contacts`, `crates/contacts-icloud`) | Leitura, sugestões, edição de todos os campos, IA opcional e gravação com cópia, revisão e volta, do núcleo às telas, com uma conta simulada e um servidor que imita o iCloud. Em uma conta de verdade, uma pessoa leu tudo e gravou e desfez o nome e o telefone de um contato inventado | Em uma conta de verdade: gravar os outros campos, muitos contatos seguidos e um que mudou no meio. O resto está em [Contatos](#contatos) |
+| Contatos (`crates/contacts`, `crates/contacts-icloud`) | Leitura, sugestões, edição de todos os campos, IA opcional e gravação com cópia, revisão e volta, do núcleo às telas, com uma conta simulada e um servidor que imita o iCloud. Em uma conta de verdade, uma pessoa leu tudo e, pelo terminal, gravou e desfez um contato inventado com um de cada campo | Em uma conta de verdade: usar as telas, gravar muitos contatos seguidos e um que mudou no meio. O resto está em [Contatos](#contatos) |
 | Instaladores | Montados no GitHub para Windows, Linux e macOS (Intel e Apple). O programa instalado abre em cada um, sem iPhone | Assinatura |
 
 ## Antes de deixar de ser uma versão de teste
@@ -32,7 +32,7 @@ Arrumar os contatos da pessoa com a mesma ideia das telas: o Griddo sugere, a pe
 1. **Conectar, contar e ler**, com uma conta de verdade, sem mostrar nomes. Já foi feito, com o teste de [DEPLOYMENT.md](DEPLOYMENT.md#testar-a-conexão-com-os-contatos).
 2. **Gravar com segurança**: cópia antes, revisão, uma mudança por vez e leitura depois, como nas telas. Está pronto, contra um servidor que imita o iCloud.
 3. **Gravar em uma conta de verdade**: mudar um contato inventado, com foto e em uma lista, desfazer e conferir no iPhone. Já foi feito, com o [teste de gravação](DEPLOYMENT.md#testar-a-gravação).
-4. **Editar um contato inteiro**, no núcleo. Está pronto, contra o mesmo servidor. O `write-test` agora preenche um de cada campo, e falta alguém o rodar em uma conta de verdade.
+4. **Editar um contato inteiro**, no núcleo. Está pronto, contra o mesmo servidor. O `write-test` preenche um de cada campo, e uma pessoa já o rodou em uma conta de verdade, com a volta no fim.
 5. **Telas na interface**, em português e em inglês. Estão prontas, com uma conta simulada.
 6. **IA opcional**, só quando a pessoa pede, com nome, sobrenome e cargo, para achar empresas nos nomes. Está pronta, e falta usá-la com um provedor de verdade.
 7. **Outras contas**, como a do Google.

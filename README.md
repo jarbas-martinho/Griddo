@@ -102,7 +102,7 @@ Griddo changes a real device, so we say exactly how far each part has been prove
 | Getting new screenshots over the cable | The same iPhone and system, in the app window |
 | The app window, from connecting to restoring | Windows, Linux and macOS, by an automated script with a simulated iPhone. Also used by a person on Windows 11, with a real iPhone |
 | Removing apps and the first "Trust This Computer?" | Simulated iPhone only |
-| iCloud contacts | Reading a whole account, and changing and restoring one made-up contact, by a person in the terminal with a real account. The screens, the full edit, many contacts in a row and the search with AI only with a made-up account or imitating servers |
+| iCloud contacts | Reading a whole account, and changing and restoring one made-up contact with every kind of field, by a person in the terminal with a real account. The screens, many contacts in a row and the search with AI only with a made-up account or imitating servers |
 | AI suggestions and screenshot reading | ChatGPT (OpenAI), by a person with their own key. The other providers only against servers that imitate them |
 
 The [roadmap](docs/ROADMAP.md) (in Portuguese) lists what is missing before it stops being a test version.

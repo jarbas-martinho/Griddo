@@ -48,6 +48,18 @@ O provedor pode guardar o que recebe, pelas regras dele. O modelo inicial do Cla
 
 A resposta da IA só muda o desenho na tela do computador ou traz datas de último uso, que a pessoa confere antes de o Griddo usá-las na limpeza. Ela não grava nem remove nada.
 
+## Contatos
+
+**O programa instalado não lê contatos.** O código que lê existe, e só o [teste de conexão](DEPLOYMENT.md#testar-a-conexão-com-os-contatos) o usa, quando alguém o abre no terminal. Contatos são dados de outras pessoas, que não escolheram estar ali, e por isso o cuidado é maior:
+
+- o teste comum só conta os cartões, sem pedir o conteúdo deles. Com `diagnosis`, ele lê os cartões na memória e mostra só quantidades, nunca um nome, um telefone ou um e-mail;
+- nada é gravado, nem na conta nem no computador, e nada vai para a IA;
+- a senha é uma senha de app, digitada no terminal, sem aparecer nem ficar guardada. Ela só vai para os servidores do iCloud. A senha principal da conta Apple é recusada antes de sair do computador;
+- os tipos que levam cartões, e-mail e senha não mostram o conteúdo em uma mensagem de erro ou em um log;
+- arquivos `.vcf` ficam fora do repositório e das imagens do Docker. Os dos testes são inventados.
+
+Depois do teste, cancele a senha de app em [account.apple.com](https://account.apple.com).
+
 ## Chaves de IA
 
 - Com "Guardar a chave neste computador", a chave fica no cofre de senhas do sistema: Gerenciador de Credenciais (Windows), Chaves (macOS) ou Secret Service (Linux).

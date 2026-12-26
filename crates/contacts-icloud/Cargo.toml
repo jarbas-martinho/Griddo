@@ -1,0 +1,24 @@
+[package]
+name = "griddo-contacts-icloud"
+description = "Reads the contacts of an iCloud account, and has no way to change them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+griddo-contacts.workspace = true
+reqwest.workspace = true
+roxmltree = "0.21.3"
+thiserror.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+rpassword = "8"
+tokio = { workspace = true, features = ["macros", "rt"] }
+wiremock.workspace = true
+
+[lints]
+workspace = true

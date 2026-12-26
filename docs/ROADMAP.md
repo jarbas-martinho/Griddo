@@ -13,6 +13,7 @@ O estado de cada parte em 25 de dezembro de 2026, o que falta para deixar de ser
 | Serviço (`crates/service`) | Pronta | |
 | Interface (`apps/desktop/src`) | As seis etapas, as cópias, os ajustes e a ajuda, em dois idiomas | Uso por uma pessoa com um leitor de tela |
 | Janela (`apps/desktop/src-tauri`) | Passa nos testes nos três sistemas. No Windows, no macOS e no Linux, um roteiro automático percorreu o caminho inteiro, com o iPhone simulado. Uma pessoa a instalou e usou no Windows 11, com um iPhone real | Uso por uma pessoa no Linux e no macOS |
+| Contatos (`crates/contacts`, `crates/contacts-icloud`) | Leitura, regras e teste de conexão, provados com cartões inventados e um servidor que imita o iCloud. O programa instalado ainda não os usa | Conectar a uma conta de verdade. O resto está em [Contatos](#contatos) |
 | Instaladores | Montados no GitHub para Windows, Linux e macOS (Intel e Apple). O programa instalado abre em cada um, sem iPhone | Assinatura |
 
 ## Antes de deixar de ser uma versão de teste
@@ -22,6 +23,17 @@ O estado de cada parte em 25 de dezembro de 2026, o que falta para deixar de ser
 3. Fazer o primeiro "Confiar neste computador?" pelo próprio Griddo, em um iPhone que ainda não confia no computador.
 4. Usar o programa instalado no Linux e no macOS, com um iPhone. No Windows já foi feito.
 5. Assinar os instaladores, ou decidir que ficam sem assinatura. Sem ela, o Windows e o macOS avisam que a origem é desconhecida.
+
+## Contatos
+
+Arrumar os contatos da pessoa com a mesma ideia das telas: o Griddo sugere, a pessoa confere e só então algo muda. O caminho escolhido é a conta do iCloud, que leva a mudança ao iPhone sozinha. A ordem é esta:
+
+1. **Conectar e contar**, com uma conta de verdade, sem mostrar nomes. O teste está em [DEPLOYMENT.md](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Se a conta não deixar, o plano para aqui.
+2. **Gravar em uma conta de testes**: criar, mudar e apagar um contato inventado, com foto e em uma lista, e conferir no iPhone.
+3. **Gravar com segurança**: cópia antes, revisão, uma mudança por vez e leitura depois, como nas telas.
+4. **Telas na interface**, em português e em inglês.
+5. **IA opcional**, desligada no começo, só com nome, empresa e cargo.
+6. **Outras contas**, como a do Google.
 
 ## Depois
 

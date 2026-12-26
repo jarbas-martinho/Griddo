@@ -1,6 +1,6 @@
 # Integrações
 
-O Griddo fala com três coisas fora dele: o iPhone, pelo serviço USB do sistema, o cofre de senhas do sistema e, se a pessoa quiser, um provedor de IA. Este documento diz como cada conversa funciona e como acrescentar um provedor. O que cada uma leva de dados pessoais está em [SECURITY.md](SECURITY.md).
+O Griddo fala com três coisas fora dele: o iPhone, pelo serviço USB do sistema, o cofre de senhas do sistema e, se a pessoa quiser, um provedor de IA. Há também uma conversa com os contatos do iCloud, que por enquanto só existe em um teste para quem desenvolve. Este documento diz como cada conversa funciona e como acrescentar um provedor. O que cada uma leva de dados pessoais está em [SECURITY.md](SECURITY.md).
 
 ## iPhone
 
@@ -118,6 +118,40 @@ Um protocolo novo pede mais três passos:
 
 Depois, rode `scripts/check-bindings.sh`, que gera de novo os tipos da interface.
 
+## Contatos do iCloud
+
+**O programa instalado ainda não usa esta parte.** Ela existe em `crates/contacts-icloud` e no [teste de conexão](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Foi provada contra um servidor que imita o iCloud, não com uma conta de verdade.
+
+O iCloud oferece os contatos por CardDAV (RFC 6352). A pessoa entra com o e-mail da conta Apple e uma senha de app, que ela cria em [account.apple.com](https://account.apple.com) e pode cancelar quando quiser. A conta precisa da autenticação de dois fatores.
+
+| Passo | Pedido | O que traz |
+|---|---|---|
+| 1 | `PROPFIND` em `https://contacts.icloud.com/` | O endereço da conta |
+| 2 | `PROPFIND` na conta | Onde ficam as agendas, em um servidor próprio da conta |
+| 3 | `PROPFIND` nesse lugar | Quais são as agendas |
+| 4 | `PROPFIND` em cada agenda | O endereço e a versão de cada cartão, sem o conteúdo. É o que basta para contar |
+| 5 | `REPORT` em cada agenda | Os cartões, 50 por vez |
+
+- **Só lê.** Esses dois pedidos são os únicos que existem no código, e nenhum muda a conta.
+- **A senha só vai para a Apple.** Os endereços vêm nas respostas do servidor, e o Griddo só segue os que são `https` e de `icloud.com`. Redirecionamentos não são seguidos.
+- **A senha principal da conta não sai do computador.** O que não tem o formato de uma senha de app é recusado antes de qualquer pedido.
+- **Uma parte nunca passa pelo todo.** Se o servidor corta a lista ou não responde sobre um cartão que listou, a leitura falha.
+- **Nada é repetido sozinho.** Quando a Apple pede para esperar, a falha traz por quanto tempo, se ela disser.
+
+| Código | Quando aparece |
+|---|---|
+| `icloud.wrongPassword` | 401 |
+| `icloud.notAllowed` | 403 |
+| `icloud.busy` | 429 ou 503 |
+| `icloud.timedOut` | Fim da espera |
+| `icloud.unreachable` | Não houve conexão |
+| `icloud.strangeAddress` | O servidor apontou para um endereço que não é dele |
+| `icloud.badAddress` | O endereço escolhido não é válido ou não usa `https` |
+| `icloud.noAddressBook` | A conta não mostrou uma agenda |
+| `icloud.incomplete` | 507, ou uma resposta sem tudo o que foi pedido |
+| `icloud.badAnswer` | A resposta não é a do protocolo |
+| `icloud.failed` | Qualquer outro número |
+
 ## Cofre de senhas
 
 As chaves de IA passam pela biblioteca `keyring`.
@@ -139,6 +173,6 @@ O GitHub Actions confere o código e monta os instaladores. O Dependabot propõe
 - **Servidor do projeto.** Não existe.
 - **Estatísticas de uso ou envio de erros.** Não há nenhum. O log fica no computador.
 - **Atualização automática.** Não há. Uma versão nova é baixada e instalada pela pessoa.
-- **App Store e conta Apple.** O Griddo só usa o que o próprio iPhone informa, pelo cabo ou pelo Wi-Fi, quando o serviço USB do sistema o mostra assim.
+- **App Store e conta Apple.** O programa instalado não entra em nenhuma das duas. Só o teste de conexão com os [contatos do iCloud](#contatos-do-icloud) entra na conta, com a senha de app de quem o abre. O Griddo só usa o que o próprio iPhone informa, pelo cabo ou pelo Wi-Fi, quando o serviço USB do sistema o mostra assim.
 
 Uma ressalva: em um Windows sem o WebView2, o componente que desenha a janela, o instalador o baixa da Microsoft.

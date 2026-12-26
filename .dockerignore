@@ -24,6 +24,8 @@ apps/desktop/src-tauri/gen
 **/*.plist
 !**/tests/fixtures/*.plist
 !apps/desktop/src-tauri/*.plist
+**/*.vcf
+!**/tests/fixtures/*.vcf
 
 # The files of Docker and of the editors
 .dockerignore

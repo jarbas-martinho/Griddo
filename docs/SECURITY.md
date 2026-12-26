@@ -1,6 +1,6 @@
 # Segurança e dados pessoais
 
-Tudo o que o Griddo lê do iPhone fica no computador da pessoa. O projeto não tem servidor, não coleta estatísticas e não recebe nenhum dado. A única saída é a IA, que é opcional: o Griddo só fala com o provedor que a pessoa escolheu, e só quando ela pede.
+Tudo o que o Griddo lê do iPhone fica no computador da pessoa. O projeto não tem servidor, não coleta estatísticas e não recebe nenhum dado. Há duas saídas, as duas opcionais: a IA, com o provedor que a pessoa escolheu e só quando ela pede, e a conta do iCloud, se ela entrar para arrumar os [contatos](#contatos).
 
 Para contar uma falha de segurança, vá direto a [Como relatar uma falha](#como-relatar-uma-falha).
 
@@ -22,6 +22,9 @@ Para contar uma falha de segurança, vá direto a [Como relatar uma falha](#como
 | O que a pessoa escreve para a IA | Montar a sugestão | Memória | Fechar o programa |
 | Ajustes, com os apps e as palavras que a pessoa protegeu | Repetir as escolhas dela | `settings.json` | A pessoa apagar |
 | Chaves de IA | Falar com o provedor | Cofre de senhas do sistema ou memória | A pessoa remover a chave |
+| Contatos do iCloud | Sugerir, editar e comparar | Memória | A pessoa sair da conta ou fechar o programa |
+| Contatos que iam mudar, como estavam | Desfazer | Cópias em `contacts/`, sem senha | A pessoa apagar a cópia |
+| E-mail e senha de app dos contatos | Entrar na conta | Cofre de senhas do sistema ou memória | A pessoa sair da conta |
 
 O que fica na memória sobre um iPhone também some quando outro é aberto.
 
@@ -33,12 +36,13 @@ O campo `iTunesMetadata`, que o iPhone manda com cada app, traz também dados da
 
 ## O que vai para a IA
 
-Nada é enviado sem um clique: "Montar sugestão" ou "Ler", na leitura dos prints. O teste da chave só pergunta ao provedor quais modelos existem. Com "Regras simples", nada sai do computador.
+Nada é enviado sem um clique: "Montar sugestão", "Ler", na leitura dos prints, ou "Enviar", na busca de empresas nos contatos. O teste da chave só pergunta ao provedor quais modelos existem. Com "Regras simples", nada sai do computador.
 
 | Pedido | O que vai |
 |---|---|
 | Sugestão das telas | Nome, tipo e assunto de cada item, os nomes das pastas, como as telas estão, os limites do aparelho, as escolhas de como organizar, os itens da barra, os de todo dia e os do trabalho, e o que a pessoa escreveu no pedido e em "Com o que você trabalha?" |
 | Leitura dos prints | Os prints, os nomes dos apps instalados e a data de hoje |
+| Empresas nos nomes dos contatos | Nome, sobrenome e cargo de quem não tem empresa nem uma sugestão dela. O que está em [Contatos](#contatos) |
 
 Nunca vão os identificadores dos apps (`bundle id`), as datas de último uso já lidas, o UDID, o nome do iPhone, a conta Apple nem o retrato da primeira tela. Quando o iPhone não informa o nome de um app, vai no lugar só o fim do identificador, como `tradutor` em `com.example.tradutor`. Um print mostra o que a pessoa fotografou: datas, tamanhos e o que mais estiver na imagem.
 
@@ -46,22 +50,36 @@ Antes de pedir uma sugestão, "O que é enviado?" e depois "Ler o texto inteiro"
 
 O provedor pode guardar o que recebe, pelas regras dele. O modelo inicial do Claude exige retenção de 30 dias. Para nada sair do computador, use as regras simples ou um modelo local. Os provedores e os endereços estão em [INTEGRATIONS.md](INTEGRATIONS.md#provedores-de-ia).
 
-A resposta da IA só muda o desenho na tela do computador ou traz datas de último uso, que a pessoa confere antes de o Griddo usá-las na limpeza. Ela não grava nem remove nada.
+A resposta da IA só muda o desenho na tela do computador, traz datas de último uso, que a pessoa confere antes de o Griddo usá-las na limpeza, ou aponta empresas em nomes, que chegam desmarcadas. Ela não grava nem remove nada.
 
 ## Contatos
 
-**O programa instalado não lê nem grava contatos.** O código existe, e só os testes de [DEPLOYMENT.md](DEPLOYMENT.md#testar-a-conexão-com-os-contatos) o usam, quando alguém os abre no terminal. Contatos são dados de outras pessoas, que não escolheram estar ali, e por isso o cuidado é maior:
+Contatos são dados de outras pessoas, que não escolheram estar ali. Por isso o cuidado é maior. Nada disto acontece se a pessoa não entrar em uma conta.
 
-- o teste comum só conta os cartões, sem pedir o conteúdo deles. Com `diagnosis`, ele lê os cartões na memória e mostra só quantidades, nunca um nome, um telefone ou um e-mail;
-- esses dois não gravam nada, nem na conta nem no computador;
-- `write-test` grava, e só em um contato inventado, chamado "griddo teste". Ele mostra o antes e o depois, espera a pessoa digitar que sim e oferece desfazer. Foi feito para uma conta de testes;
-- toda gravação vem depois de uma cópia dos contatos que vão mudar. **Essa cópia é um arquivo comum, sem senha**, com nomes, telefones e o que mais o contato tiver. Só o usuário do computador a abre no Linux e no macOS. No Windows valem as permissões da pasta. O nome da pasta não mostra o e-mail da conta, e o Griddo nunca apaga uma cópia;
-- nada vai para a IA;
-- a senha é uma senha específica de app, criada só para isto e digitada no terminal, sem aparecer nem ficar guardada. Ela só vai para os servidores do iCloud. A senha principal da conta Apple é recusada antes de sair do computador;
-- os tipos que levam cartões, e-mail e senha não mostram o conteúdo em uma mensagem de erro ou em um log;
-- arquivos `.vcf` ficam fora do repositório e das imagens do Docker. Os dos testes são inventados.
+**A senha**
 
-Depois do teste, cancele a senha de app em [account.apple.com](https://account.apple.com).
+- É uma senha de app, que a pessoa cria em [account.apple.com](https://account.apple.com) só para o Griddo e cancela quando quiser. O que não tem o formato de uma, como a senha principal da conta Apple, é recusado antes de sair do computador.
+- Ela só vai para os servidores do iCloud, ou para o servidor que a pessoa escreveu nos ajustes, sempre por `https`.
+- Com "Lembrar neste computador", ela e o e-mail ficam juntos no cofre de senhas do sistema, e só depois de a conta a aceitar. Sem isso, valem até o programa fechar. "Sair da conta" apaga os dois.
+
+**Os contatos**
+
+- Ficam na memória enquanto a conta está aberta. As sugestões são feitas no próprio computador.
+- Nada é gravado sem a revisão e o sim da pessoa. O Griddo não cria, não junta e não apaga contatos, não muda foto nem listas e não grava por cima do que mudou em outro lugar.
+- Toda gravação vem depois de uma cópia dos contatos que vão mudar. **Essa cópia é um arquivo comum, sem senha**, com nomes, telefones e o que mais o contato tiver. Só o usuário do computador a abre no Linux e no macOS. No Windows valem as permissões da pasta. O nome da pasta não mostra o e-mail da conta, e o Griddo nunca apaga uma cópia.
+
+**A IA**
+
+- Só entra se a pessoa apertar "Procurar mais com IA" e depois "Enviar". Antes do envio, a janela mostra todos os nomes que vão e o pedido inteiro.
+- Vão o nome, o sobrenome e o cargo dos contatos sem empresa em que as regras também não acharam uma, e uma lista de nomes é um dado pessoal. Não vão telefones, e-mails, endereços, anotações, fotos nem os dados da conta. O contato da própria pessoa, se não tiver empresa, vai como os outros.
+- Os modelos que se sabe que guardam o que recebem são recusados. No OpenRouter, o pedido exige um provedor que não retenha nem use os dados. Nos outros, vale a regra de cada empresa, que pode guardar o pedido por algum tempo. Um modelo local não envia nada para fora.
+
+**O que não vaza por engano**
+
+- Os tipos que levam cartões, e-mail e senha não mostram o conteúdo em uma mensagem de erro nem no log.
+- Arquivos `.vcf` ficam fora do repositório e das imagens do Docker, menos o de contatos inventados do simulador.
+
+Os [testes no terminal](DEPLOYMENT.md#testar-a-conexão-com-os-contatos) seguem as mesmas regras. Os comuns não gravam nada e só mostram quantidades. `write-test` só mexe em um contato inventado, chamado "griddo teste", e foi feito para uma conta de testes. Depois deles, cancele a senha de app.
 
 ## Chaves de IA
 
@@ -77,7 +95,7 @@ O log ajuda a entender um erro. São no máximo dois arquivos de até 1 MB, o at
 
 | Tem | Não tem |
 |---|---|
-| Versão do Griddo e sistema | Identificador ou nome do iPhone |
+| Versão do Griddo e sistema | Identificador ou nome do iPhone, contatos, e-mail ou senha |
 | Nome dos pedidos que falharam e a hora em que a busca por iPhones deu um resultado diferente | Nomes de apps |
 | Códigos de erro e avisos | Chaves e conteúdo das telas |
 
@@ -105,11 +123,11 @@ A cópia guarda as telas, não os apps nem os dados deles. A remoção só foi t
 
 ## O que protege o programa
 
-**Janela.** A página não acessa a internet: a política de conteúdo (CSP) só a deixa falar com o próprio programa. Ela tem três comandos, e nenhum recebe um caminho ou um endereço para abrir. Só uma cópia do Griddo roda por vez.
+**Janela.** A página não acessa a internet: a política de conteúdo (CSP) só a deixa falar com o próprio programa. Ela tem cinco comandos, e nenhum recebe um caminho ou um endereço para abrir. Só uma cópia do Griddo roda por vez.
 
 **Arquivos trazidos pela pessoa.** Uma cópia vinda de fora precisa ser uma lista de propriedades em XML de poucos megabytes. As binárias são recusadas.
 
-**Servidor de desenvolvimento.** Ele só conhece iPhones simulados e, no uso comum, só atende este computador. Também recusa pedidos em que o `Host` não é `localhost` nem um endereço numérico. Sem isso, um site aberto no navegador poderia alcançá-lo por um nome que aponta para o computador (DNS rebinding).
+**Servidor de desenvolvimento.** Ele só conhece iPhones e contatos inventados e, no uso comum, só atende este computador. Também recusa pedidos em que o `Host` não é `localhost` nem um endereço numérico. Sem isso, um site aberto no navegador poderia alcançá-lo por um nome que aponta para o computador (DNS rebinding).
 
 **Dependências.** `cargo audit` e `npm audit` rodam toda semana. Dois avisos conhecidos são aceitos em `.cargo/audit.toml`: uma falha ainda sem correção e uma biblioteca sem manutenção. Os dois vêm da `idevice`, a biblioteca que fala com o iPhone:
 
@@ -132,8 +150,9 @@ Para apagar tudo:
    - **Linux:** ela costuma aparecer como `keyring:ai:other@https://ia.example.com@Griddo`.
 
    Desinstalar o programa não apaga as chaves.
-2. Feche o Griddo e apague as [pastas de dados e de log](DEPLOYMENT.md#pastas-e-arquivos). As cópias das telas vão junto.
-3. Se quiser, desfaça a confiança entre o iPhone e o computador. Esse registro é do serviço USB do sistema. No Windows e no macOS, esse serviço é o da Apple, e o app dela usa o mesmo registro: sem ele, o iPhone volta a perguntar "Confiar neste computador?" também para esse app. O Griddo não o apaga.
+2. Em "Contatos", aperte "Sair da conta", que apaga a senha de app deste computador, e cancele essa senha em [account.apple.com](https://account.apple.com). No cofre, a entrada dela começa com `contacts:`.
+3. Feche o Griddo e apague as [pastas de dados e de log](DEPLOYMENT.md#pastas-e-arquivos). As cópias das telas e as dos contatos vão junto.
+4. Se quiser, desfaça a confiança entre o iPhone e o computador. Esse registro é do serviço USB do sistema. No Windows e no macOS, esse serviço é o da Apple, e o app dela usa o mesmo registro: sem ele, o iPhone volta a perguntar "Confiar neste computador?" também para esse app. O Griddo não o apaga.
 
 ## Como relatar uma falha
 

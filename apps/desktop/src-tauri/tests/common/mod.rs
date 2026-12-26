@@ -4,7 +4,7 @@
 
 use std::{path::Path, sync::Arc, time::Duration};
 
-use griddo_service::{Computer, MemoryVault};
+use griddo_service::{Computer, ICloud, MemoryVault};
 use griddo_simulator::{SimulatedGateway, SimulatedIphone};
 use serde_json::{Value, json};
 use tauri::{
@@ -35,6 +35,7 @@ impl Program {
             folder: folder.to_owned(),
             cable: Box::new(move |_| gateway.clone()),
             vault: Arc::new(MemoryVault::default()),
+            address_books: Arc::new(ICloud),
         })
     }
 

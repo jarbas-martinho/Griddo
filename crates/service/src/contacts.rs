@@ -210,10 +210,11 @@ impl Service {
 
     /// The open account, as it was read.
     pub async fn contacts(&self) -> Result<Option<ContactsView>, Failure> {
-        let mut open = self.agenda.lock().await;
-        open.as_mut()
-            .map(|agenda| self.show_contacts(agenda))
-            .transpose()
+        match self.agenda().await {
+            Ok(mut agenda) => Ok(Some(self.show_contacts(&mut agenda)?)),
+            Err(ServiceError::NoAccount) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
     }
 
     /// Closes the account and forgets its password. The copies stay.
@@ -416,8 +417,12 @@ impl Service {
     /// The open account. Requests that change it wait for one another here.
     pub(crate) async fn agenda(&self) -> Result<MappedMutexGuard<'_, Agenda>, ServiceError> {
         let agenda = self.agenda.lock().await;
-        tokio::sync::MutexGuard::try_map(agenda, Option::as_mut)
-            .map_err(|_| ServiceError::NoAccount)
+        let mut agenda = tokio::sync::MutexGuard::try_map(agenda, Option::as_mut)
+            .map_err(|_| ServiceError::NoAccount)?;
+        // The settings are saved without waiting for a writing to end, so this is where the
+        // account hears of them.
+        agenda.set_rules(self.chosen().contacts.rules());
+        Ok(agenda)
     }
 
     fn tell_contacts(&self, step: ContactsStep) {
@@ -454,10 +459,6 @@ impl ContactSettings {
             Ok(address) => format!("contacts:{}", address.origin().ascii_serialization()),
             Err(_) => "contacts:icloud".to_owned(),
         }
-    }
-
-    pub(crate) fn take_rules_to(&self, agenda: &mut Agenda) {
-        agenda.set_rules(self.rules());
     }
 }
 

@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { connectBridge } from '../service';
 import type { OwnProtections, Settings } from '../service/types';
 import { AI, fails, FakeService, homeOf, installed, SETTINGS, settle } from '../test/fake';
+import { accountOf } from '../test/contacts';
 import { arrive } from '../state/phone';
-import { get, set } from '../state/store';
+import { get, patch, set } from '../state/store';
 import { SettingsStep } from './settings';
 
 const APPS = [installed('mail'), installed('chess'), installed('bank', { protection: 'bank' })];
@@ -189,6 +190,48 @@ test('the folder with the copies opens', async () => {
   expect(opened).toBe(1);
 });
 
+describe('the contacts', () => {
+  test('have the country and the area code of the phones', async () => {
+    show();
+    expect(screen.getByText('Para os números sem o código do país. Agora: Brasil.')).toBeVisible();
+    await userEvent.clear(field('País dos telefones'));
+    await userEvent.type(field('País dos telefones'), 'pt{Enter}');
+    await userEvent.type(field('Meu DDD'), '61{Enter}');
+    await act(settle);
+    expect(saved()?.contacts).toMatchObject({ region: 'PT', areaCode: '61' });
+    expect(screen.getByText(/Agora: Portugal\./)).toBeVisible();
+  });
+
+  test('show the code as the Rust side takes it', async () => {
+    show();
+    service.answers.saveSettings = ({ settings }) => ({ ...settings, contacts: { ...settings.contacts, areaCode: '61' } });
+    await userEvent.type(field('Meu DDD'), '(61){Enter}');
+    await act(settle);
+    expect(field('Meu DDD')).toHaveValue('61');
+  });
+
+  test('may have a model of their own for the names of people', async () => {
+    service.answers.modelsForPeople = [{ id: 'keeps-nothing', name: 'Keeps nothing' }];
+    set({ ai: { ...AI, hasKey: true, ready: true } });
+    show();
+    await act(settle);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Modelo para nomes de pessoas' }), 'Keeps nothing');
+    expect(saved()?.ai.modelsForPeople).toEqual({ [SETTINGS.ai.provider]: 'keeps-nothing' });
+  });
+
+  test('do not change of server while an account is open', async () => {
+    show();
+    act(() => { patch('contacts', { open: accountOf() }); });
+    await userEvent.click(button('Avançado'));
+    expect(field('Servidor dos contatos')).toBeDisabled();
+    expect(screen.getByText('Saia da conta para trocar.')).toBeVisible();
+    act(() => { patch('contacts', { open: null }); });
+    await userEvent.type(field('Servidor dos contatos'), 'https://dav.example.com{Enter}');
+    await act(settle);
+    expect(saved()?.contacts.address).toBe('https://dav.example.com');
+  });
+});
+
 describe('what is advanced', () => {
   test('waits behind a button', async () => {
     show();
@@ -203,6 +246,7 @@ describe('what is advanced', () => {
     const numbers = [
       'Espera para achar o iPhone', 'Espera por cada resposta', 'Espera por “Confiar”', 'Espera pela lista de apps', 'Espera para remover um app', 'Espera ao gravar',
       'Leituras até desistir', 'Tempo entre as leituras', 'Maior lado de cada imagem', 'Prints por vez', 'Tamanho máximo', 'Espera pela resposta', 'Tempo entre as buscas',
+      'Espera pela conta', 'Contatos lidos por vez', 'Leituras depois de gravar', 'Tempo entre as leituras da conta',
     ];
     for (const [index, name] of numbers.entries()) {
       await userEvent.clear(field(name));
@@ -212,6 +256,7 @@ describe('what is advanced', () => {
     expect(saved()).toMatchObject({
       cable: { address: '', detectionSeconds: 101, requestSeconds: 102, pairingSeconds: 103, appsSeconds: 104, removalSeconds: 105, writeReplySeconds: 106 },
       patience: { reads: 107, waitMs: 108 }, pictures: { longestSide: 109, most: 110, lookSeconds: 113 }, ai: { maxOutputTokens: 111, timeoutSeconds: 112 },
+      contacts: { address: '', timeoutSeconds: 114, batch: 115, reads: 116, waitMs: 117 },
     });
   });
 

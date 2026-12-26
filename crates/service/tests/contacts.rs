@@ -412,6 +412,28 @@ async fn stopping_ends_the_contact_of_the_moment_and_leaves_the_others() {
 }
 
 #[tokio::test]
+async fn the_settings_do_not_wait_for_the_writing_to_end() {
+    let desk = Desk::new();
+    enter(&desk.service).await;
+    let plan = desk.service.plan_contacts().await.unwrap();
+    let mut news = desk.service.events();
+    desk.account.set_delay(Duration::from_millis(20));
+    let service = desk.service.clone();
+    let writing = tokio::spawn(async move { service.write_contacts(plan.fingerprint).await });
+    news.recv().await.unwrap();
+
+    let settings = ContactSettings {
+        area_code: "61".to_owned(),
+        ..ContactSettings::default()
+    };
+    save(&desk.service, settings).await;
+    assert!(desk.service.is_changing());
+
+    writing.await.unwrap().unwrap();
+    assert_eq!(now(&desk.service).await.without_area_code, 0);
+}
+
+#[tokio::test]
 async fn a_copy_takes_the_contacts_back() {
     let desk = Desk::new();
     enter(&desk.service).await;

@@ -11,6 +11,9 @@ export type Fault =
   | 'savesScreenshotsLate' | 'hidesPhotos'
   | { takesReads: number } | { refusesRemoval: string } | { dropsOnRemoval: string };
 
+/** The bad days of a made-up account, as `AccountFault` of crates/simulator has them. */
+export type AccountFault = 'refusesPassword' | { goesAwayAfter: number } | { changesFirst: string } | { refuses: string };
+
 interface Happening { connected?: boolean; readiness?: Readiness; delayMs?: number; faults?: Fault[]; screenshots?: number }
 
 /** The screens by name, the dock first. A folder is its name and what is inside. */
@@ -36,6 +39,12 @@ export class Desk {
   /** Makes something happen to an iPhone. The new faults take the place of the old ones. */
   async iphone(happening: Happening, number = 0): Promise<void> {
     const response = await this.#http.post(`/api/${this.name}/iphones/${number}`, { data: happening });
+    expect(response.ok(), `the server took ${JSON.stringify(happening)}`).toBe(true);
+  }
+
+  /** Makes something happen to the account with the contacts. */
+  async contacts(happening: { delayMs?: number; faults?: AccountFault[] }): Promise<void> {
+    const response = await this.#http.post(`/api/${this.name}/contacts`, { data: happening });
     expect(response.ok(), `the server took ${JSON.stringify(happening)}`).toBe(true);
   }
 

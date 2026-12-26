@@ -6,16 +6,21 @@ import { onShortcut } from './frame/shortcuts';
 import { Side } from './frame/side';
 import { Spoken, Toast } from './frame/toast';
 import { CleanDialog } from './dialogs/clean';
+import { ContactsAiDialog } from './dialogs/contacts-ai';
+import { ContactsCompareDialog } from './dialogs/contacts-compare';
+import { ContactsLeaveDialog } from './dialogs/contacts-leave';
+import { ContactsWriteDialog } from './dialogs/contacts-write';
 import { KeyDialog } from './dialogs/key';
 import { LicensesDialog } from './dialogs/licenses';
 import { SentDialog } from './dialogs/sent';
 import { cx } from './parts/cx';
 import { openCopies } from './state/copies';
 import { say } from './state/messages';
-import { type DialogId, get, set, type State, type StepId, useApp } from './state/store';
+import { type Contacts, type DialogId, get, set, type State, type StepId, useApp } from './state/store';
 import { reviewAgain } from './state/write';
 import { CleanStep } from './steps/clean';
 import { ConnectStep } from './steps/connect';
+import { ContactsStep } from './steps/contacts';
 import { CopiesStep } from './steps/copies';
 import { CopyStep } from './steps/copy';
 import { HelpStep } from './steps/help';
@@ -26,9 +31,12 @@ import { WriteStep } from './steps/write';
 
 const VIEWS: Record<StepId, ReactNode> = {
   connect: <ConnectStep />, copy: <CopyStep />, usage: <UsageStep />, clean: <CleanStep />, screens: <ScreensStep />, write: <WriteStep />,
-  copies: <CopiesStep />, settings: <SettingsStep />, help: <HelpStep />,
+  contacts: <ContactsStep />, copies: <CopiesStep />, settings: <SettingsStep />, help: <HelpStep />,
 };
-const DIALOGS: Record<DialogId, ReactNode> = { key: <KeyDialog />, clean: <CleanDialog />, sent: <SentDialog />, licenses: <LicensesDialog /> };
+const DIALOGS: Record<DialogId, ReactNode> = {
+  key: <KeyDialog />, clean: <CleanDialog />, sent: <SentDialog />, licenses: <LicensesDialog />,
+  contactsWrite: <ContactsWriteDialog />, contactsAi: <ContactsAiDialog />, contactsCompare: <ContactsCompareDialog />, contactsLeave: <ContactsLeaveDialog />,
+};
 /** These have no sheet at the right. */
 const FULL: StepId[] = ['settings', 'help'];
 
@@ -43,18 +51,21 @@ function usePage(): void {
   }, [language, theme]);
 }
 
-/** The step where what the person waited for is there: the dates, the suggestion or what came of a write. */
-const arrivedAt = ({ step, usage, suggestion, writing }: State): StepId | null =>
+const isWaiting = ({ view, running }: Contacts): boolean => running || view === 'door' || view === 'reading';
+
+/** The step where what the person waited for is there: the dates, the suggestion, the contacts or what came of a write. */
+const arrivedAt = ({ step, usage, suggestion, writing, contacts }: State): StepId | null =>
   ((step === 'usage' && usage.state === 'check') || (step === 'screens' && suggestion.state === 'ready')
-    || (step === 'write' && (writing.state === 'done' || writing.state === 'failed')) ? step : null);
+    || (step === 'write' && (writing.state === 'done' || writing.state === 'failed')) || (step === 'contacts' && !isWaiting(contacts)) ? step : null);
 
 /**
  * The keyboard goes to the title of the sheet when the button that was used is gone, and not to the top of the window.
  * Who took it somewhere else in the meantime is told the title. Nothing changes for who has not done anything yet.
  */
 function useTitleFocus(step: StepId): void {
-  const now = useApp(({ link, usage, clean, suggestion, writing }) =>
-    [link.type, usage.state, clean.state, clean.listed.length, suggestion.state, writing.state].join());
+  const now = useApp(({ link, usage, clean, suggestion, writing, contacts }) => [
+    link.type, usage.state, clean.state, clean.listed.length, suggestion.state, writing.state, contacts.view, contacts.reading, contacts.running, contacts.chosen.length,
+  ].join());
   const arrived = useApp(arrivedAt);
   const before = useRef({ step, arrived });
   useEffect(() => {

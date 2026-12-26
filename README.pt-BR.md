@@ -36,6 +36,7 @@ Mover dezenas de ícones com um dedo, uma tela por vez, é demorado. O Griddo p�
 - **Ache o que você não usa mais.** Veja os apps parados, com tamanho e último uso, e escolha o que sai.
 - **Uma cópia antes de cada mudança.** O Griddo guarda as telas em um arquivo, nunca escreve por cima de uma cópia antiga e traz qualquer uma de volta.
 - **Revisado, gravado, conferido.** Você vê antes tudo o que muda. Depois de gravar, o Griddo lê o iPhone de novo e compara.
+- **Arrume os contatos do iCloud.** Complete os telefones, acerte as letras dos nomes e passe para o campo certo a empresa escrita no nome. Edite um contato inteiro, revise tudo e volte atrás se mudar de ideia. Esta parte fala com o iCloud, e não com o cabo, e é bem nova: veja [o que já foi testado](#o-que-já-foi-testado).
 - **Feito para todos.** Português do Brasil e inglês, claro e escuro, menos movimento, alto contraste e textos para leitores de tela.
 
 ### Um desenho novo em um clique
@@ -87,7 +88,7 @@ cd griddo
 docker compose up --build
 ```
 
-Abra http://127.0.0.1:5173. Os iPhones dali são inventados: pode mover, remover e quebrar à vontade.
+Abra http://127.0.0.1:5173. Os iPhones e os contatos dali são inventados: pode mover, remover e quebrar à vontade.
 
 Para montar o programa por conta própria, siga [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -101,6 +102,7 @@ O Griddo mexe em um aparelho real, por isso dizemos até onde cada parte foi pro
 | Pegar os prints novos pelo cabo | O mesmo iPhone e o mesmo sistema, na janela do programa |
 | A janela do programa, do conectar ao restaurar | Windows, Linux e macOS, por um roteiro automático e com o iPhone simulado. Também usada por uma pessoa no Windows 11, com um iPhone real |
 | Remover apps e o primeiro "Confiar neste computador?" | Só no iPhone simulado |
+| Contatos do iCloud | Ler uma conta inteira e mudar e desfazer um contato inventado, por uma pessoa no terminal, com uma conta real. As telas, a edição completa, muitos contatos seguidos e a busca com IA, só com uma conta inventada ou com servidores que imitam os de verdade |
 | Sugestão e leitura de prints por IA | ChatGPT (OpenAI), por uma pessoa com a própria chave. Os outros provedores, só com servidores que os imitam |
 
 O [planejamento](docs/ROADMAP.md) mostra o que falta para ele deixar de ser uma versão de teste.
@@ -116,7 +118,9 @@ O [planejamento](docs/ROADMAP.md) mostra o que falta para ele deixar de ser uma 
 
 O Griddo não tem servidor nem coleta estatísticas. O que ele lê do iPhone fica no seu computador.
 
-A IA é opcional e fica desligada até você configurar uma. Quando você a usa, os nomes dos apps, a arrumação das telas e os prints que você mandar ler vão para o provedor escolhido. Dá para ler o texto inteiro de um pedido de sugestão antes de enviar. Os detalhes estão em [docs/SECURITY.md](docs/SECURITY.md).
+Os contatos também são opcionais. O Griddo só entra na sua conta do iCloud se você der uma senha de app, que pode cancelar quando quiser, e nada é gravado sem o seu sim. Antes, os contatos que vão mudar são guardados em um arquivo comum no seu computador.
+
+A IA é opcional e fica desligada até você configurar uma. Quando você a usa, os nomes dos apps, a arrumação das telas e os prints que você mandar ler vão para o provedor escolhido. A busca de empresas nos contatos envia nome, sobrenome e cargo, e nunca telefones, e-mails ou endereços. Dá para ler o texto inteiro dos dois pedidos antes de enviar. Os detalhes estão em [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Como funciona
 
@@ -125,6 +129,7 @@ flowchart LR
     ui[Interface em React] --> service[Serviço em Rust]
     service --> core[Núcleo: telas e regras de segurança]
     service --> ai[IA, opcional]
+    service --> contacts[Contatos do iCloud, opcional]
     core --> device[iPhone no cabo USB]
     core --> simulator[iPhone simulado]
 ```

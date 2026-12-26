@@ -8,7 +8,7 @@ import { get, patch, set } from '../state/store';
 import { KeyDialog } from './key';
 
 const MODELS = [{ id: 'model-1', name: 'Model 1' }, { id: 'model-2', name: 'Model 2' }];
-const OTHER: AiView['providers'][number] = { id: 'other', name: null, company: null, protocol: 'openAi', address: '', keyPage: null, needsKey: false, model: null };
+const OTHER: AiView['providers'][number] = { id: 'other', name: null, company: null, protocol: 'openAi', address: '', keyPage: null, needsKey: false, model: null, modelForPeople: null, keepers: [] };
 let ai: AiView;
 let service: FakeService;
 
@@ -148,7 +148,7 @@ describe('a key', () => {
 
   test('has a page to get it from', async () => {
     const open = vi.fn(() => Promise.resolve());
-    connectBridge({ ask: (request) => service.ask(request), listen: () => () => undefined, openKeyPage: open, openCopiesFolder: open });
+    connectBridge({ ask: (request) => service.ask(request), listen: () => () => undefined, openKeyPage: open, openCopiesFolder: open, openContactCopiesFolder: open, openPasswordPage: open });
     render(<KeyDialog />);
     await press('Onde consigo uma chave?');
     expect(open).toHaveBeenCalledWith(AI.providers[0]);

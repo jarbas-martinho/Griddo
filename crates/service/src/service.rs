@@ -657,10 +657,6 @@ impl Service {
             // An app on the list may have become a protected one.
             work.plan = None;
         }
-        drop(open);
-        if let Some(agenda) = self.agenda.lock().await.as_mut() {
-            settings.contacts.take_rules_to(agenda);
-        }
         Ok(settings)
     }
 }

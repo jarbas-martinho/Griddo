@@ -2,6 +2,13 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). O número é escrito uma vez, em `Cargo.toml`: a janela, os instaladores e a tela de ajustes mostram o mesmo valor. `node scripts/check-versions.mjs` confere se ele é o mais novo desta lista.
 
+## [Próxima versão]
+
+### Para quem desenvolve
+
+- **Contatos, o começo.** Duas partes novas, que o programa instalado ainda não usa. `crates/contacts` lê cartões de contato, sugere consertos em telefones e nomes e acha quem pode estar repetido. `crates/contacts-icloud` lê os contatos de uma conta do iCloud e não tem como mudar nada nela.
+- Um teste de conexão com o iCloud, no terminal, que só mostra quantidades: `docker compose run --rm --build contacts`. Ainda não foi usado com uma conta de verdade.
+
 ## [0.1.0] - 2026-12-25
 
 Primeira versão, publicada como teste. Os instaladores estão na [página de versões](https://github.com/jarbas-martinho/Griddo/releases).

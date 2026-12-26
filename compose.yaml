@@ -2,6 +2,7 @@
 #
 #   docker compose up --build            http://127.0.0.1:5173
 #   docker compose up --build --watch    the same, and rebuilds when something outside src changes
+#   docker compose run --rm --build contacts    counts the contacts of an iCloud account, and only reads
 #
 # The program that people install does not run here: it needs the window and the USB cable.
 
@@ -78,3 +79,16 @@ services:
         - { action: rebuild, path: apps/desktop/package-lock.json }
         - { action: rebuild, path: apps/desktop/index.html }
         - { action: rebuild, path: apps/desktop/vite.config.ts }
+
+  # Only runs when somebody calls it by name, because it asks for the login of a real account.
+  contacts:
+    profiles: [contacts]
+    build:
+      context: .
+      target: contacts
+    init: true
+    environment:
+      GRIDDO_CONTACTS_AREA_CODE: ${GRIDDO_CONTACTS_AREA_CODE:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

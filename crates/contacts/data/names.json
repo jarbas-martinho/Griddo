@@ -1,0 +1,5 @@
+{
+  "small": ["a", "da", "das", "de", "del", "della", "der", "di", "do", "dos", "du", "e", "la", "van", "von", "y"],
+  "titles": { "dr": "Dr", "jr": "Jr", "mr": "Mr", "mrs": "Mrs", "ms": "Ms", "sr": "Sr" },
+  "keep": ["II", "III", "IV", "VI", "VII", "VIII"]
+}

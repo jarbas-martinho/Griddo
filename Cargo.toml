@@ -11,6 +11,8 @@ repository = "https://github.com/jarbas-martinho/Griddo"
 
 [workspace.dependencies]
 griddo-ai = { path = "crates/ai" }
+griddo-contacts = { path = "crates/contacts" }
+griddo-contacts-icloud = { path = "crates/contacts-icloud" }
 griddo-core = { path = "crates/core" }
 griddo-device = { path = "crates/device" }
 griddo-service = { path = "crates/service" }

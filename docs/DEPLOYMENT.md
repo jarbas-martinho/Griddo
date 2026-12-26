@@ -69,6 +69,24 @@ Uma mudança em `apps/desktop/src` aparece na hora. O programa que as pessoas in
 
 Quem usa um registro próprio do npm acrescenta `--secret id=npmrc,src=CAMINHO_DO_NPMRC` ao `docker build`.
 
+### Testar a conexão com os contatos
+
+Este teste entra em uma conta do iCloud de verdade e conta os contatos. Ele só lê e só mostra quantidades. O programa instalado ainda não tem essa parte.
+
+1. Em [account.apple.com](https://account.apple.com), na seção "Início de sessão e segurança", escolha "Senhas específicas de apps" e crie uma. A conta precisa da autenticação de dois fatores.
+2. Na raiz do projeto, rode um dos comandos abaixo e digite o e-mail e essa senha quando ele pedir. A senha não aparece.
+3. No fim, cancele essa senha na mesma página.
+
+| Comando | O que faz |
+|---|---|
+| `docker compose run --rm --build contacts` | Conecta e conta os cartões, sem ler nenhum |
+| `docker compose run --rm --build contacts diagnosis` | Lê os cartões na memória e diz quantos telefones, nomes e repetidos dá para arrumar |
+| `docker compose run --rm --build -v "CAMINHO_DO_ARQUIVO:/agenda.vcf:ro" contacts file /agenda.vcf` | O mesmo, com um arquivo exportado e sem entrar em conta nenhuma |
+
+Com o Rust instalado, `cargo run -p griddo-contacts-icloud --example check` faz o mesmo que o primeiro. Os outros dois são `-- diagnosis` e `-- file agenda.vcf`.
+
+O que acontece com os dados está em [SECURITY.md](SECURITY.md#contatos), e os erros, em [INTEGRATIONS.md](INTEGRATIONS.md#contatos-do-icloud).
+
 ### Direto no computador
 
 Instale:
@@ -187,6 +205,8 @@ Todas são opcionais, menos a última em um Windows sem o NASM.
 | `GRIDDO_DEV_SITE` | Servidor | Nenhum (`dist` nos testes no navegador) | Pasta da interface já montada, para o servidor também a oferecer |
 | `GRIDDO_DEV_HOST` | Vite | `127.0.0.1` | Onde o Vite atende |
 | `GRIDDO_DEV_SERVICE` | Vite | `http://127.0.0.1:4870` | Endereço do servidor de desenvolvimento |
+| `GRIDDO_CONTACTS_AREA_CODE` | Teste dos contatos | Nenhum | DDD dos telefones que não têm um, como `11` |
+| `GRIDDO_CONTACTS_ADDRESS` | Teste dos contatos, sem o Docker | `https://contacts.icloud.com/` | Outro servidor de contatos, para testar sem o iCloud |
 | `CHOKIDAR_USEPOLLING` | Docker Compose | `true` | Procurar mudanças de tempos em tempos. No Linux, `false` poupa processador |
 | `GRIDDO_CHROMIUM` | Testes no navegador | Nenhum | Caminho de um Chromium já instalado. Com ele, os testes no WebKit não rodam |
 | `AWS_LC_SYS_PREBUILT_NASM` | Compilação no Windows | Nenhum | `1` dispensa o NASM |

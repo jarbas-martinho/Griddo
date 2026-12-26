@@ -2,9 +2,8 @@
 
 use std::fmt;
 
+use griddo_contacts::AccountError;
 use url::{Host, Url};
-
-use crate::ICloudError;
 
 /// Letters in a password for apps, which Apple shows in groups of four.
 const LETTERS: usize = 16;
@@ -64,15 +63,15 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn icloud() -> Result<Self, ICloudError> {
+    pub fn icloud() -> Result<Self, AccountError> {
         let mut server = Self::at(ADDRESS)?;
         server.family = Some(FAMILY);
         Ok(server)
     }
 
     /// Another server. Without encryption, only in this computer.
-    pub fn at(address: &str) -> Result<Self, ICloudError> {
-        let address = Url::parse(address).map_err(|_| ICloudError::BadAddress)?;
+    pub fn at(address: &str) -> Result<Self, AccountError> {
+        let address = Url::parse(address).map_err(|_| AccountError::BadAddress)?;
         let is_here = match address.host() {
             Some(Host::Domain(name)) => name == "localhost",
             Some(Host::Ipv4(address)) => address.is_loopback(),
@@ -82,7 +81,7 @@ impl Server {
         match address.scheme() {
             "https" => {}
             "http" if is_here => {}
-            _ => return Err(ICloudError::BadAddress),
+            _ => return Err(AccountError::BadAddress),
         }
         let family = None;
         Ok(Self { address, family })
@@ -93,8 +92,8 @@ impl Server {
     }
 
     /// Follows a link of an answer, if it stays where the password may go.
-    pub(crate) fn follow(&self, from: &Url, link: &str) -> Result<Url, ICloudError> {
-        let to = from.join(link).map_err(|_| ICloudError::BadAnswer)?;
+    pub(crate) fn follow(&self, from: &Url, link: &str) -> Result<Url, AccountError> {
+        let to = from.join(link).map_err(|_| AccountError::BadAnswer)?;
         let is_family = self.family.is_some_and(|family| {
             let host = to.host_str().unwrap_or_default();
             let is_in = host == family
@@ -106,7 +105,7 @@ impl Server {
         if is_family || to.origin() == self.address.origin() {
             Ok(to)
         } else {
-            Err(ICloudError::StrangeAddress)
+            Err(AccountError::StrangeAddress)
         }
     }
 }
@@ -162,7 +161,7 @@ mod tests {
             "//example.com/",
             "https://icloud.com@example.com/",
         ] {
-            assert_eq!(follow(link), Err(ICloudError::StrangeAddress), "{link}");
+            assert_eq!(follow(link), Err(AccountError::StrangeAddress), "{link}");
         }
     }
 
@@ -176,13 +175,13 @@ mod tests {
         ] {
             assert_eq!(
                 Server::at(address),
-                Err(ICloudError::BadAddress),
+                Err(AccountError::BadAddress),
                 "{address}"
             );
         }
         let server = Server::at("http://127.0.0.1:8080/dav/").unwrap();
         assert!(server.follow(server.address(), "/card/").is_ok());
         let other = server.follow(server.address(), "http://127.0.0.1:8081/");
-        assert_eq!(other, Err(ICloudError::StrangeAddress));
+        assert_eq!(other, Err(AccountError::StrangeAddress));
     }
 }

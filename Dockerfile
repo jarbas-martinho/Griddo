@@ -49,12 +49,13 @@ RUN --mount=type=cache,id=griddo-registry,target=/usr/local/cargo/registry,uid=1
     cp target/debug/examples/check /home/griddo/
 
 
-# Talks to a real iCloud account, only to read. Nothing stays in the image or in the container.
+# Talks to a real iCloud account. Only "write-test" changes something there: one made-up contact.
 FROM debian:12.15-slim AS contacts
-RUN useradd --create-home --uid 1000 griddo
+RUN useradd --create-home --uid 1000 griddo && install -d -m 700 -o griddo -g griddo /copies
 COPY --from=rust /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=contacts-build /home/griddo/check /usr/local/bin/griddo-contacts-check
 USER griddo
+ENV GRIDDO_CONTACTS_COPIES=/copies
 ENTRYPOINT ["griddo-contacts-check"]
 
 

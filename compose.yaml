@@ -2,7 +2,7 @@
 #
 #   docker compose up --build            http://127.0.0.1:5173
 #   docker compose up --build --watch    the same, and rebuilds when something outside src changes
-#   docker compose run --rm --build contacts    counts the contacts of an iCloud account, and only reads
+#   docker compose run --rm --build contacts    counts the contacts of an iCloud account
 #
 # The program that people install does not run here: it needs the window and the USB cable.
 
@@ -90,5 +90,7 @@ services:
     environment:
       GRIDDO_CONTACTS_AREA_CODE: ${GRIDDO_CONTACTS_AREA_CODE:-}
     read_only: true
+    # The copy of the made-up contact of "write-test" lives here and goes away with the container.
+    tmpfs: /copies:uid=1000,gid=1000,mode=700
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

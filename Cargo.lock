@@ -1953,12 +1953,17 @@ dependencies = [
 name = "griddo-contacts"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "pretty_assertions",
  "proptest",
  "rlibphonenumber",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
  "thiserror 2.0.24",
+ "time",
+ "tokio",
  "unicode-normalization",
 ]
 
@@ -1966,12 +1971,14 @@ dependencies = [
 name = "griddo-contacts-icloud"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "griddo-contacts",
  "pretty_assertions",
  "reqwest",
  "roxmltree",
  "rpassword",
- "thiserror 2.0.24",
+ "tempfile",
+ "time",
  "tokio",
  "url",
  "wiremock",

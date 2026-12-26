@@ -5,6 +5,7 @@ O Griddo não tem banco de dados nem servidor. O que ele guarda são os ajustes,
 - [Onde cada coisa fica](#onde-cada-coisa-fica)
 - [Ajustes](#ajustes)
 - [Cópias das telas](#cópias-das-telas)
+- [Cópia dos contatos](#cópia-dos-contatos)
 - [Chaves de IA](#chaves-de-ia)
 - [Log](#log)
 - [O que só existe na memória](#o-que-só-existe-na-memória)
@@ -146,6 +147,28 @@ As cópias não são cifradas e têm nomes de apps e de sites.
 Uma cópia trazida de um arquivo passa a ser do iPhone aberto naquele momento. O nome, o modelo e a data nos detalhes são os desse iPhone e da importação, não os da origem do arquivo. O arquivo precisa ser uma lista de propriedades em XML de até 4 MB.
 
 A demonstração também gera cópias, em uma pasta própria.
+
+## Cópia dos contatos
+
+O programa instalado ainda não faz esta cópia. Quem a faz é o [teste de gravação](DEPLOYMENT.md#testar-a-gravação), na pasta de `GRIDDO_CONTACTS_COPIES`. O código está em `crates/contacts/src/copies.rs`.
+
+```text
+0123456789abcdef/                 uma conta: o começo do SHA-256 de "griddo:" mais o e-mail
+  2026-01-31T12-00-00Z.vcf        os contatos como estavam, só os que iam mudar
+  2026-01-31T12-00-00Z.json       os detalhes
+  2026-01-31T12-00-00Z-2.vcf      outra cópia do mesmo segundo
+  2026-01-31T12-00-00Z-2.json
+```
+
+| Campo dos detalhes | O que é |
+|---|---|
+| `id` | Nome dos dois arquivos |
+| `createdAt` | Momento da cópia, em RFC 3339 |
+| `cards` | Quantos contatos há nela |
+| `sha256` | Resumo do `.vcf`. Se ele não bate, a cópia é recusada |
+
+- O `.vcf` é um arquivo de contatos comum, que outros programas abrem. **Ele não é cifrado.**
+- Como nas telas, a cópia é lida de volta logo depois de salva, e o Griddo nunca apaga nem sobrescreve uma.
 
 ## Chaves de IA
 

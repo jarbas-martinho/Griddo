@@ -237,6 +237,34 @@ impl Card {
         })
     }
 
+    /// The text to send to an account or to keep in a file, where every line ends in the same way.
+    /// An account may give a card with other ends, which the web takes away.
+    pub fn file_text(&self) -> String {
+        let text = self.to_string();
+        let lines = text.strip_suffix('\n').unwrap_or(&text).split('\n');
+        lines
+            .flat_map(|line| [line.strip_suffix('\r').unwrap_or(line), "\r\n"])
+            .collect()
+    }
+
+    /// What tells this card from every other, even in a copy.
+    pub fn identity(&self) -> Option<String> {
+        let identity = self.first("UID")?.text().trim().to_owned();
+        (!identity.is_empty()).then_some(identity)
+    }
+
+    /// Whether the other card is this one with only the lines of these edits written again. It
+    /// looks at the lines themselves, and does not trust who rewrote them.
+    pub(crate) fn is_the_same_but_for(&self, other: &Self, edits: &[Edit]) -> bool {
+        let is_edited = |number| edits.iter().any(|edit| edit.line == number);
+        let pairs = self.lines.iter().zip(&other.lines).enumerate();
+        let head = |line: &Line| Some(line.property.as_ref()?.head.clone());
+        self.lines.len() == other.lines.len()
+            && pairs.into_iter().all(|(number, (own, new))| {
+                own.raw == new.raw || is_edited(number) && head(own) == head(new)
+            })
+    }
+
     /// Every property, with the number of its line.
     pub fn properties(&self) -> impl Iterator<Item = (usize, &Property)> {
         let lines = self.lines.iter().enumerate();

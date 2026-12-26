@@ -120,7 +120,7 @@ Depois, rode `scripts/check-bindings.sh`, que gera de novo os tipos da interface
 
 ## Contatos do iCloud
 
-**O programa instalado ainda não usa esta parte.** Ela existe em `crates/contacts-icloud` e no [teste de conexão](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Os cinco primeiros passos abaixo já funcionaram com uma conta de verdade. A gravação e as falhas só foram provadas contra um servidor que imita o iCloud.
+**O programa instalado ainda não usa esta parte.** Ela existe em `crates/contacts-icloud` e no [teste de conexão](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Os seis passos abaixo já funcionaram com uma conta de verdade. As falhas só foram provadas contra um servidor que imita o iCloud.
 
 O iCloud oferece os contatos por CardDAV (RFC 6352). A pessoa entra com o e-mail da conta Apple e uma senha específica de app, que ela cria em [account.apple.com](https://account.apple.com) e pode cancelar quando quiser. A conta precisa da autenticação de dois fatores.
 
@@ -159,7 +159,9 @@ O iCloud oferece os contatos por CardDAV (RFC 6352). A pessoa entra com o e-mail
 | `account.full` | 507 ao gravar |
 | `account.failed` | Qualquer outro número |
 
-O que ainda não se sabe do iCloud de verdade: se ele muda o cartão ao guardar, o que faz com a foto e quanto demora a mostrar a mudança. O [teste de gravação](DEPLOYMENT.md#testar-a-gravação) existe para medir isso.
+O que se viu no iCloud de verdade, com o [teste de gravação](DEPLOYMENT.md#testar-a-gravação), em um só contato inventado: ele aceitou o `PUT` por cima da versão lida, mostrou o que foi aprovado na leitura seguinte e fez o mesmo ao desfazer. No iPhone, a foto e a lista do contato continuaram lá.
+
+O que ainda não se sabe: como ele responde a muitos contatos seguidos e a um cartão que mudou no meio do caminho.
 
 ## Cofre de senhas
 

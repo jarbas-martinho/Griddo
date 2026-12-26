@@ -6,9 +6,10 @@ use serde::Serialize;
 
 use crate::{
     card::Card,
+    company::Companies,
     phone::{Added, PhoneReading, PhoneRules, read},
     repeated::repeated,
-    suggest::{Reason, suggestions},
+    suggest::{Reason, Suggestion, suggestions},
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -27,6 +28,8 @@ pub struct Diagnosis {
     /// Phones that somebody has to look at.
     pub phones_unknown: usize,
     pub names_to_fix: usize,
+    /// Contacts with the company written in the name.
+    pub companies_in_names: usize,
     pub contacts_without_name: usize,
     /// Neither a phone nor an e-mail.
     pub contacts_out_of_reach: usize,
@@ -37,6 +40,7 @@ pub struct Diagnosis {
 impl Diagnosis {
     pub fn of(cards: &[Card], rules: &PhoneRules) -> Self {
         let mut diagnosis = Self::default();
+        let companies = Companies::of(cards);
         for card in cards {
             if card.is_list() {
                 diagnosis.lists += 1;
@@ -59,10 +63,12 @@ impl Diagnosis {
                     PhoneReading::Unknown => diagnosis.phones_unknown += 1,
                 }
             }
-            let suggestions = suggestions(card, rules);
+            let suggestions = suggestions(card, rules, &companies);
             let is_name = |reason| matches!(reason, Reason::Letters | Reason::Spaces);
             diagnosis.names_to_fix +=
                 usize::from(suggestions.iter().any(|item| is_name(item.reason)));
+            let is_company = |item: &Suggestion| item.reason == Reason::Company;
+            diagnosis.companies_in_names += usize::from(suggestions.iter().any(is_company));
             diagnosis.contacts_without_name += usize::from(card.full_name().is_empty());
             let is_reached = card.phones().next().is_some() || card.emails().next().is_some();
             diagnosis.contacts_out_of_reach += usize::from(!is_reached);

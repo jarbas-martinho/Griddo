@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used)]
 
 use griddo_contacts::{
-    Card, Diagnosis, PhoneRules, Suggestion,
+    Card, Companies, Diagnosis, PhoneRules, Suggestion,
     repeated::{Common, repeated},
     suggest::Reason,
     suggestions,
@@ -19,7 +19,7 @@ fn card(lines: &[&str]) -> Card {
 }
 
 fn tidy(lines: &[&str]) -> Vec<Suggestion> {
-    suggestions(&card(lines), &PhoneRules::default())
+    suggestions(&card(lines), &PhoneRules::default(), &Companies::default())
 }
 
 #[test]
@@ -126,13 +126,14 @@ fn an_address_book_in_numbers() {
         ]),
         card(&["FN:Maria Lima", "TEL:+55 11 90000-1234", "TEL:talvez 1234"]),
         card(&["NOTE:empty"]),
+        card(&["FN:Rui - Padaria Sol", "EMAIL:rui@example.com"]),
         card(&["FN:Family", "X-ADDRESSBOOKSERVER-KIND:group"]),
     ];
 
     assert_eq!(
         Diagnosis::of(&cards, &PhoneRules::default()),
         Diagnosis {
-            contacts: 3,
+            contacts: 4,
             lists: 1,
             phones: 6,
             phones_to_fix: 2,
@@ -141,6 +142,7 @@ fn an_address_book_in_numbers() {
             phones_without_area_code: 1,
             phones_unknown: 1,
             names_to_fix: 1,
+            companies_in_names: 1,
             contacts_without_name: 1,
             contacts_out_of_reach: 1,
             contacts_repeated: 2,

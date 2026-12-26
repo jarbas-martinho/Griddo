@@ -11,6 +11,7 @@ use std::{
 };
 
 use griddo_ai::AiSettings;
+use griddo_contacts::write;
 use griddo_core::{
     backup::create_private_folder, cleanup::CleanupPolicy, organize::OrganizeOptions,
     protect::OwnProtections, topics::Language, write::Patience,
@@ -23,6 +24,8 @@ use crate::failure::ServiceError;
 /// How many times to try to read the file with the settings before going on without it.
 const READS: u32 = 5;
 const TIME_BETWEEN_READS: Duration = Duration::from_millis(200);
+
+const LONGEST_AREA_CODE: usize = 5;
 
 /// Colors of the interface.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,6 +56,7 @@ pub struct Settings {
     pub cable: CableSettings,
     pub pictures: PictureSettings,
     pub ai: AiSettings,
+    pub contacts: ContactSettings,
 }
 
 impl Settings {
@@ -78,6 +82,18 @@ impl Settings {
         limit(&mut self.pictures.look_seconds, 1, 60);
         limit(&mut self.ai.max_output_tokens, 1_000, 128_000);
         limit(&mut self.ai.timeout_seconds, 10, 3_600);
+        limit(&mut self.contacts.timeout_seconds, 5, 600);
+        limit(&mut self.contacts.batch, 1, 200);
+        limit(&mut self.contacts.reads, 1, 60);
+        limit(&mut self.contacts.wait_ms, 50, 30_000);
+        if !griddo_contacts::phone::is_region(&self.contacts.region) {
+            self.contacts.region = ContactSettings::default().region;
+        }
+        let area_code = self.contacts.area_code.chars();
+        let area_code = area_code
+            .filter(char::is_ascii_digit)
+            .take(LONGEST_AREA_CODE);
+        self.contacts.area_code = area_code.collect();
         self
     }
 }
@@ -179,6 +195,54 @@ impl Default for PictureSettings {
     }
 }
 
+/// How to read the contacts and how long to wait for the account.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct ContactSettings {
+    /// Two letters of the country of the phones that do not say theirs, such as `BR`.
+    pub region: String,
+    /// For the phones that have none. Empty while the person does not say it.
+    pub area_code: String,
+    /// Another server of contacts. Empty means the one of Apple.
+    pub address: String,
+    pub timeout_seconds: u32,
+    /// How many contacts to read at a time.
+    pub batch: u32,
+    /// How many times to look for what was written.
+    pub reads: u32,
+    /// Time between two looks, in milliseconds.
+    pub wait_ms: u32,
+}
+
+impl Default for ContactSettings {
+    fn default() -> Self {
+        let patience = write::Patience::default();
+        Self {
+            region: griddo_contacts::PhoneRules::default().region,
+            area_code: String::new(),
+            address: String::new(),
+            timeout_seconds: 30,
+            batch: 50,
+            reads: patience.reads,
+            wait_ms: u32::try_from(patience.wait_ms).unwrap_or(u32::MAX),
+        }
+    }
+}
+
+impl ContactSettings {
+    pub(crate) fn timeout(&self) -> Duration {
+        Duration::from_secs(self.timeout_seconds.into())
+    }
+
+    pub(crate) fn patience(&self) -> write::Patience {
+        write::Patience {
+            reads: self.reads,
+            wait_ms: self.wait_ms.into(),
+        }
+    }
+}
+
 /// The file with the settings.
 #[derive(Debug)]
 pub(crate) struct SettingsFile {
@@ -233,6 +297,8 @@ impl SettingsFile {
     /// Replaces the file in one step, so that a power cut leaves either the old or the new one.
     pub(crate) fn save(&self, settings: Settings) -> Result<Settings, ServiceError> {
         settings.cable.socket()?;
+        let server = settings.contacts.server();
+        server.map_err(|_| ServiceError::BadContactsAddress)?;
         let settings = settings.within_limits();
         self.replace(&settings)
             .map_err(ServiceError::SettingsNotSaved)?;

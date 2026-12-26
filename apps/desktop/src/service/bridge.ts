@@ -7,8 +7,12 @@ export interface Bridge {
   listen: (handler: (event: ServiceEvent) => void) => () => void;
   openKeyPage: (provider: Provider) => Promise<void>;
   openCopiesFolder: () => Promise<void>;
+  /** The copies of the contacts of the open account. */
+  openContactCopiesFolder: () => Promise<void>;
+  /** The page of the Apple Account, where a password only for Griddo is made. */
+  openPasswordPage: () => Promise<void>;
   /**
-   * Hears that the person tried to close the window and it stayed, because the iPhone is being changed.
+   * Hears that the person tried to close the window and it stayed, because something is being changed.
    * Returns what stops it. A browser does not have it.
    */
   onCloseRefused?: (handler: () => void) => () => void;

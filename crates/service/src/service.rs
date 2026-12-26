@@ -7,11 +7,12 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc, PoisonError, RwLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Duration,
 };
 
+use griddo_contacts::CopyStore;
 use griddo_core::{
     backup::{Backup, BackupId, BackupReason, BackupStore},
     cleanup::{self, CleanupApp, Inventory, LastUse},
@@ -35,6 +36,8 @@ use time::OffsetDateTime;
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, Notify, broadcast};
 
 use crate::{
+    agenda::Agenda,
+    contacts::{AddressBooks, ICloud},
     event::Event,
     failure::{Failure, ServiceError},
     file::{FileContent, png_url},
@@ -62,17 +65,20 @@ pub struct Computer {
     /// Where the settings and the copies of the screens are.
     pub folder: PathBuf,
     pub cable: Cable,
-    /// Where the keys of the AI companies are.
+    /// Where the keys of the AI companies and the password of the contacts are.
     pub vault: Arc<dyn Vault>,
+    /// The way to the accounts of contacts.
+    pub address_books: Arc<dyn AddressBooks>,
 }
 
 impl Computer {
-    /// A computer with a real cable and the password manager of its system.
+    /// A computer with a real cable, the accounts of Apple and the password manager of its system.
     pub fn with_cable(folder: PathBuf) -> Self {
         Self {
             folder,
             cable: Box::new(|settings| Arc::new(UsbGateway::new(settings.into()))),
             vault: Arc::new(SystemVault),
+            address_books: Arc::new(ICloud),
         }
     }
 }
@@ -102,8 +108,14 @@ pub struct Service {
     pub(crate) given_up: Notify,
     /// Whether the person asked the removal going on to stop.
     enough_removed: AtomicBool,
-    /// Whether a write or a removal is going on.
-    changing: AtomicBool,
+    /// How many changes are going on, in the iPhone and in the account of the contacts.
+    pub(crate) changing: AtomicUsize,
+    pub(crate) address_books: Arc<dyn AddressBooks>,
+    pub(crate) contact_copies: CopyStore,
+    pub(crate) agenda: Mutex<Option<Agenda>>,
+    /// Whether the person asked what is going on with the contacts to stop.
+    pub(crate) enough_contacts: AtomicBool,
+    pub(crate) contacts_given_up: Notify,
 }
 
 impl fmt::Debug for Service {
@@ -128,7 +140,12 @@ impl Service {
             events: broadcast::channel(EVENTS).0,
             given_up: Notify::new(),
             enough_removed: AtomicBool::new(false),
-            changing: AtomicBool::new(false),
+            changing: AtomicUsize::new(0),
+            address_books: computer.address_books,
+            contact_copies: CopyStore::new(computer.folder.join("contacts")),
+            agenda: Mutex::new(None),
+            enough_contacts: AtomicBool::new(false),
+            contacts_given_up: Notify::new(),
         }
     }
 
@@ -137,9 +154,9 @@ impl Service {
         self.events.subscribe()
     }
 
-    /// Whether a write or a removal is going on, which is no time to end the program.
+    /// Whether the iPhone or the contacts are being changed, which is no time to end the program.
     pub fn is_changing(&self) -> bool {
-        self.changing.load(Ordering::SeqCst)
+        self.changing.load(Ordering::SeqCst) > 0
     }
 
     /// Where the copies of the screens of every iPhone are. Creates it before the first one.
@@ -148,7 +165,7 @@ impl Service {
     }
 
     /// Nobody may be listening, and that is fine.
-    fn tell(&self, event: Event) {
+    pub(crate) fn tell(&self, event: Event) {
         drop(self.events.send(event));
     }
 
@@ -644,20 +661,20 @@ impl Service {
     }
 }
 
-/// Marks a write or a removal while it goes on, however it ends. They wait for one another, so
-/// there is never more than one.
-struct Change<'a>(&'a AtomicBool);
+/// Marks a change while it goes on, however it ends. The iPhone and the contacts may change at the
+/// same time.
+pub(crate) struct Change<'a>(&'a AtomicUsize);
 
 impl<'a> Change<'a> {
-    fn begin(changing: &'a AtomicBool) -> Self {
-        changing.store(true, Ordering::SeqCst);
+    pub(crate) fn begin(changing: &'a AtomicUsize) -> Self {
+        changing.fetch_add(1, Ordering::SeqCst);
         Self(changing)
     }
 }
 
 impl Drop for Change<'_> {
     fn drop(&mut self) {
-        self.0.store(false, Ordering::SeqCst);
+        self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 

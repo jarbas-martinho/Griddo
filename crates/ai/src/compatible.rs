@@ -23,6 +23,8 @@ pub(crate) struct Compatible {
     address: String,
     key: Option<ApiKey>,
     model: Option<String>,
+    /// What goes in a question about people, for nobody to keep it.
+    promise: Option<Value>,
     effort: Effort,
     max_tokens: u32,
 }
@@ -123,6 +125,7 @@ impl Compatible {
         address: String,
         key: Option<ApiKey>,
         model: Option<String>,
+        promise: Option<Value>,
         settings: &AiSettings,
         timeout: Duration,
     ) -> Result<Self, AiError> {
@@ -139,6 +142,7 @@ impl Compatible {
             address,
             key,
             model,
+            promise,
             effort: settings.effort,
             max_tokens: settings.max_output_tokens,
         })
@@ -194,6 +198,13 @@ impl Compatible {
                 { "role": "user", "content": content },
             ],
         });
+        // Not an extra: a provider that does not take it does not get the question.
+        if question.is_about_people {
+            let promise = self.promise.iter().filter_map(Value::as_object).flatten();
+            for (name, value) in promise {
+                body[name] = value.clone();
+            }
+        }
         for extra in extras {
             match extra {
                 Extra::Format => {

@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use griddo_contacts::{Card, CardError, CardFile, PhoneRules, suggestions};
+use griddo_contacts::{Card, CardError, CardFile, Companies, PhoneRules, suggestions};
 use pretty_assertions::assert_eq;
 use proptest::prelude::*;
 
@@ -48,7 +48,7 @@ fn reads_what_a_card_says() {
 #[test]
 fn accepting_a_suggestion_changes_only_its_lines() {
     let card = Card::read(LIVIA).unwrap();
-    let found = suggestions(&card, &PhoneRules::default());
+    let found = suggestions(&card, &PhoneRules::default(), &Companies::default());
     let after = |place: usize| {
         let mut card = card.clone();
         card.accept(&found[place]).unwrap();
@@ -64,19 +64,22 @@ fn accepting_a_suggestion_changes_only_its_lines() {
 #[test]
 fn every_suggestion_can_be_accepted_one_after_the_other() {
     let mut card = Card::read(LIVIA).unwrap();
-    for suggestion in suggestions(&card, &PhoneRules::default()) {
+    for suggestion in suggestions(&card, &PhoneRules::default(), &Companies::default()) {
         card.accept(&suggestion).unwrap();
     }
 
     assert_eq!(changed_lines(LIVIA, &card.to_string()).len(), 4);
-    assert_eq!(suggestions(&card, &PhoneRules::default()), []);
+    assert_eq!(
+        suggestions(&card, &PhoneRules::default(), &Companies::default()),
+        []
+    );
     assert_eq!(Card::read(&card.to_string()).unwrap(), card);
 }
 
 #[test]
 fn a_suggestion_for_what_the_card_was_is_refused() {
     let old = Card::read(LIVIA).unwrap();
-    let suggestion = &suggestions(&old, &PhoneRules::default())[1];
+    let suggestion = &suggestions(&old, &PhoneRules::default(), &Companies::default())[1];
     let now = LIVIA.replace("011 90000-1234", "011 90000-9999");
     let mut card = Card::read(&now).unwrap();
 
@@ -89,7 +92,7 @@ fn a_long_value_is_folded_between_letters() {
     let name = "MARIA ÂNGELA CONCEIÇÃO ".repeat(8);
     let text = format!("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:{name}\r\nEND:VCARD\r\n");
     let mut card = Card::read(&text).unwrap();
-    let suggestion = suggestions(&card, &PhoneRules::default()).remove(0);
+    let suggestion = suggestions(&card, &PhoneRules::default(), &Companies::default()).remove(0);
 
     card.accept(&suggestion).unwrap();
 
@@ -110,7 +113,7 @@ fn reads_and_changes_the_cards_of_old_phones() {
     let types: Vec<&str> = card.first("TEL").unwrap().param("TYPE").collect();
     assert_eq!(types, ["CELL", "PREF"]);
 
-    let suggestion = suggestions(&card, &PhoneRules::default()).remove(0);
+    let suggestion = suggestions(&card, &PhoneRules::default(), &Companies::default()).remove(0);
     card.accept(&suggestion).unwrap();
     assert!(
         card.to_string()
@@ -145,7 +148,7 @@ fn what_is_not_one_card_is_refused() {
 #[test]
 fn nobody_shows_up_in_a_log() {
     let card = Card::read(LIVIA).unwrap();
-    let found = suggestions(&card, &PhoneRules::default());
+    let found = suggestions(&card, &PhoneRules::default(), &Companies::default());
     let log = format!("{card:?} {found:?} {:?}", card.first("NOTE"));
     for secret in ["LÍVIA", "Lívia", "90000", "março"] {
         assert!(!log.contains(secret), "{secret} is in {log}");
@@ -166,7 +169,7 @@ proptest! {
         let start = "BEGIN:VCARD\r\nVERSION:3.0\r\n";
         let value = name.replace('\\', "\\\\").replace(',', "\\,").replace(';', "\\;");
         let mut card = Card::read(&format!("{start}FN:{value}\r\nX-OTHER:1\r\nEND:VCARD\r\n")).unwrap();
-        for suggestion in suggestions(&card, &PhoneRules::default()) {
+        for suggestion in suggestions(&card, &PhoneRules::default(), &Companies::default()) {
             card.accept(&suggestion).unwrap();
             let again = Card::read(&card.to_string()).unwrap();
             prop_assert_eq!(again.full_name(), suggestion.after);

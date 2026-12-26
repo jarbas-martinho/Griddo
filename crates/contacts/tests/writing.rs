@@ -10,8 +10,8 @@ use std::{
 
 use async_trait::async_trait;
 use griddo_contacts::{
-    Accepted, AccountError, ApprovedCard, Card, CardId, ChangeError, ChangePlan, ContactAccount,
-    Contents, CopyStore, PhoneRules, StoredCard, suggestions,
+    Accepted, AccountError, ApprovedCard, Card, CardId, ChangeError, ChangePlan, Companies,
+    ContactAccount, Contents, CopyStore, PhoneRules, StoredCard, Wanted, suggestions,
     write::{ChangeReport, ChangeStep, Fate, Patience, write},
 };
 use pretty_assertions::assert_eq;
@@ -98,7 +98,10 @@ impl ContactAccount for Account {
         "lia@example.com"
     }
 
-    async fn read(&self) -> Result<Contents, AccountError> {
+    async fn read(
+        &self,
+        _: &(dyn Fn(usize, usize) + Send + Sync),
+    ) -> Result<Contents, AccountError> {
         let ids: Vec<CardId> = self.cards().into_iter().map(|card| card.id).collect();
         self.read_some(&ids).await
     }
@@ -175,12 +178,15 @@ fn contact(name: &str) -> String {
 fn plan(cards: &[StoredCard]) -> Result<ChangePlan, ChangeError> {
     let found: Vec<_> = cards
         .iter()
-        .map(|stored| suggestions(&stored.card, &PhoneRules::default()))
+        .map(|stored| suggestions(&stored.card, &PhoneRules::default(), &Companies::default()))
         .collect();
     let accepted: Vec<Accepted<'_>> = cards
         .iter()
         .zip(&found)
-        .map(|(card, suggestions)| Accepted { card, suggestions })
+        .map(|(card, suggestions)| Accepted {
+            card,
+            wanted: Wanted::Suggestions(suggestions),
+        })
         .collect();
     ChangePlan::new(&accepted)
 }

@@ -112,6 +112,7 @@ pub fn question(pictures: Vec<Picture>, apps: &[InstalledApp], today: Date) -> Q
                 },
             } } },
         }),
+        is_about_people: false,
     }
 }
 

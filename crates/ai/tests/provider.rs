@@ -105,3 +105,38 @@ fn never_prints_the_key() {
 
     assert!(!printed.contains("secret"), "{printed}");
 }
+
+#[test]
+fn a_question_about_people_goes_to_a_model_that_forgets() {
+    let model = |settings: &AiSettings| {
+        let people = settings.about_people()?;
+        let own = provider(&people.provider)?;
+        Ok(people.model(own).map(str::to_owned))
+    };
+    let with = |provider: &str, usual: &str, people: &str| AiSettings {
+        provider: provider.to_owned(),
+        models: [(provider.to_owned(), usual.to_owned())].into(),
+        models_for_people: [(provider.to_owned(), people.to_owned())].into(),
+        ..AiSettings::default()
+    };
+    let some = |model: &str| Ok(Some(model.to_owned()));
+
+    assert_eq!(model(&AiSettings::default()), some("claude-sonnet-5-6"));
+    let opus = "claude-opus-5-6";
+    assert_eq!(
+        model(&with("anthropic", opus, "")),
+        some("claude-sonnet-5-6")
+    );
+    for keeper in [opus, "Claude-Fable-5-2", "claude-mythos-5"] {
+        let settings = with("anthropic", "", keeper);
+        assert_eq!(model(&settings), Err(AiError::KeepsData), "{keeper}");
+    }
+    let own = with("anthropic", opus, "claude-haiku-5-5");
+    assert_eq!(model(&own), some("claude-haiku-5-5"));
+
+    // An Ollama model with this ending runs in the computers of somebody else.
+    let cloud = with("ollama", "gpt-oss:120b-cloud", "");
+    assert_eq!(model(&cloud), Err(AiError::KeepsData));
+    assert_eq!(model(&with("ollama", "gemma3", "")), some("gemma3"));
+    assert_eq!(model(&with("openai", "", "")), Ok(None));
+}

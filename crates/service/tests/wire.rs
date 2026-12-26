@@ -77,4 +77,9 @@ fn a_request_shows_only_its_name_in_a_log() {
     let key = json!({ "type": "setAiKey", "provider": "other", "key": "secret", "keep": true });
 
     assert_eq!(format!("{:?}", request(key)), "SetAiKey");
+
+    let login = json!({ "email": "lia@example.com", "password": "secret" });
+    let enter = json!({ "type": "enterContacts", "login": login, "keep": true });
+
+    assert_eq!(format!("{:?}", request(enter)), "EnterContacts");
 }

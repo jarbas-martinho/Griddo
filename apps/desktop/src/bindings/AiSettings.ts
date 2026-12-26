@@ -14,6 +14,10 @@ provider: string,
  */
 models: { [key in string]: string }, 
 /**
+ * The same for questions about people. Without one, it is the usual if that may be.
+ */
+modelsForPeople: { [key in string]: string }, 
+/**
  * Address of each provider that is not at the usual one.
  */
 addresses: { [key in string]: string }, effort: Effort, maxOutputTokens: number, timeoutSeconds: number, };

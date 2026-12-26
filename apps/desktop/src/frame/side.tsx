@@ -8,7 +8,7 @@ import { isLooking } from '../state/write';
 
 const ICON: Record<StepId, IconName> = {
   connect: 'usb', copy: 'archive', usage: 'clock', clean: 'broom', screens: 'squares-four', write: 'device-mobile',
-  copies: 'arrow-counter-clockwise', settings: 'gear-six', help: 'question',
+  contacts: 'address-book', copies: 'arrow-counter-clockwise', settings: 'gear-six', help: 'question',
 };
 
 /** What the computer and the iPhone are doing with each other, in two or three words. */
@@ -98,6 +98,8 @@ export function Side() {
           <span className="dev-phone"><i /></span>
           <span><b>{phone}</b><i>{text}</i></span>
         </button>
+        {/* These come from an account, and not through the cable. */}
+        <ul className="extra is-own" aria-label={t('nav.account')}><ExtraButton id="contacts" /></ul>
         <span className="grow" />
         <ul className="extra" aria-label={t('nav.more')}>{EXTRA.map((id) => <ExtraButton key={id} id={id} />)}</ul>
       </nav>

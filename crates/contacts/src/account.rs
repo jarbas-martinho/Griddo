@@ -95,8 +95,12 @@ pub trait ContactAccount: Send + Sync {
     /// Who the account is of. It only keeps the copies of two accounts apart.
     fn owner(&self) -> &str;
 
-    /// Every card. A part of them is an error, never an answer.
-    async fn read(&self) -> Result<Contents, AccountError>;
+    /// Every card. A part of them is an error, never an answer. `progress` is told how many were
+    /// read, and of how many.
+    async fn read(
+        &self,
+        progress: &(dyn Fn(usize, usize) + Send + Sync),
+    ) -> Result<Contents, AccountError>;
 
     /// Only these cards. One that does not exist any more is not in the answer.
     async fn read_some(&self, ids: &[CardId]) -> Result<Contents, AccountError>;

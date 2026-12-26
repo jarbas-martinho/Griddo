@@ -3,6 +3,7 @@
 use std::{collections::BTreeMap, sync::LazyLock};
 
 use serde::Deserialize;
+use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 #[derive(Deserialize)]
 struct Names {
@@ -77,8 +78,14 @@ fn capitalized_word(word: &str, is_first: bool) -> String {
     letters.collect()
 }
 
+/// Without accents and capital letters, to compare.
+/// The text without accents and in small letters, to compare and to put in order.
+pub fn plain(text: &str) -> String {
+    let letters = text.nfd().filter(|letter| !is_combining_mark(*letter));
+    letters.collect::<String>().to_lowercase()
+}
+
 fn is_vowel(letter: char) -> bool {
-    use unicode_normalization::UnicodeNormalization;
     letter
         .nfd()
         .next()

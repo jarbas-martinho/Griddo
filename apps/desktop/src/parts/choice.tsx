@@ -22,7 +22,7 @@ export function walk<T>(event: KeyboardEvent<HTMLElement>, options: readonly T[]
 interface ChoiceProps<T> {
   label: string;
   value: T;
-  options: Options<T>;
+  options: readonly (readonly [T, ReactNode])[];
   onPick: (value: T) => void;
   className?: string;
 }

@@ -196,3 +196,24 @@ async fn serves_the_interface_under_the_policy_of_the_window() {
     let page = page.into_body().collect().await.unwrap().to_bytes();
     assert_eq!(page, "<title>Griddo</title>");
 }
+
+#[tokio::test]
+async fn things_happen_to_the_contacts_when_asked() {
+    let server = server();
+    let enter = json!({
+        "type": "enterContacts",
+        "login": { "email": "lia@example.com", "password": "abcd-efgh-ijkl-mnop" },
+        "keep": false,
+    });
+    let faults = |faults: Value| json!({ "delayMs": 0, "faults": faults });
+    let happen = async |faults: Value| post(&server, "/api/main/contacts", &faults).await.0;
+
+    let status = happen(faults(json!(["refusesPassword"]))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, refused) = post(&server, "/api/main/call", &enter).await;
+    assert_eq!(refused["code"], "account.wrongPassword");
+
+    happen(faults(json!([]))).await;
+    let contacts = ask(&server, "main", &enter).await;
+    assert_eq!(contacts["account"], "lia@example.com");
+}

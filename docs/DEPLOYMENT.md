@@ -51,9 +51,9 @@ Antes de abrir, compare o arquivo com a linha dele em `SHA256SUMS.txt`, que vem 
 
 No Linux, `XDG_DATA_HOME` muda o começo dos dois caminhos. No Windows e no Linux, o componente que desenha a janela também guarda arquivos na pasta de dados.
 
-A pasta de dados guarda os ajustes (`settings.json`) e as cópias das telas (`backups/`). O conteúdo de cada arquivo está em [DATA_DICTIONARY.md](DATA_DICTIONARY.md#onde-cada-coisa-fica).
+A pasta de dados guarda os ajustes (`settings.json`) e as cópias das telas (`backups/`) e dos contatos (`contacts/`). O conteúdo de cada arquivo está em [DATA_DICTIONARY.md](DATA_DICTIONARY.md#onde-cada-coisa-fica).
 
-**Ao desinstalar no Windows**, o desinstalador do `.exe` oferece "Remover dados do programa". Essa opção apaga a pasta de dados, com todas as cópias das telas. Para guardar as cópias, deixe a opção desmarcada ou copie `backups` antes. As chaves de IA e o registro de confiança não são apagados: veja [como apagar tudo](SECURITY.md#os-direitos-da-pessoa).
+**Ao desinstalar no Windows**, o desinstalador do `.exe` oferece "Remover dados do programa". Essa opção apaga a pasta de dados, com todas as cópias das telas e dos contatos. Para guardar as cópias, deixe a opção desmarcada ou copie `backups` e `contacts` antes. As chaves de IA, a senha dos contatos e o registro de confiança não são apagados: veja [como apagar tudo](SECURITY.md#os-direitos-da-pessoa).
 
 ## Desenvolver
 
@@ -71,7 +71,7 @@ Quem usa um registro próprio do npm acrescenta `--secret id=npmrc,src=CAMINHO_D
 
 ### Testar a conexão com os contatos
 
-Este teste entra em uma conta do iCloud de verdade e conta os contatos. Os três comandos abaixo só leem e só mostram quantidades. O programa instalado ainda não tem essa parte.
+Este teste entra em uma conta do iCloud de verdade e conta os contatos. Os três comandos abaixo só leem e só mostram quantidades. Ele é para quem desenvolve: no programa, o lugar é a tela "Contatos".
 
 1. Em [account.apple.com](https://account.apple.com), na seção "Início de sessão e segurança", escolha "Senhas específicas de apps" e crie uma. A conta precisa da autenticação de dois fatores.
 2. Na raiz do projeto, rode um dos comandos abaixo e digite o e-mail e essa senha quando ele pedir. A senha não aparece.
@@ -92,7 +92,7 @@ Com o Rust instalado, `cargo run -p griddo-contacts-icloud --example check` faz 
 1. No iPhone, com a conta de testes, crie um contato com o nome "griddo teste", o telefone `11 90000-1234` e uma foto. Ponha-o em uma lista e espere um minuto.
 2. Rode `docker compose run --rm --build contacts write-test` e entre como no teste acima.
 3. Leia o antes e o depois. Digite `gravar` para seguir.
-4. Confira o contato no iPhone: o nome, o telefone, a foto e a lista.
+4. Confira o contato no iPhone: o nome, o telefone, a empresa, o endereço com bairro, as datas, a rede social, a foto e a lista.
 5. De volta ao terminal, digite `desfazer`, e confira de novo.
 
 No Docker, a cópia do contato some junto com o contêiner, então desfaça antes de sair. Com o Rust instalado, use `-- write-test` e diga em `GRIDDO_CONTACTS_COPIES` a pasta das cópias.
@@ -132,7 +132,7 @@ O segundo, em `apps/desktop`:
 npm run dev
 ```
 
-A interface abre em `http://127.0.0.1:5173`. O endereço aceita `?desk=NOME`: cada nome é um computador à parte, com iPhones e ajustes próprios.
+A interface abre em `http://127.0.0.1:5173`. O endereço aceita `?desk=NOME`: cada nome é um computador à parte, com iPhones, contatos e ajustes próprios. Nos "Contatos", qualquer e-mail e qualquer senha no formato `abcd-efgh-ijkl-mnop` entram em uma conta inventada.
 
 Para abrir a janela de verdade, feche o programa instalado, porque só uma cópia do Griddo roda por vez, e use os comandos abaixo em `apps/desktop`. A janela alcança o iPhone que estiver no cabo e usa a mesma pasta de dados do programa instalado, com os ajustes e as cópias de quem já o usa.
 
@@ -197,7 +197,7 @@ Para ver de uma vez os textos de todos os sistemas, na raiz, depois do `npm ci` 
 node scripts/notices.mjs target/notices.txt
 ```
 
-Se uma biblioteca vem sem o texto da licença e o script não o acha em outro lugar, a montagem para e o erro diz o nome dela.
+Se uma biblioteca vem sem o texto da licença e o script não o acha em outro lugar, a montagem para e o erro diz o nome dela. Nesse caso, guarde o texto no repositório, com os autores que ela cita, e ponha o caminho na lista `kept` do script, como está feito com a `rlibphonenumber`.
 
 **O `.AppImage` leva também bibliotecas do sistema**, como o WebKitGTK e o GTK, tiradas do computador que o monta. Antes de montar os instaladores no Linux, `scripts/system-licenses.mjs` junta as licenças delas, que ficam dentro do arquivo em `/usr/share/doc` e `/usr/share/common-licenses`. Só um Debian ou um Ubuntu sabe dizer de quem é cada biblioteca: em outro sistema, o `.AppImage` sai sem essas licenças e não deve ser distribuído. Este comando, na raiz, confere se falta alguma:
 
@@ -234,7 +234,7 @@ As rotinas estão em `.github/workflows`.
 |---|---|---|
 | `ci.yml`, `rust` | Pull request e `main` | O Rust compila e passa nos testes no Windows, no Linux e no macOS, e os tipos da interface estão em dia |
 | `ci.yml`, `interface` | Pull request e `main` | As versões combinam, e a interface passa nos testes e é montada |
-| `ci.yml`, `browser` | Pull request e `main` | A interface funciona no Chromium e no WebKit, com o serviço de verdade e iPhones simulados |
+| `ci.yml`, `browser` | Pull request e `main` | A interface funciona no Chromium e no WebKit, com o serviço de verdade, iPhones simulados e contatos inventados |
 | `ci.yml`, `installers` | Pull request e `main` | Os instaladores são montados nos três sistemas, e o programa instalado abre em cada um, sem iPhone. No Windows, o caminho inteiro funciona na janela, com a demonstração. O `.AppImage` leva as licenças do que carrega |
 | `docker.yml` | Toda segunda-feira, à mão, ou em um pull request que mude os arquivos do Docker | `docker compose up` abre a interface, que fala com o serviço, e as conferências passam dentro da imagem |
 | `release.yml` | Tag `v*` | A tag combina com a versão. Cria o rascunho com os instaladores |

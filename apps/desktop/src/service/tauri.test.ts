@@ -7,7 +7,7 @@ import { isTauri, tauriBridge } from './tauri';
 import type { Provider, ServiceEvent } from './types';
 
 const PROVIDER: Provider = {
-  id: 'one', name: 'One', company: null, protocol: 'openAi', address: 'https://one.example', keyPage: 'https://one.example/keys', needsKey: true, model: null,
+  id: 'one', name: 'One', company: null, protocol: 'openAi', address: 'https://one.example', keyPage: 'https://one.example/keys', needsKey: true, model: null, modelForPeople: null, keepers: [],
 };
 const READING: ServiceEvent = { type: 'write', step: { type: 'reading' } };
 

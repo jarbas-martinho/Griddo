@@ -4,12 +4,27 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Próxima versão]
 
+### O que ela faz
+
+- **Contatos.** Um lugar novo, à parte das etapas do cabo, arruma os contatos do iCloud. A pessoa entra com uma senha de app, que pode ficar no cofre do sistema, e o iPhone recebe a mudança pela própria conta.
+- **Sugestões de contatos.** O Griddo aponta o código do país, o nono dígito e o DDD que faltam, letras e espaços fora do lugar e a empresa escrita no nome ou no sobrenome. Os grupos começam fechados, e os palpites, desmarcados. Quem pode estar repetido é só mostrado, lado a lado.
+- **Editar um contato inteiro.** Nome, empresa, telefones, e-mails, endereços, páginas, datas, pessoas próximas, redes sociais, mensagens e anotações, com o que muda sempre à vista. Um clique passa o que está no nome para a empresa. Vários contatos podem receber a mesma empresa de uma vez.
+- **Empresas com IA.** Só quando a pessoa pede, e depois de ver a lista do que vai. Vão nome, sobrenome e cargo, e mais nada. Um modelo que se sabe que guarda o que recebe é recusado. A IA só dá palpites.
+- **Gravar e desfazer contatos.** Depois do sim e de uma cópia, os contatos vão um por vez, nunca por cima do que mudou no iPhone. O Griddo lê a conta de novo e diz o que aconteceu com cada um. Qualquer cópia pode voltar.
+- **Ajustes dos contatos.** País e DDD dos telefones, modelo para nomes de pessoas e, em "Avançado", outro servidor, esperas e quantos contatos ler por vez.
+
 ### Para quem desenvolve
 
-- **Contatos, o começo.** Duas partes novas, que o programa instalado ainda não usa. `crates/contacts` lê cartões de contato, sugere consertos em telefones e nomes e acha quem pode estar repetido. `crates/contacts-icloud` conversa com uma conta do iCloud.
-- **Gravar contatos.** Só o que a pessoa aprovou é gravado, depois de uma cópia, um contato por vez e nunca por cima do que mudou no iPhone. Depois o Griddo lê de novo e compara. Uma cópia desfaz a mudança. Tudo foi provado contra um servidor que imita o iCloud. O teste `write-test`, no terminal, faz o caminho inteiro em um contato inventado. Uma pessoa o usou no iCloud de verdade: ele gravou e desfez, e a foto e a lista do contato continuaram lá.
+- **Partes novas.** `crates/contacts` tem as regras dos cartões, `crates/contacts-icloud` conversa com a conta e `crates/service` oferece os pedidos. O `simulator` tem uma conta inventada, com defeitos à escolha, usada nos testes e no servidor de desenvolvimento.
+- O teste `write-test`, no terminal, faz o caminho inteiro em um contato inventado. Agora ele preenche um de cada campo.
 - O `diagnosis` separa os telefones que só não têm o +55 dos que não têm o nono dígito.
 - Um teste de conexão com o iCloud, no terminal, que só mostra quantidades: `docker compose run --rm --build contacts`. Uma pessoa o usou com a própria conta: ele conectou, contou e leu os cartões, sem encontrar um que não entendesse.
+
+### O que ainda não foi provado
+
+- Uma pessoa gravou e desfez, no iCloud de verdade e pelo terminal, um contato inventado com um de cada campo. As telas dos contatos só foram testadas com uma conta simulada.
+- Falta gravar muitos contatos seguidos em uma conta de verdade, e ver o que ela responde quando um contato muda no meio.
+- A busca de empresas com IA só foi testada com um servidor que imita um provedor.
 
 ## [0.1.0] - 2026-12-25
 

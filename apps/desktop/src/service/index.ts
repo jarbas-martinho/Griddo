@@ -27,7 +27,7 @@ export async function ask<R extends ServiceRequest>(request: R): Promise<Replies
 /** Hears what is being done during a write or a removal. Returns what stops it. */
 export const listen = (handler: (event: ServiceEvent) => void): (() => void) => connected().listen(handler);
 
-/** Hears that the window did not close because the iPhone is being changed. Returns what stops it. */
+/** Hears that the window did not close because something is being changed. Returns what stops it. */
 export const onCloseRefused = (handler: () => void): (() => void) =>
   connected().onCloseRefused?.(handler) ?? (() => undefined);
 
@@ -44,6 +44,24 @@ export async function openKeyPage(provider: Provider): Promise<void> {
 export async function openCopiesFolder(): Promise<void> {
   try {
     await connected().openCopiesFolder();
+  } catch (problem) {
+    throw asServiceError(problem);
+  }
+}
+
+/** The same for the copies of the contacts of the open account. */
+export async function openContactCopiesFolder(): Promise<void> {
+  try {
+    await connected().openContactCopiesFolder();
+  } catch (problem) {
+    throw asServiceError(problem);
+  }
+}
+
+/** Opens the page where the person makes a password only for Griddo. */
+export async function openPasswordPage(): Promise<void> {
+  try {
+    await connected().openPasswordPage();
   } catch (problem) {
     throw asServiceError(problem);
   }

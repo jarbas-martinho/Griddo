@@ -1,12 +1,13 @@
 # Dicionário de dados
 
-O Griddo não tem banco de dados nem servidor. O que ele guarda são os ajustes, as cópias das telas e um log, em arquivos no computador da pessoa, e a chave de IA, no cofre de senhas do sistema. Este documento diz onde cada dado fica, o que há nele e em que formato o iPhone envia as telas.
+O Griddo não tem banco de dados nem servidor. O que ele guarda são os ajustes, as cópias das telas e dos contatos e um log, em arquivos no computador da pessoa, e as chaves de IA e a senha dos contatos, no cofre de senhas do sistema. Este documento diz onde cada dado fica, o que há nele e em que formato o iPhone envia as telas.
 
 - [Onde cada coisa fica](#onde-cada-coisa-fica)
 - [Ajustes](#ajustes)
 - [Cópias das telas](#cópias-das-telas)
 - [Cópia dos contatos](#cópia-dos-contatos)
 - [Chaves de IA](#chaves-de-ia)
+- [Senha dos contatos](#senha-dos-contatos)
 - [Log](#log)
 - [O que só existe na memória](#o-que-só-existe-na-memória)
 - [Formato das telas do iPhone](#formato-das-telas-do-iphone)
@@ -20,11 +21,14 @@ Os motivos de segurança e privacidade estão em [SECURITY.md](SECURITY.md).
 |---|---|---|
 | Ajustes | `settings.json`, na pasta de dados | Até a pessoa apagar |
 | Cópias das telas | `backups/`, na pasta de dados | Até a pessoa apagar |
+| Cópias dos contatos | `contacts/`, na pasta de dados | Até a pessoa apagar |
 | Chaves de IA guardadas | Cofre de senhas do sistema | Até a pessoa remover |
+| E-mail e senha dos contatos, se a pessoa quiser | Cofre de senhas do sistema | Até a pessoa sair da conta |
 | Log | `griddo.log`, na pasta de logs | Dois arquivos de 1 MB, no máximo |
 | Rascunho, últimos usos, ícones | Memória | Até o Griddo fechar |
+| Contatos lidos, escolhas e edições | Memória | Até a pessoa sair da conta ou o Griddo fechar |
 
-O caminho das duas pastas em cada sistema está em [DEPLOYMENT.md](DEPLOYMENT.md#pastas-e-arquivos). A das cópias também se abre em "Ajustes", "Cópias", "Abrir pasta".
+O caminho das duas pastas em cada sistema está em [DEPLOYMENT.md](DEPLOYMENT.md#pastas-e-arquivos). A das cópias das telas também se abre em "Ajustes", "Cópias", "Abrir pasta", e a dos contatos, na tela das cópias deles.
 
 O registro de confiança entre o iPhone e o computador não fica com o Griddo. Ele é do serviço USB do sistema, que no Windows e no macOS é o da Apple.
 
@@ -61,10 +65,18 @@ O [servidor de desenvolvimento](API.md#servidor-de-desenvolvimento) guarda tudo 
 | `pictures.lookSeconds` | segundos | 2 | 1 a 60 | "Avançado" |
 | `ai.provider` | `id` do provedor | `"anthropic"` | | Janela da chave |
 | `ai.models` | modelo por provedor | vazio | | Janela da chave |
+| `ai.modelsForPeople` | modelo por provedor | vazio | | "Contatos" |
 | `ai.addresses` | endereço por provedor | vazio | | Janela da chave |
 | `ai.effort` | `"low"`, `"medium"` ou `"high"` | `"medium"` | | "Sugestão por IA" |
 | `ai.maxOutputTokens` | tokens | 16000 | 1000 a 128000 | "Avançado" |
 | `ai.timeoutSeconds` | segundos | 300 | 10 a 3600 | "Avançado" |
+| `contacts.region` | duas letras de um país | `"BR"` | um país que existe | "Contatos" |
+| `contacts.areaCode` | texto, só números | vazio | até 5 números | "Contatos" e a tela dos contatos |
+| `contacts.address` | endereço `https` | vazio | | "Avançado" |
+| `contacts.timeoutSeconds` | segundos | 30 | 5 a 600 | "Avançado" |
+| `contacts.batch` | contatos por vez | 50 | 1 a 200 | "Avançado" |
+| `contacts.reads` | leituras | 5 | 1 a 60 | "Avançado" |
+| `contacts.waitMs` | milissegundos | 1000 | 50 a 30000 | "Avançado" |
 
 Os nomes entre aspas na última coluna são partes da tela "Ajustes", quando não há outra indicação. A janela da chave se abre no botão "Adicionar chave" ou "Trocar".
 
@@ -80,7 +92,12 @@ O que não se vê pelo nome:
 - **`ai.addresses`** troca o endereço de um provedor. A tela só o oferece para "Outro endereço". Um `http` só vale para este computador ou para a rede de casa.
 - **`ai.effort`** e **`ai.maxOutputTokens`** vão para qualquer provedor. No Claude, o primeiro só vai quando a API diz que o modelo o aceita, e o segundo vai sempre. Nos outros, se um dos dois é recusado, o Griddo pergunta de novo sem esse e vale o padrão do modelo.
 
-Os limites estão em `crates/service/src/settings.rs`. Os tipos e os valores de sempre estão lá, em `crates/core/src`, em `crates/ai/src/provider.rs` e em `crates/device/src/config.rs`. Um número fora do limite é levado ao limite mais próximo, tanto ao ler como ao salvar, para que nenhum valor deixe o Griddo esperando para sempre. Um número que não cabe no campo, como um negativo, faz o arquivo inteiro ser tratado como danificado.
+- **`ai.modelsForPeople`** só vale para achar empresas nos nomes dos contatos. Vazio usa o inicial do provedor para isso ou, na falta dele, o modelo de sempre, se ele puder. As regras estão em [INTEGRATIONS.md](INTEGRATIONS.md#perguntas-sobre-pessoas).
+- **`contacts.region`** e **`contacts.areaCode`** completam os telefones que não dizem o país ou o DDD. Um país que não existe volta a ser o Brasil, e o que não é número sai do DDD.
+- **`contacts.address`** vazio usa o iCloud. Ele não muda com uma conta aberta.
+- **`contacts.reads`** e **`contacts.waitMs`** dizem quantas vezes e com que intervalo ler a conta depois de gravar.
+
+Os limites estão em `crates/service/src/settings.rs`. Os tipos e os valores de sempre estão lá, em `crates/core/src`, em `crates/contacts/src`, em `crates/ai/src/provider.rs` e em `crates/device/src/config.rs`. Um número fora do limite é levado ao limite mais próximo, tanto ao ler como ao salvar, para que nenhum valor deixe o Griddo esperando para sempre. Um número que não cabe no campo, como um negativo, faz o arquivo inteiro ser tratado como danificado.
 
 ### Como o arquivo é gravado
 
@@ -150,14 +167,15 @@ A demonstração também gera cópias, em uma pasta própria.
 
 ## Cópia dos contatos
 
-O programa instalado ainda não faz esta cópia. Quem a faz é o [teste de gravação](DEPLOYMENT.md#testar-a-gravação), na pasta de `GRIDDO_CONTACTS_COPIES`. O código está em `crates/contacts/src/copies.rs`.
+Feita antes de cada gravação de contatos, inclusive a que desfaz outra. O [teste de gravação](DEPLOYMENT.md#testar-a-gravação) usa o mesmo formato, na pasta de `GRIDDO_CONTACTS_COPIES`. O código está em `crates/contacts/src/copies.rs`.
 
 ```text
-0123456789abcdef/                 uma conta: o começo do SHA-256 de "griddo:" mais o e-mail
-  2026-01-31T12-00-00Z.vcf        os contatos como estavam, só os que iam mudar
-  2026-01-31T12-00-00Z.json       os detalhes
-  2026-01-31T12-00-00Z-2.vcf      outra cópia do mesmo segundo
-  2026-01-31T12-00-00Z-2.json
+contacts/
+  0123456789abcdef/                 uma conta: o começo do SHA-256 de "griddo:" mais o e-mail
+    2026-01-31T12-00-00Z.vcf        os contatos como estavam, só os que iam mudar
+    2026-01-31T12-00-00Z.json       os detalhes
+    2026-01-31T12-00-00Z-2.vcf      outra cópia do mesmo segundo
+    2026-01-31T12-00-00Z-2.json
 ```
 
 | Campo dos detalhes | O que é |
@@ -187,6 +205,12 @@ Qual é o cofre de cada sistema está em [INTEGRATIONS.md](INTEGRATIONS.md#cofre
 A chave de "Outro endereço" pertence ao endereço digitado: um endereço novo começa sem chave, para que ela não seja enviada a quem não a emitiu.
 
 Uma chave não guardada fica só na memória e vence a guardada enquanto existe. Escolher não guardar apaga a que estava no cofre. Sem um cofre que responda, é o único modo que funciona. O código está em `crates/service/src/vault.rs`.
+
+## Senha dos contatos
+
+A senha de app fica no mesmo cofre, no serviço `Griddo`, na conta `contacts:icloud`. Com outro servidor, a conta é `contacts:` mais o começo do endereço, como `contacts:https://dav.example.com`, para que uma senha nunca vá ao servidor de outra. O conteúdo é o e-mail e a senha, juntos, para que o e-mail não fique em nenhum arquivo.
+
+Ela só é guardada se a pessoa quiser e depois que a conta a aceita. "Sair da conta" a apaga.
 
 ## Log
 
@@ -284,6 +308,11 @@ Estes arquivos entram no programa ao compilar. Mudar um deles pede uma versão n
 | `crates/core/data/ios_apps.json` | O nome dos apps do iOS, para os widgets deles |
 | `crates/ai/data/providers.json` | Os provedores de IA oferecidos |
 | `crates/ai/prompts/*.md` | As instruções enviadas à IA |
+| `crates/contacts/data/brazil.json` | Os DDDs e os telefones de serviço do Brasil |
+| `crates/contacts/data/names.json` | O que fica em letra pequena ou grande em um nome |
+| `crates/contacts/data/companies.json` | As palavras que mostram uma empresa em um nome |
+| `crates/contacts/data/labels.json` | Os rótulos que a Apple conhece, como "Casa" e "Mãe" |
+| `crates/simulator/data/contacts.vcf` | Os contatos inventados dos testes |
 | `crates/simulator/data/iphone.json` | O iPhone da demonstração e dos testes |
 
 `protected.json` e `topics.json` descrevem apps do mesmo jeito:

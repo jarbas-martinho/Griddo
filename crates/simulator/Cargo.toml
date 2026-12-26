@@ -1,6 +1,6 @@
 [package]
 name = "griddo-simulator"
-description = "An iPhone made up in memory, to use and test Griddo without a device"
+description = "An iPhone and an account of contacts made up in memory, to use and test Griddo without the real ones"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+griddo-contacts.workspace = true
 griddo-core.workspace = true
 plist.workspace = true
 png.workspace = true

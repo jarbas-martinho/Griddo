@@ -9,8 +9,8 @@ use std::{
 };
 
 use griddo_contacts::{
-    Accepted, AccountError, ApprovedCard, Card, CardId, ChangePlan, ContactAccount, CopyStore,
-    PhoneRules, StoredCard, suggestions,
+    Accepted, AccountError, ApprovedCard, Card, CardId, ChangePlan, Companies, ContactAccount,
+    CopyStore, PhoneRules, StoredCard, Wanted, suggestions,
     write::{Fate, Patience, write},
 };
 use griddo_contacts_icloud::{AddressBook, AppPassword, Login, Options, Server};
@@ -155,15 +155,18 @@ async fn an_approved_change_reaches_the_account_and_comes_back_from_the_copy() {
     let (icloud, server) =
         ICloud::start(&[("ana.vcf", contact("Ana")), ("bia.vcf", contact("Bia"))]).await;
     let account = enter(&server).await;
-    let cards = account.read().await.unwrap().cards;
+    let cards = account.read(&|_, _| {}).await.unwrap().cards;
     let found: Vec<_> = cards
         .iter()
-        .map(|own| suggestions(&own.card, &PhoneRules::default()))
+        .map(|own| suggestions(&own.card, &PhoneRules::default(), &Companies::default()))
         .collect();
     let accepted: Vec<Accepted<'_>> = cards
         .iter()
         .zip(&found)
-        .map(|(card, suggestions)| Accepted { card, suggestions })
+        .map(|(card, suggestions)| Accepted {
+            card,
+            wanted: Wanted::Suggestions(suggestions),
+        })
         .collect();
     let plan = ChangePlan::new(&accepted).unwrap();
     // While the person reads the plan, one of them changes in the iPhone.
@@ -192,7 +195,8 @@ async fn an_approved_change_reaches_the_account_and_comes_back_from_the_copy() {
     let copy = copies
         .read(account.owner(), &report.copy.unwrap().id)
         .unwrap();
-    let (back, gone) = ChangePlan::restore(&copy, &account.read().await.unwrap().cards).unwrap();
+    let (back, gone) =
+        ChangePlan::restore(&copy, &account.read(&|_, _| {}).await.unwrap().cards).unwrap();
     assert_eq!((back.changes().len(), gone), (1, 0));
     let approved = back.approve(back.fingerprint()).unwrap();
     let report = write(&account, &copies, approved, PATIENCE, now, &go_on)
@@ -206,7 +210,7 @@ async fn an_approved_change_reaches_the_account_and_comes_back_from_the_copy() {
 async fn an_old_version_is_refused_and_nothing_is_created() {
     let (icloud, server) = ICloud::start(&[("ana.vcf", contact("Ana"))]).await;
     let account = enter(&server).await;
-    let ana = account.read().await.unwrap().cards.remove(0);
+    let ana = account.read(&|_, _| {}).await.unwrap().cards.remove(0);
     let send = |id: CardId, version: &str| {
         let card = Card::read(&contact("Other")).unwrap();
         account.write_card(ApprovedCard::for_tests(id, version, &card))

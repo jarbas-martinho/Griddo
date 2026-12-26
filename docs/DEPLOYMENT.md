@@ -229,7 +229,7 @@ git push origin v0.2.0
 
 7. Espere `release.yml`. Ele monta os instaladores do zero, sem reaproveitar compilações anteriores, e cria um rascunho com eles e o `SHA256SUMS.txt`.
 8. Baixe os instaladores do rascunho e abra cada um no sistema dele.
-9. Revise o texto e publique o rascunho, marcado como versão de teste (pre-release) enquanto o [planejamento](ROADMAP.md) tiver pendências. Até aí, ninguém de fora o vê.
+9. Revise o texto e publique o rascunho. Até aí, ninguém de fora o vê. Marque-o como a versão mais recente ("latest"): marcada como "pre-release", a 0.1.0 não apareceu na página principal do repositório. Enquanto o [planejamento](ROADMAP.md) tiver pendências, o texto diz que é uma versão de teste e o que falta provar.
 
 ### Versões que mudam juntas
 

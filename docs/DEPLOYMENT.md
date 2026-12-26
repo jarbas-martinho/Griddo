@@ -73,9 +73,9 @@ Quem usa um registro próprio do npm acrescenta `--secret id=npmrc,src=CAMINHO_D
 
 Este teste entra em uma conta do iCloud de verdade e conta os contatos. Ele só lê e só mostra quantidades. O programa instalado ainda não tem essa parte.
 
-1. Em [account.apple.com](https://account.apple.com), abra "Início de Sessão e Segurança" e depois "Senhas de app", e crie uma. A conta precisa da autenticação de dois fatores.
+1. Em [account.apple.com](https://account.apple.com), na seção "Início de sessão e segurança", escolha "Senhas específicas de apps" e crie uma. A conta precisa da autenticação de dois fatores.
 2. Na raiz do projeto, rode um dos comandos abaixo e digite o e-mail e essa senha quando ele pedir. A senha não aparece.
-3. No fim, cancele a senha de app na mesma página.
+3. No fim, cancele essa senha na mesma página.
 
 | Comando | O que faz |
 |---|---|

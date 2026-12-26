@@ -54,7 +54,7 @@ A resposta da IA só muda o desenho na tela do computador ou traz datas de últi
 
 - o teste comum só conta os cartões, sem pedir o conteúdo deles. Com `diagnosis`, ele lê os cartões na memória e mostra só quantidades, nunca um nome, um telefone ou um e-mail;
 - nada é gravado, nem na conta nem no computador, e nada vai para a IA;
-- a senha é uma senha de app, digitada no terminal, sem aparecer nem ficar guardada. Ela só vai para os servidores do iCloud. A senha principal da conta Apple é recusada antes de sair do computador;
+- a senha é uma senha específica de app, criada só para isto e digitada no terminal, sem aparecer nem ficar guardada. Ela só vai para os servidores do iCloud. A senha principal da conta Apple é recusada antes de sair do computador;
 - os tipos que levam cartões, e-mail e senha não mostram o conteúdo em uma mensagem de erro ou em um log;
 - arquivos `.vcf` ficam fora do repositório e das imagens do Docker. Os dos testes são inventados.
 

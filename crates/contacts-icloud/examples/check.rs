@@ -38,12 +38,12 @@ async fn main() -> ExitCode {
 
 async fn account(reads: bool) -> Result<(), String> {
     println!("Teste de conexão com os contatos do iCloud. Só lê: nada é gravado na conta.");
-    println!("A senha de app se cria em https://account.apple.com, em \"Senhas de app\".\n");
+    println!("A senha se cria em https://account.apple.com, em \"Senhas específicas de apps\".\n");
     let email = ask("E-mail da conta Apple: ").map_err(|error| error.to_string())?;
-    let password = rpassword::prompt_password("Senha de app (não aparece): ");
+    let password = rpassword::prompt_password("Senha específica de app (não aparece): ");
     let password = password.map_err(|error| format!("Não deu para ler a senha: {error}"))?;
     let password = AppPassword::new(&password).ok_or(
-        "Isso não é uma senha de app, que tem 16 letras, como abcd-efgh-ijkl-mnop. Nada foi enviado.",
+        "Isso não é uma senha específica de app, que tem 16 letras, como abcd-efgh-ijkl-mnop. Nada foi enviado.",
     )?;
     let login = Login { email, password };
     let server = match env::var("GRIDDO_CONTACTS_ADDRESS") {

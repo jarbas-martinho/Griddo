@@ -3,16 +3,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
-use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 use crate::{
     card::Card,
+    name::plain,
     phone::{PhoneRules, key},
 };
 
 /// What some contacts have in common.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Common {
     Phone,
     Email,
@@ -58,9 +59,4 @@ pub fn repeated(cards: &[Card], rules: &PhoneRules) -> Vec<Repeated> {
     cases
         .map(|(cards, common)| Repeated { cards, common })
         .collect()
-}
-
-fn plain(name: &str) -> String {
-    let letters = name.nfd().filter(|letter| !is_combining_mark(*letter));
-    letters.collect::<String>().to_lowercase()
 }

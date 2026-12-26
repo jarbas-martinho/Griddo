@@ -7,14 +7,54 @@ use crate::{
     card::{Card, CardError, Edit},
     compare::{Difference, differences},
     copies::{CopyError, sha256},
-    suggest::Suggestion,
+    fields::Fields,
+    suggest::{Fix, Suggestion},
 };
 
 /// What the person accepted in one card.
 #[derive(Clone, Copy, Debug)]
 pub struct Accepted<'a> {
     pub card: &'a StoredCard,
-    pub suggestions: &'a [Suggestion],
+    pub wanted: Wanted<'a>,
+}
+
+/// How the person wants a card.
+#[derive(Clone, Copy, Debug)]
+pub enum Wanted<'a> {
+    Suggestions(&'a [Suggestion]),
+    /// As the person filled it in, starting from this same card. `region` is where new addresses
+    /// are, such as `BR`.
+    Fields {
+        fields: &'a Fields,
+        region: &'a str,
+    },
+}
+
+impl Wanted<'_> {
+    fn apply(self, card: &Card) -> Result<Card, ChangeError> {
+        let suggestions = match self {
+            Self::Suggestions(suggestions) => suggestions,
+            Self::Fields { fields, region } => return Ok(card.with_fields(fields, region)?),
+        };
+        // What only writes a line again goes first, while every line is in its place.
+        let mut after = card.clone();
+        let mut edits: Vec<Edit> = Vec::new();
+        for suggestion in suggestions {
+            if let Fix::Lines(own) = &suggestion.fix {
+                after.accept(suggestion)?;
+                edits.extend(own.iter().cloned());
+            }
+        }
+        if !card.is_the_same_but_for(&after, &edits) {
+            return Err(ChangeError::LostLines);
+        }
+        for suggestion in suggestions {
+            if matches!(suggestion.fix, Fix::Names { .. }) {
+                after.accept(suggestion)?;
+            }
+        }
+        Ok(after)
+    }
 }
 
 /// A card that is going to change.
@@ -50,17 +90,8 @@ impl ChangePlan {
     /// changed in them.
     pub fn new(accepted: &[Accepted<'_>]) -> Result<Self, ChangeError> {
         let mut changes = Vec::with_capacity(accepted.len());
-        for Accepted { card, suggestions } in accepted {
-            let mut after = card.card.clone();
-            for suggestion in *suggestions {
-                after.accept(suggestion).map_err(ChangeError::Card)?;
-            }
-            let edits = suggestions.iter().flat_map(|item| &item.edits);
-            let edits: Vec<Edit> = edits.cloned().collect();
-            if !card.card.is_the_same_but_for(&after, &edits) {
-                return Err(ChangeError::LostLines);
-            }
-            changes.push(change(card, after)?);
+        for Accepted { card, wanted } in accepted {
+            changes.push(change(card, wanted.apply(&card.card)?)?);
         }
         Self::of(changes)
     }
@@ -144,7 +175,7 @@ fn change(now: &StoredCard, after: Card) -> Result<Change, ChangeError> {
         return Err(ChangeError::NoIdentity);
     }
     // What is sent has to be read again as the same card.
-    let sent = Card::read(&after.file_text()).map_err(ChangeError::Card)?;
+    let sent = Card::read(&after.file_text())?;
     if !differences(&sent, &after).is_empty() {
         return Err(ChangeError::LostLines);
     }
@@ -169,7 +200,7 @@ pub enum ChangeError {
     #[error("something in the card would be lost")]
     LostLines,
     #[error(transparent)]
-    Card(CardError),
+    Card(#[from] CardError),
     #[error("these are not the changes that were approved")]
     NotApproved,
     #[error("the copy failed, so nothing was written: {0}")]
@@ -187,7 +218,10 @@ impl ChangeError {
             Self::IsList => "contacts.isList",
             Self::NoIdentity => "contacts.noIdentity",
             Self::LostLines => "contacts.lostLines",
-            Self::Card(_) => "contacts.cardChanged",
+            Self::Card(CardError::NoName) => "contacts.noName",
+            Self::Card(CardError::BadDate) => "contacts.badDate",
+            Self::Card(CardError::DoesNotFit) => "contacts.lostLines",
+            Self::Card(CardError::Changed | CardError::NotACard) => "contacts.cardChanged",
             Self::NotApproved => "contacts.notApproved",
             Self::Copy(error) => error.code(),
             Self::Account(error) => error.code(),

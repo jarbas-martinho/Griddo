@@ -11,7 +11,7 @@ use crate::card::{Card, Property};
 const ABOUT_THE_FILE: [&str; 5] = ["BEGIN", "END", "VERSION", "PRODID", "REV"];
 
 /// The name that the person gave to a phone or an address, in a line of its own.
-const LABEL: &str = "X-ABLABEL";
+pub(crate) const LABEL: &str = "X-ABLABEL";
 
 /// Something that is not the same in two cards.
 #[derive(Clone, PartialEq, Eq, Serialize)]
@@ -79,18 +79,17 @@ pub fn differences(before: &Card, after: &Card) -> Vec<Difference> {
     found
 }
 
+/// The line with the name that the person gave to a property.
+pub(crate) fn label_of<'a>(card: &'a Card, property: &Property) -> Option<(usize, &'a Property)> {
+    let group = property.group.as_deref()?;
+    let mut labels = card.all(LABEL);
+    labels.find(|(_, label)| {
+        let other = label.group.as_deref();
+        other.is_some_and(|other| other.eq_ignore_ascii_case(group))
+    })
+}
+
 fn said(card: &Card) -> Vec<Said> {
-    let label_of = |property: &Property| {
-        let group = property.group.as_deref()?;
-        let mut labels = card.all(LABEL);
-        let is_own = |other: &Property| {
-            let other = other.group.as_deref();
-            other.is_some_and(|other| other.eq_ignore_ascii_case(group))
-        };
-        labels
-            .find(|(_, label)| is_own(label))
-            .map(|(_, label)| label.text())
-    };
     let properties = card.properties().map(|(_, property)| property);
     properties
         .filter(|property| !ABOUT_THE_FILE.contains(&property.name.as_str()))
@@ -100,7 +99,7 @@ fn said(card: &Card) -> Vec<Said> {
             name: property.name.clone(),
             params: params(property),
             parts: property.parts(),
-            label: label_of(property),
+            label: label_of(card, property).map(|(_, label)| label.text()),
             shown: shown(property),
         })
         .collect()

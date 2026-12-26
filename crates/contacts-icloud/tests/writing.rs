@@ -9,8 +9,8 @@ use std::{
 };
 
 use griddo_contacts::{
-    Accepted, AccountError, ApprovedCard, Card, CardId, ChangePlan, ContactAccount, CopyStore,
-    PhoneRules, StoredCard, suggestions,
+    Accepted, AccountError, ApprovedCard, Card, CardId, ChangePlan, Companies, ContactAccount,
+    CopyStore, PhoneRules, StoredCard, Wanted, suggestions,
     write::{Fate, Patience, write},
 };
 use griddo_contacts_icloud::{AddressBook, AppPassword, Login, Options, Server};
@@ -158,12 +158,15 @@ async fn an_approved_change_reaches_the_account_and_comes_back_from_the_copy() {
     let cards = account.read().await.unwrap().cards;
     let found: Vec<_> = cards
         .iter()
-        .map(|own| suggestions(&own.card, &PhoneRules::default()))
+        .map(|own| suggestions(&own.card, &PhoneRules::default(), &Companies::default()))
         .collect();
     let accepted: Vec<Accepted<'_>> = cards
         .iter()
         .zip(&found)
-        .map(|(card, suggestions)| Accepted { card, suggestions })
+        .map(|(card, suggestions)| Accepted {
+            card,
+            wanted: Wanted::Suggestions(suggestions),
+        })
         .collect();
     let plan = ChangePlan::new(&accepted).unwrap();
     // While the person reads the plan, one of them changes in the iPhone.

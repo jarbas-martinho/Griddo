@@ -6,6 +6,8 @@ use serde::Serialize;
 
 use crate::{
     card::{Card, CardError, Edit},
+    company::{Clue, Companies, Found, find, take_out},
+    fields::Fields,
     name::{capitalized, is_shouted, is_whispered, without_extra_spaces},
     phone::{Added, PhoneReading, PhoneRules, read},
 };
@@ -13,6 +15,7 @@ use crate::{
 /// Why something is suggested.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Reason {
     /// The number has no country, so it only works at home.
     Country,
@@ -21,6 +24,8 @@ pub enum Reason {
     /// The name is all in capital letters, or all in small ones.
     Letters,
     Spaces,
+    /// The name has a company in it.
+    Company,
 }
 
 /// A change to one thing in a card.
@@ -32,8 +37,62 @@ pub struct Suggestion {
     pub after: String,
     /// Whether it is better that somebody looks at it, instead of accepting many at once.
     pub is_guess: bool,
+    /// The company that leaves the name. `after` has what is left there, which may be nothing.
+    pub company: Option<NewCompany>,
     #[serde(skip)]
-    pub(crate) edits: Vec<Edit>,
+    pub(crate) fix: Fix,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct NewCompany {
+    pub name: String,
+    pub clue: Clue,
+}
+
+impl fmt::Debug for NewCompany {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("NewCompany(…)")
+    }
+}
+
+/// What accepting a suggestion does.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) enum Fix {
+    /// Writes some lines again, and no other.
+    Lines(Vec<Edit>),
+    /// Fills in the names of the contact, if they still are what they were.
+    Names { from: Box<Names>, to: Box<Names> },
+}
+
+/// The part of the [`Fields`] that tells who it is.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Names([String; 6], bool);
+
+impl Names {
+    fn of(fields: &Fields) -> Self {
+        let names = [
+            &fields.prefix,
+            &fields.first,
+            &fields.middle,
+            &fields.last,
+            &fields.suffix,
+            &fields.company,
+        ];
+        Self(names.map(String::clone), fields.is_company)
+    }
+
+    fn put_in(&self, fields: &mut Fields) {
+        let [prefix, first, middle, last, suffix, company] = self.0.clone();
+        fields.prefix = prefix;
+        fields.first = first;
+        fields.middle = middle;
+        fields.last = last;
+        fields.suffix = suffix;
+        fields.company = company;
+        fields.is_company = self.1;
+    }
 }
 
 /// It has the data of a person.
@@ -43,8 +102,9 @@ impl fmt::Debug for Suggestion {
     }
 }
 
-/// Looks at one card. A list of contacts has nothing to tidy.
-pub fn suggestions(card: &Card, rules: &PhoneRules) -> Vec<Suggestion> {
+/// Looks at one card. A list of contacts has nothing to tidy. `others` are the companies that are
+/// already in the account.
+pub fn suggestions(card: &Card, rules: &PhoneRules, others: &Companies) -> Vec<Suggestion> {
     if card.is_list() {
         return Vec::new();
     }
@@ -63,20 +123,62 @@ pub fn suggestions(card: &Card, rules: &PhoneRules) -> Vec<Suggestion> {
             before: text,
             after: fix.number.clone(),
             is_guess: fix.is_guess,
-            edits: vec![Edit {
+            company: None,
+            fix: Fix::Lines(vec![Edit {
                 line,
                 from,
                 to: vec![fix.number],
-            }],
+            }]),
         })
     });
-    name(card).into_iter().chain(phones).collect()
+    // Both would change the same name. The company goes at the end, because it moves the lines.
+    let fields = Fields::of(card);
+    let company = find(&fields, others).map(|found| company(&fields, found));
+    let name = if company.is_none() { name(card) } else { None };
+    name.into_iter().chain(phones).chain(company).collect()
+}
+
+/// What an AI says that is the company in the name of a contact, for the person to decide. `None`
+/// when it is not there.
+pub fn company_from_ai(card: &Card, name: &str) -> Option<Suggestion> {
+    let fields = Fields::of(card);
+    let found = (!card.is_list()).then(|| take_out(&fields, name, Clue::Ai))??;
+    Some(company(&fields, found))
+}
+
+fn company(fields: &Fields, found: Found) -> Suggestion {
+    Suggestion {
+        reason: Reason::Company,
+        before: fields.person(),
+        after: found.fields.person(),
+        is_guess: found.is_guess,
+        fix: Fix::Names {
+            from: Box::new(Names::of(fields)),
+            to: Box::new(Names::of(&found.fields)),
+        },
+        company: Some(NewCompany {
+            name: found.fields.company,
+            clue: found.clue,
+        }),
+    }
 }
 
 impl Card {
     /// Does what the person accepted. If the card changed since then, nothing is done.
     pub fn accept(&mut self, suggestion: &Suggestion) -> Result<(), CardError> {
-        self.rewrite(&suggestion.edits)
+        match &suggestion.fix {
+            Fix::Lines(edits) => self.rewrite(edits),
+            Fix::Names { from, to } => {
+                let mut fields = Fields::of(self);
+                if Names::of(&fields) != **from {
+                    return Err(CardError::Changed);
+                }
+                to.put_in(&mut fields);
+                // No address changes here, so nobody asks where it is.
+                *self = self.with_fields(&fields, "")?;
+                Ok(())
+            }
+        }
     }
 }
 
@@ -131,7 +233,8 @@ fn name(card: &Card) -> Option<Suggestion> {
         },
         after,
         is_guess: changes_letters && !before.contains(' '),
-        edits,
+        company: None,
+        fix: Fix::Lines(edits),
     })
 }
 

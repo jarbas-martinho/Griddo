@@ -18,8 +18,8 @@ use std::{
 };
 
 use griddo_contacts::{
-    Accepted, AccountError, Card, CardFile, ChangeError, ChangePlan, ContactAccount, CopyStore,
-    Diagnosis, PhoneRules, StoredCard,
+    Accepted, AccountError, Address, Card, CardFile, ChangeError, ChangePlan, Companies,
+    ContactAccount, CopyStore, Diagnosis, Entry, Fields, Label, PhoneRules, StoredCard, Wanted,
     compare::Difference,
     suggestions,
     write::{Fate, Patience, write},
@@ -110,25 +110,23 @@ async fn write_test() -> Result<(), String> {
     let account = enter().await?;
 
     let contact = made_up(&account).await?;
-    let suggestions = suggestions(&contact.card, &rules());
+    let fields = filled_in(&contact.card)?;
     let accepted = Accepted {
         card: &contact,
-        suggestions: &suggestions,
+        wanted: Wanted::Fields {
+            fields: &fields,
+            region: "BR",
+        },
     };
-    let plan = match ChangePlan::new(&[accepted]) {
-        Err(ChangeError::NothingChanges) => {
-            return Err(format!(
-                "Não há o que arrumar nesse contato. No iPhone, deixe o nome como \"{MADE_UP}\" e o telefone como 11 90000-1234."
-            ));
-        }
-        plan => plan.map_err(|error| refused(&error))?,
-    };
+    let plan = ChangePlan::new(&[accepted]).map_err(|error| refused(&error))?;
     println!("\nO que vai mudar:");
     let Some(copy) = change(&account, &copies, &plan, "gravar").await? else {
         return Ok(());
     };
 
-    println!("\nConfira o contato no iPhone, com a foto e a lista dele. Depois, volte aqui.");
+    println!(
+        "\nConfira o contato no iPhone: a empresa, o endereço com bairro, as datas, a rede social, a foto e a lista. Depois, volte aqui."
+    );
     let before = copies.read(account.owner(), &copy);
     let before = before.map_err(|error| refused(&error.into()))?;
     let now = made_up(&account).await?;
@@ -136,6 +134,54 @@ async fn write_test() -> Result<(), String> {
     println!("O que muda ao desfazer:");
     change(&account, &copies, &plan, "desfazer").await?;
     Ok(())
+}
+
+/// The contact with its suggestions and one more thing of each kind, all made up. What it already
+/// has stays.
+fn filled_in(card: &Card) -> Result<Fields, String> {
+    let mut card = card.clone();
+    let suggestions = suggestions(&card, &rules(), &Companies::default());
+    for suggestion in suggestions.iter().filter(|own| own.company.is_none()) {
+        let accepted = card.accept(suggestion);
+        accepted.map_err(|error| refused(&error.into()))?;
+    }
+    let entry = |label, value: &str| Entry {
+        line: None,
+        label,
+        value: value.to_owned(),
+    };
+    let mut fields = Fields::of(&card);
+    fields.nickname = "Teste".to_owned();
+    fields.company = "Padaria Exemplo".to_owned();
+    fields.department = "Doces".to_owned();
+    fields.job = "Confeitaria".to_owned();
+    fields.birthday = "--05-12".to_owned();
+    fields.note = "Feito pelo teste do Griddo.\nSegunda linha.".to_owned();
+    let recado = entry(Label::own("Recado"), "+55 11 3000-1234");
+    fields.phones.push(recado);
+    let work = entry(Label::known("Work"), "teste@example.com");
+    fields.emails.push(work);
+    let page = entry(Label::known("HomePage"), "https://example.com");
+    fields.urls.push(page);
+    let wedding = entry(Label::known("Anniversary"), "2010-03-09");
+    fields.dates.push(wedding);
+    let mother = entry(Label::known("Mother"), "Célia Exemplo");
+    fields.related.push(mother);
+    let profile = entry(Label::known("instagram"), "griddo.exemplo");
+    fields.social.push(profile);
+    let skype = entry(Label::known("Skype"), "griddo.exemplo");
+    fields.messages.push(skype);
+    fields.addresses.push(Address {
+        line: None,
+        label: Label::known("Work"),
+        street: "Rua das Flores, 20\nSala 3".to_owned(),
+        neighborhood: "Centro".to_owned(),
+        city: "Campinas".to_owned(),
+        state: "SP".to_owned(),
+        postal_code: "13000-000".to_owned(),
+        country: "Brasil".to_owned(),
+    });
+    Ok(fields)
 }
 
 /// Finds the made-up contact, and gives up unless there is exactly one.
@@ -261,6 +307,7 @@ fn show(cards: &[Card], unreadable: usize) {
         ("Telefones sem DDD", numbers.phones_without_area_code),
         ("Telefones para alguém olhar", numbers.phones_unknown),
         ("Nomes para arrumar", numbers.names_to_fix),
+        ("Empresas escritas no nome", numbers.companies_in_names),
         ("Contatos sem nome", numbers.contacts_without_name),
         (
             "Contatos sem telefone nem e-mail",

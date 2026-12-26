@@ -1907,7 +1907,7 @@ dependencies = [
 
 [[package]]
 name = "griddo-ai"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anthropic",
  "async-trait",
@@ -1929,7 +1929,7 @@ dependencies = [
 
 [[package]]
 name = "griddo-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "griddo-ai",
  "griddo-core",
@@ -1951,7 +1951,7 @@ dependencies = [
 
 [[package]]
 name = "griddo-contacts"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "pretty_assertions",
@@ -1970,7 +1970,7 @@ dependencies = [
 
 [[package]]
 name = "griddo-contacts-icloud"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "griddo-contacts",
@@ -1987,7 +1987,7 @@ dependencies = [
 
 [[package]]
 name = "griddo-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "griddo-simulator",
@@ -2007,7 +2007,7 @@ dependencies = [
 
 [[package]]
 name = "griddo-dev-server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "griddo-core",
@@ -2027,7 +2027,7 @@ dependencies = [
 
 [[package]]
 name = "griddo-device"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -2043,7 +2043,7 @@ dependencies = [
 
 [[package]]
 name = "griddo-service"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2072,7 +2072,7 @@ dependencies = [
 
 [[package]]
 name = "griddo-simulator"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "griddo-contacts",

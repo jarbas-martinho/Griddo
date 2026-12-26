@@ -2,7 +2,9 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). O número é escrito uma vez, em `Cargo.toml`: a janela, os instaladores e a tela de ajustes mostram o mesmo valor. `node scripts/check-versions.mjs` confere se ele é o mais novo desta lista.
 
-## [Próxima versão]
+## [0.2.0] - 2026-12-26
+
+Os contatos do iCloud chegam ao programa. Ela ainda é uma versão de teste, e o que já se fazia com as telas do iPhone continua igual.
 
 ### O que ela faz
 
@@ -25,6 +27,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Uma pessoa gravou e desfez, no iCloud de verdade e pelo terminal, um contato inventado com um de cada campo. As telas dos contatos só foram testadas com uma conta simulada.
 - Falta gravar muitos contatos seguidos em uma conta de verdade, e ver o que ela responde quando um contato muda no meio.
 - A busca de empresas com IA só foi testada com um servidor que imita um provedor.
+- O que faltava provar na [0.1.0](#010---2026-12-25) continua faltando, inclusive a remoção de apps em um iPhone real.
 
 ## [0.1.0] - 2026-12-25
 

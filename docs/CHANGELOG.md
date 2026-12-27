@@ -2,6 +2,12 @@
 
 As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/). O número é escrito uma vez, em `Cargo.toml`: a janela, os instaladores e a tela de ajustes mostram o mesmo valor. `node scripts/check-versions.mjs` confere se ele é o mais novo desta lista.
 
+## [Próxima versão]
+
+### Para quem desenvolve
+
+- **Um site para apresentar o Griddo**, em `site`, em português e inglês, com uma demonstração que se arrasta, o vídeo e os instaladores de cada sistema. Fica no Cloudflare. Os textos, os endereços e a versão dos instaladores ficam em arquivos próprios.
+
 ## [0.2.0] - 2026-12-26
 
 Os contatos do iCloud chegam ao programa. Ela ainda é uma versão de teste, e o que já se fazia com as telas do iPhone continua igual.

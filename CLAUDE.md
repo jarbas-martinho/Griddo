@@ -28,6 +28,7 @@ node scripts/check-versions.mjs                      # a versão é a mais nova 
 node scripts/notices.mjs target/notices.txt          # as licenças das bibliotecas, de todos os sistemas. Precisa do npm ci em apps/desktop
 docker compose up --build                            # interface em http://127.0.0.1:5173, sem Rust nem Node
 docker compose run --rm --build contacts             # conta os contatos de uma conta do iCloud. Quem digita a senha é a pessoa, nunca você
+docker compose up --build site                       # o site que apresenta o Griddo, em http://127.0.0.1:8787
 docker build --target checks .                       # as conferências da CI que rodam no Linux, sem os instaladores
 ```
 
@@ -64,6 +65,7 @@ A janela real sai de `npm run tauri -- dev`, em `apps/desktop`. Ela usa o iPhone
 | Estado e ações da interface | `apps/desktop/src/state` |
 | Etapas, tela de organizar, contatos, diálogos, peças | `steps`, `board`, `contacts`, `dialogs`, `parts`, em `apps/desktop/src` |
 | Janela, comandos, log | `apps/desktop/src-tauri/src` |
+| Site que apresenta o Griddo | `site`: textos em `texts`, versão e endereços em `config.json` |
 | Testes de um crate, da interface e no navegador | `tests` do crate, ao lado do arquivo (`*.test.ts`), `apps/desktop/e2e` |
 
 `apps/desktop/src/bindings` é gerada do Rust: mude o tipo no Rust e rode `scripts/check-bindings.sh`. Um código de falha novo pede o texto `fail.<code>` nos dois idiomas.

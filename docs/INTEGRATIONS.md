@@ -193,6 +193,10 @@ Se nenhum responde, a chave ou a senha vale até o programa fechar.
 
 O GitHub Actions confere o código e monta os instaladores. O Dependabot propõe versões novas das bibliotecas uma vez por semana. O programa instalado não fala com o GitHub. As rotinas estão em [DEPLOYMENT.md](DEPLOYMENT.md#conferência-automática).
 
+## Cloudflare
+
+Guarda e entrega o [site](DEPLOYMENT.md#site) que apresenta o Griddo. O programa instalado não fala com ele. O site não tem cookies nem contador de visitas, e não carrega nada de outros endereços.
+
 ## Com o que ele não fala
 
 - **Servidor do projeto.** Não existe.

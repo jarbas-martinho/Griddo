@@ -226,6 +226,8 @@ for (const { language, theme } of WINDOWS) {
     await griddo.button('ct.unfoldAll').click();
     await look('the suggestions, all open');
     await griddo.button('ct.ai.cta').click();
+    // The names come from the service first, and an Escape before the dialog would close nothing.
+    await expect(griddo.dialog).toBeVisible();
     await looksRightHere(page, 'what the AI gets');
     await griddo.press('Escape');
     await page.getByRole('button', { name: new RegExp(griddo.t('ct.compareA', { a: '' }).trim()) }).first().click();

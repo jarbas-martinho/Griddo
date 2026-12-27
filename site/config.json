@@ -1,0 +1,36 @@
+{
+  "siteUrl": "https://griddo.telos-alternare.workers.dev",
+  "repository": "https://github.com/jarbas-martinho/griddo",
+  "author": { "name": "Jarbas Martinho", "url": "https://github.com/jarbas-martinho" },
+  "release": {
+    "version": "0.2.0",
+    "page": "{repository}/releases/tag/v{version}",
+    "download": "{repository}/releases/download/v{version}",
+    "files": {
+      "windows": [
+        { "file": "Griddo_{version}_x64-setup.exe", "label": "exe" },
+        { "file": "Griddo_{version}_x64_{msiLanguage}.msi", "label": "msi" }
+      ],
+      "macos": [
+        { "file": "Griddo_{version}_aarch64.dmg", "label": "dmgArm" },
+        { "file": "Griddo_{version}_x64.dmg", "label": "dmgIntel" }
+      ],
+      "linux": [
+        { "file": "Griddo_{version}_amd64.deb", "label": "deb" },
+        { "file": "Griddo-{version}-1.x86_64.rpm", "label": "rpm" },
+        { "file": "Griddo_{version}_amd64.AppImage", "label": "appimage" }
+      ],
+      "checksums": "SHA256SUMS.txt"
+    }
+  },
+  "links": {
+    "issues": "{repository}/issues/new/choose",
+    "contributing": "{repository}/blob/main/CONTRIBUTING.md",
+    "license": "{repository}/blob/main/LICENSE",
+    "security": "{repository}/blob/main/docs/SECURITY.md"
+  },
+  "languages": [
+    { "code": "pt-BR", "path": "", "assets": "pt", "msi": "pt-BR" },
+    { "code": "en", "path": "en", "assets": "en", "msi": "en-US" }
+  ]
+}

@@ -33,6 +33,15 @@ updates:
         patterns: ["*"]
         update-types: [major]
 
+  - package-ecosystem: npm
+    directory: /site
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 1
+    groups:
+      site:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directories: [/, /.github/actions/rust]
     schedule: { interval: weekly, day: monday }

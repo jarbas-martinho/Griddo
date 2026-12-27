@@ -1,0 +1,102 @@
+{
+  "start": [
+    "racha",
+    "mail",
+    "caixinha",
+    "cam",
+    "hoteis",
+    "textos",
+    "mapas",
+    "quiz",
+    "papo",
+    "investir",
+    "fotos",
+    "planilhas",
+    "fazendinha",
+    "musica",
+    "voo",
+    "lume",
+    "agenda",
+    "slides",
+    "ingressos",
+    "relogio"
+  ],
+  "loose": [
+    "papo",
+    "mail",
+    "cam",
+    "fotos",
+    "mapas",
+    "agenda",
+    "musica",
+    "relogio"
+  ],
+  "folders": [
+    [
+      "textos",
+      "planilhas",
+      "slides"
+    ],
+    [
+      "lume",
+      "caixinha",
+      "investir"
+    ],
+    [
+      "hoteis",
+      "voo",
+      "ingressos"
+    ],
+    [
+      "racha",
+      "quiz",
+      "fazendinha"
+    ]
+  ],
+  "names": {
+    "pt": {
+      "racha": "Racha 3D",
+      "mail": "E-mail",
+      "caixinha": "Porquinho",
+      "cam": "Câmera",
+      "hoteis": "Hotéis",
+      "textos": "Textos",
+      "mapas": "Mapas",
+      "quiz": "Quiz da Hora",
+      "papo": "Papo",
+      "investir": "Investir",
+      "fotos": "Fotos",
+      "planilhas": "Planilhas",
+      "fazendinha": "Fazendinha",
+      "musica": "Música",
+      "voo": "Voo Fácil",
+      "lume": "Banco Lume",
+      "agenda": "Agenda",
+      "slides": "Slides",
+      "ingressos": "Ingressos",
+      "relogio": "Relógio"
+    },
+    "en": {
+      "racha": "Race 3D",
+      "mail": "Mail",
+      "caixinha": "Piggy",
+      "cam": "Camera",
+      "hoteis": "Hotels",
+      "textos": "Docs",
+      "mapas": "Maps",
+      "quiz": "Quiz Hour",
+      "papo": "Chatter",
+      "investir": "Invest",
+      "fotos": "Photos",
+      "planilhas": "Sheets",
+      "fazendinha": "Little Farm",
+      "musica": "Music",
+      "voo": "EasyFly",
+      "lume": "Lume Bank",
+      "agenda": "Calendar",
+      "slides": "Slides",
+      "ingressos": "Events",
+      "relogio": "Clock"
+    }
+  }
+}

@@ -3,7 +3,7 @@
   "repository": "https://github.com/jarbas-martinho/griddo",
   "author": { "name": "Jarbas Martinho", "url": "https://github.com/jarbas-martinho" },
   "release": {
-    "version": "0.1.0",
+    "version": "0.2.0",
     "page": "{repository}/releases/tag/v{version}",
     "download": "{repository}/releases/download/v{version}",
     "files": {

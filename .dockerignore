@@ -26,6 +26,8 @@ apps/desktop/src-tauri/gen
 !apps/desktop/src-tauri/*.plist
 **/*.vcf
 !**/tests/fixtures/*.vcf
+# The contacts of the made-up account, that the simulator carries
+!crates/simulator/data/contacts.vcf
 
 # The files of Docker and of the editors
 .dockerignore

@@ -6,7 +6,7 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ### Para quem desenvolve
 
-- **Um site para apresentar o Griddo**, em `site`, em português e inglês, com uma demonstração que se arrasta, o vídeo e os instaladores de cada sistema. Fica no Cloudflare. Os textos, os endereços e a versão dos instaladores ficam em arquivos próprios.
+- **Um site para apresentar o Griddo**, em `site`, em português e inglês, com uma demonstração que se arrasta, o vídeo, a parte de contatos e os instaladores de cada sistema. Fica no Cloudflare. Os textos, os endereços e a versão dos instaladores ficam em arquivos próprios.
 
 ## [0.2.0] - 2026-12-26
 

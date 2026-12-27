@@ -1,6 +1,6 @@
 {
   "title": "Griddo for iPhone",
-  "description": "Griddo organizes your iPhone Home Screen from your computer, over the USB cable. See every screen side by side, get a suggested layout, find idle apps, and apply it only after you say yes. Free and open source, for Windows, macOS and Linux.",
+  "description": "Griddo organizes your iPhone Home Screen from your computer, over the USB cable. See every screen side by side, get a suggested layout, find idle apps, and apply it only after you say yes. It also tidies your iCloud contacts. Free and open source, for Windows, macOS and Linux.",
   "skip": "Skip to content",
   "languageLink": "Português",
   "nav": {
@@ -79,16 +79,33 @@
       }
     ]
   },
+  "contacts": {
+    "title": "Tidy your contacts too",
+    "text": "Griddo completes phone numbers, fixes how names are written and moves a company typed into a name to its own field. You see how each contact is now and how it will be, and choose what changes.",
+    "items": [
+      {
+        "title": "Through iCloud, without the cable",
+        "text": "For contacts kept in iCloud. You create a password just for Griddo in your Apple account, and can cancel it at any time. The iPhone gets the changes through your account."
+      },
+      {
+        "title": "With a copy to go back to",
+        "text": "Before anything is written, the contacts about to change are saved on your computer, in an ordinary file without a password. Griddo never merges or deletes contacts."
+      }
+    ],
+    "new": "This part is new.",
+    "newLink": "See how far it has been tested",
+    "alt": "The Contacts screen of Griddo: names with a company in them, as they are now and as they will be, with the company in the right field"
+  },
   "safe": {
     "title": "Nothing changes without your yes",
     "items": [
       {
         "title": "Your data stays with you",
-        "text": "Griddo has no server, asks for no account and collects no statistics. What it reads from the iPhone stays on your computer."
+        "text": "Griddo has no server, asks for no sign-up and collects no statistics. What it reads from the iPhone stays on your computer. Your iCloud account is only used if you want to tidy your contacts."
       },
       {
         "title": "AI is optional",
-        "text": "It is off by default. When you use it, app names, your layout and the screenshots you ask it to read go to the provider you chose: Claude, ChatGPT, Gemini, OpenRouter or another. With Ollama on your computer, nothing leaves it."
+        "text": "It is off by default. When you use it, app names, your layout and the screenshots you ask it to read go to the provider you chose: Claude, ChatGPT, Gemini, OpenRouter or another. When it looks for companies in your contacts, it gets first name, last name and job title. With Ollama on your computer, nothing leaves it."
       },
       {
         "title": "Removing an app can’t be undone",
@@ -113,6 +130,10 @@
       [
         "Removing apps and the first “Trust This Computer?”",
         "Simulated iPhone only"
+      ],
+      [
+        "iCloud contacts",
+        "A real account, from the terminal: reading all of it, and writing and undoing one made-up contact. The screens and many contacts at once, only with a made-up account"
       ],
       [
         "AI suggestions and screenshot reading",
@@ -184,7 +205,7 @@
       ],
       [
         "Does it change the wallpaper or settings?",
-        "No. Griddo changes the position of apps, folders and existing widgets, and removes only the apps you confirm."
+        "No. Griddo changes the position of apps, folders and existing widgets, removes only the apps you confirm and changes only the contacts you approve."
       ]
     ]
   },

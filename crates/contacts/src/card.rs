@@ -16,6 +16,14 @@ pub enum CardError {
     /// The card is not the one that the suggestion was made for.
     #[error("the card changed since the suggestion")]
     Changed,
+    /// Nobody would find the contact again.
+    #[error("the contact would have neither a name nor a company")]
+    NoName,
+    #[error("a date does not exist")]
+    BadDate,
+    /// The card would not say what was asked, or something else in it would change.
+    #[error("the change does not fit in the card")]
+    DoesNotFit,
 }
 
 /// The cards of a `.vcf` file.
@@ -143,7 +151,12 @@ impl Property {
         params.flat_map(|(_, value)| value.trim_matches('"').split(','))
     }
 
-    fn is_encoded(&self) -> bool {
+    /// All that comes before the value, with the colon.
+    pub(crate) fn head(&self) -> &str {
+        &self.head
+    }
+
+    pub(crate) fn is_encoded(&self) -> bool {
         self.param("ENCODING")
             .any(|encoding| encoding.eq_ignore_ascii_case("QUOTED-PRINTABLE"))
     }
@@ -265,6 +278,12 @@ impl Card {
             })
     }
 
+    /// Every line as it is written, with the name of its property if it has one.
+    pub(crate) fn raw_lines(&self) -> impl Iterator<Item = (Option<&Property>, &str)> {
+        let lines = self.lines.iter();
+        lines.map(|line| (line.property.as_ref(), line.raw.as_str()))
+    }
+
     /// Every property, with the number of its line.
     pub fn properties(&self) -> impl Iterator<Item = (usize, &Property)> {
         let lines = self.lines.iter().enumerate();
@@ -301,20 +320,17 @@ impl Card {
             let Some(property) = &mut line.property else {
                 continue;
             };
-            let parts: Vec<String> = edit.to.iter().map(|part| escape(part)).collect();
-            let value = parts.join(";");
             let end = match line.raw.strip_suffix('\n') {
                 Some(raw) if raw.ends_with('\r') => "\r\n",
                 Some(_) => "\n",
                 None => "",
             };
-            line.raw = if property.is_encoded() {
-                property.value = encode(&value);
-                format!("{}{}{end}", property.head, property.value)
+            let value = joined_parts(&edit.to);
+            line.raw = written(&property.head, &value, property.is_encoded(), end);
+            property.value = if property.is_encoded() {
+                encode(&value)
             } else {
-                let next = if end.is_empty() { "\r\n" } else { end };
-                property.value = value;
-                fold(&format!("{}{}", property.head, property.value), next) + end
+                value
             };
         }
         Ok(())
@@ -329,8 +345,23 @@ pub(crate) struct Edit {
     pub to: Vec<String>,
 }
 
+/// The value of a property with these parts, with the escapes.
+pub(crate) fn joined_parts(parts: &[String]) -> String {
+    let parts: Vec<String> = parts.iter().map(|part| escape(part)).collect();
+    parts.join(";")
+}
+
+/// A whole line, with its folds and its end. `head` goes until the colon.
+pub(crate) fn written(head: &str, value: &str, is_encoded: bool, end: &str) -> String {
+    if is_encoded {
+        return format!("{head}{}{end}", encode(value));
+    }
+    let next = if end.is_empty() { "\r\n" } else { end };
+    fold(&format!("{head}{value}"), next) + end
+}
+
 /// Where a letter is, except between quotes.
-fn outside_quotes(text: &str, wanted: char) -> impl Iterator<Item = usize> {
+pub(crate) fn outside_quotes(text: &str, wanted: char) -> impl Iterator<Item = usize> {
     let mut quoted = false;
     text.char_indices().filter_map(move |(place, letter)| {
         quoted ^= letter == '"';
@@ -349,7 +380,7 @@ fn unescaped(text: &str, wanted: char) -> impl Iterator<Item = usize> {
 }
 
 /// Cuts at the places, which are of letters with one byte.
-fn split(text: &str, places: impl Iterator<Item = usize>) -> impl Iterator<Item = &str> {
+pub(crate) fn split(text: &str, places: impl Iterator<Item = usize>) -> impl Iterator<Item = &str> {
     let mut start = 0;
     places
         .map(Some)

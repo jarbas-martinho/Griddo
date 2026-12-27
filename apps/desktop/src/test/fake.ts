@@ -20,13 +20,14 @@ export const SETTINGS: Settings = {
   patience: { reads: 20, waitMs: 500 },
   cable: { address: '', detectionSeconds: 5, requestSeconds: 30, pairingSeconds: 60, appsSeconds: 60, removalSeconds: 120, writeReplySeconds: 5 },
   pictures: { longestSide: 1600, most: 10, fromIphone: true, lookSeconds: 2 },
-  ai: { provider: 'one', models: {}, addresses: {}, effort: 'medium', maxOutputTokens: 16000, timeoutSeconds: 300 },
+  contacts: { region: 'BR', areaCode: '', address: '', timeoutSeconds: 30, batch: 50, reads: 5, waitMs: 1000 },
+  ai: { provider: 'one', models: {}, modelsForPeople: {}, addresses: {}, effort: 'medium', maxOutputTokens: 16000, timeoutSeconds: 300 },
 };
 
 export const AI: AiView = {
   providers: [
-    { id: 'one', name: 'One', company: 'One Company', protocol: 'openAi', address: 'https://one.example', keyPage: 'https://one.example/keys', needsKey: true, model: 'model-1' },
-    { id: 'here', name: 'Here', company: null, protocol: 'openAi', address: 'http://localhost:1/v1', keyPage: null, needsKey: false, model: null },
+    { id: 'one', name: 'One', company: 'One Company', protocol: 'openAi', address: 'https://one.example', keyPage: 'https://one.example/keys', needsKey: true, model: 'model-1', modelForPeople: null, keepers: [] },
+    { id: 'here', name: 'Here', company: null, protocol: 'openAi', address: 'http://localhost:1/v1', keyPage: null, needsKey: false, model: null, modelForPeople: null, keepers: [] },
   ],
   provider: 'one', model: 'model-1', hasKey: false, canKeepKey: true, ready: false,
 };
@@ -140,6 +141,14 @@ export class FakeService implements Bridge {
   }
 
   openCopiesFolder() {
+    return Promise.resolve();
+  }
+
+  openContactCopiesFolder() {
+    return Promise.resolve();
+  }
+
+  openPasswordPage() {
     return Promise.resolve();
   }
 }

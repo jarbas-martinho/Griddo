@@ -1,14 +1,16 @@
-import { type ReactNode, type SubmitEvent, useRef, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { Logo } from '../parts/brand';
 import { Button } from '../parts/button';
-import { Choice, Switch } from '../parts/choice';
+import { Choice, Select, Switch } from '../parts/choice';
 import { cx } from '../parts/cx';
 import { Icon } from '../parts/icon';
 import { Details, Note, Section } from '../parts/panel';
+import { Typed } from '../parts/typed';
 import type { TextKey } from '../i18n';
-import { openCopiesFolder, type ServiceError } from '../service';
-import type { AiSettings, CableSettings, Effort, Protection } from '../service/types';
+import { ask, openCopiesFolder, type ServiceError } from '../service';
+import type { AiSettings, CableSettings, ContactSettings, Effort, ModelChoice, Protection } from '../service/types';
 import { aiPlace } from '../state/ai';
+import { changeContacts } from '../state/contacts';
 import { complain } from '../state/messages';
 import { changeAi, saveSettings } from '../state/settings';
 import { get, set, useApp, useTexts } from '../state/store';
@@ -37,37 +39,6 @@ const Row = ({ title, sub, under, children }: RowProps) => (
     <div className="set-ctl">{children}</div>
   </div>
 );
-
-interface TypedProps {
-  label: string;
-  value: string | number;
-  unit?: string;
-  className?: string;
-  onSave: (text: string) => void;
-}
-
-/** Something to type, kept when the person leaves the field or presses Enter. Escape gives up. */
-function Typed({ label, value, unit, className, onSave }: TypedProps) {
-  const [text, setText] = useState<string | null>(null);
-  const save = () => {
-    const typed = text?.trim();
-    if (typed !== undefined && typed !== String(value)) onSave(typed);
-    setText(null);
-  };
-  return (
-    <span className={cx('typed', className)}>
-      <input
-        className="field" type="text" aria-label={label} spellCheck={false} autoComplete="off" value={text ?? value} onBlur={save}
-        onChange={(event) => { setText(event.target.value); }}
-        onKeyDown={({ key }) => {
-          if (key === 'Enter') save();
-          if (key === 'Escape') setText(null);
-        }}
-      />
-      {unit && <i>{unit}</i>}
-    </span>
-  );
-}
 
 interface NumberRowProps { title: string; sub?: string; unit: TextKey; value: number; onSave: (value: number) => void }
 
@@ -213,6 +184,69 @@ function Cleanup() {
   );
 }
 
+/** The model that reads the names of people. It may have to be another one, that does not keep what it gets. */
+function PeopleModel() {
+  const { t } = useTexts();
+  const ai = useApp((state) => state.ai);
+  const { modelsForPeople } = useApp(({ settings }) => settings.ai);
+  const usual = ai.providers.find(({ id }) => id === ai.provider)?.modelForPeople ?? '';
+  const [found, setFound] = useState<{ provider: string; models: ModelChoice[] } | null>(null);
+  const models = found?.provider === ai.provider ? found.models : [];
+  useEffect(() => {
+    if (!ai.ready) return undefined;
+    let here = true;
+    // Without the list, the one of now still shows.
+    ask({ type: 'modelsForPeople' }).then((list) => { if (here) setFound({ provider: ai.provider, models: list }); }, () => undefined);
+    return () => { here = false; };
+  }, [ai.ready, ai.provider]);
+  if (!ai.ready) return null;
+  const now = modelsForPeople[ai.provider] ?? usual;
+  const options = models.map(({ id, name }) => [id, name] as const);
+  return (
+    <Row title={t('st.people')} sub={t('st.peopleS')}>
+      <Select
+        label={t('st.people')} value={now} options={options.some(([id]) => id === now) ? options : [[now, now || t('st.peopleNone')], ...options]}
+        onPick={(model) => void changeAi({ modelsForPeople: { ...get().settings.ai.modelsForPeople, [ai.provider]: model } })}
+      />
+    </Row>
+  );
+}
+
+function ContactRules() {
+  const { t, language } = useTexts();
+  const { region, areaCode } = useApp(({ settings }) => settings.contacts);
+  return (
+    <Section title={t('nav.contacts')}>
+      <Row title={t('st.region')} sub={t('st.regionS', { a: new Intl.DisplayNames(language, { type: 'region' }).of(region) ?? region })}>
+        <Typed className="is-code" label={t('st.region')} value={region} onSave={(text) => void changeContacts({ region: text.toUpperCase() })} />
+      </Row>
+      <Row title={t('ct.areaCode')} sub={t('st.areaCodeS')}>
+        <Typed className="is-code" label={t('ct.areaCode')} value={areaCode} onSave={(text) => void changeContacts({ areaCode: text })} />
+      </Row>
+      <PeopleModel />
+    </Section>
+  );
+}
+
+function ContactsAdvanced() {
+  const { t } = useTexts();
+  const contacts = useApp(({ settings }) => settings.contacts);
+  // The account that is open was read from the server of now.
+  const isOpen = useApp((state) => state.contacts.open !== null || state.contacts.reading);
+  const change = (name: Exclude<keyof ContactSettings, 'region' | 'areaCode' | 'address'>) => (value: number) => void changeContacts({ [name]: value });
+  return (
+    <Section title={t('nav.contacts')}>
+      <Row title={t('st.server')} sub={t(isOpen ? 'st.serverOpen' : 'st.serverS')}>
+        <Typed className="is-address" label={t('st.server')} disabled={isOpen} value={contacts.address} onSave={(address) => void changeContacts({ address })} />
+      </Row>
+      <NumberRow title={t('st.accountWait')} unit="st.u.s" value={contacts.timeoutSeconds} onSave={change('timeoutSeconds')} />
+      <NumberRow title={t('st.batch')} unit="st.u.contacts" value={contacts.batch} onSave={change('batch')} />
+      <NumberRow title={t('st.contactReads')} unit="st.u.reads" value={contacts.reads} onSave={change('reads')} />
+      <NumberRow title={t('st.contactWait')} unit="st.u.ms" value={contacts.waitMs} onSave={change('waitMs')} />
+    </Section>
+  );
+}
+
 function Copies() {
   const { t } = useTexts();
   const folder = useApp(({ copies }) => copies.view?.folder);
@@ -254,6 +288,7 @@ function Advanced() {
           <NumberRow title={t('st.side')} unit="st.u.px" value={pictures.longestSide} onSave={(longestSide) => void saveSettings({ pictures: { ...pictures, longestSide } })} />
           <NumberRow title={t('st.most')} unit="st.u.prints" value={pictures.most} onSave={(most) => void saveSettings({ pictures: { ...pictures, most } })} />
         </Section>
+        <ContactsAdvanced />
         <Section title={t('st.answer')}>
           <NumberRow title={t('st.tokens')} unit="st.u.tokens" value={ai.maxOutputTokens} onSave={change('maxOutputTokens')} />
           <NumberRow title={t('st.timeout')} unit="st.u.s" value={ai.timeoutSeconds} onSave={change('timeoutSeconds')} />
@@ -271,7 +306,7 @@ export function SettingsStep() {
       <div className="paper settings">
         <h1 tabIndex={-1}>{t('st.title')}</h1>
         {settingsLost && <Note icon="warning" tone="warn">{t('st.lostS')}</Note>}
-        <General /><Ai /><Suggestions /><Cleanup /><Copies /><Advanced />
+        <General /><Ai /><Suggestions /><Cleanup /><ContactRules /><Copies /><Advanced />
         <section className="about">
           <Logo />
           <p>

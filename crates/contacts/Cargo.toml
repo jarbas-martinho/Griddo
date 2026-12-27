@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 
 [features]
+# Generates the TypeScript types used by the interface.
+ts = ["dep:ts-rs"]
 # Lets the crates that implement the account contract test themselves without the full flow.
 test-support = []
 
@@ -20,6 +22,7 @@ sha2.workspace = true
 thiserror.workspace = true
 time.workspace = true
 tokio = { workspace = true, features = ["time"] }
+ts-rs = { workspace = true, optional = true }
 unicode-normalization.workspace = true
 
 [dev-dependencies]

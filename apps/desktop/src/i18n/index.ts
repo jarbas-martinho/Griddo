@@ -9,6 +9,9 @@ export type TextKey = keyof typeof ptBR;
 
 const TEXTS: Record<Language, Record<TextKey, string>> = { 'pt-BR': ptBR, 'en-US': enUS };
 
+/** Whether there is a text with this name, for the names that come from outside. */
+export const isTextKey = (key: string): key is TextKey => Object.hasOwn(ptBR, key);
+
 /** Writes everything that depends on the language. */
 export interface Translator {
   readonly language: Language;

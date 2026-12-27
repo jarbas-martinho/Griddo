@@ -8,6 +8,8 @@ flowchart LR
     navegador[Navegador] --> dev[dev-server] --> servico
     servico[service] --> nucleo[core]
     servico --> ia[ai] --> provedor[Provedor de IA]
+    servico --> contatos[contacts] -- contrato ContactAccount --> icloud[contacts-icloud] --> conta[Conta do iCloud]
+    contatos -- contrato ContactAccount --> simulator
     nucleo -- contrato DeviceSession --> device --> iphone[iPhone no cabo]
     nucleo -- contrato DeviceSession --> simulator[simulator, em memória]
 ```
@@ -20,17 +22,17 @@ As setas mostram o caminho de um pedido, não as dependências entre os crates, 
 |---|---|---|---|
 | `crates/core` | Modelo das telas e todas as regras | Falar com cabo, janela ou rede | nenhum outro crate do projeto |
 | `crates/device` | Leva dados pelo cabo | Decidir o que pode ser gravado ou removido | `core` |
-| `crates/simulator` | Imita um iPhone em memória | Ter opinião sobre a organização das telas | `core` |
+| `crates/simulator` | Imita um iPhone e uma conta de contatos em memória | Ter opinião sobre a organização das telas ou dos contatos | `core`, `contacts` |
 | `crates/ai` | Conversa com os provedores de IA | Gravar, remover ou mudar o desenho | `core` |
 | `crates/contacts` | Lê cartões de contato, sugere consertos e tem todas as regras para gravá-los | Falar com a rede ou mudar um cartão sem o sim da pessoa | nenhum outro crate do projeto |
 | `crates/contacts-icloud` | Leva cartões de uma conta do iCloud e para ela | Decidir o que pode ser gravado, criar ou apagar um contato, mandar a senha a outro lugar | `contacts` |
-| `crates/service` | Responde aos pedidos da interface e guarda o iPhone aberto | Gravar ou remover sem a aprovação do núcleo | `core`, `ai`, `device`, `simulator` |
+| `crates/service` | Responde aos pedidos da interface e guarda o iPhone e a conta de contatos abertos | Gravar ou remover sem a aprovação de `core` ou de `contacts` | `core`, `ai`, `device`, `contacts`, `contacts-icloud`, `simulator` |
 | `crates/dev-server` | Oferece o mesmo serviço por HTTP a um navegador | Alcançar um iPhone real | `core`, `service`, `simulator` |
 | `apps/desktop` | Mostra as telas e recebe as escolhas da pessoa | Calcular layouts ou montar dados para o iPhone | `core`, `ai`, `service` (só a janela, `src-tauri`) |
 
 O site, em `site`, só apresenta o Griddo. Não faz parte do programa e não usa nada dele.
 
-O núcleo e a IA usam o `simulator` nos próprios testes. A única entrada e saída do núcleo são os arquivos das cópias (`backup.rs`), e a de `contacts` também (`copies.rs`). As duas partes de contatos ainda não se ligam às outras: o programa instalado não as leva.
+O núcleo e a IA usam o `simulator` nos próprios testes. A única entrada e saída do núcleo são os arquivos das cópias (`backup.rs`), e a de `contacts` também (`copies.rs`). Contatos e telas só se encontram no serviço: nenhum dos dois núcleos conhece o outro.
 
 ## Contrato com o iPhone
 
@@ -173,11 +175,13 @@ O que é enviado, os provedores e as chaves estão em [INTEGRATIONS.md](INTEGRAT
 
 ## Contatos
 
-`crates/contacts` aplica aos contatos a mesma ideia das telas: o que não se conhece é preservado, e nada muda sem o sim da pessoa. O programa ainda não o usa. O que falta está em [ROADMAP.md](ROADMAP.md#contatos).
+`crates/contacts` aplica aos contatos a mesma ideia das telas: o que não se conhece é preservado, e nada muda sem o sim da pessoa. O que falta está em [ROADMAP.md](ROADMAP.md#contatos).
 
 - **O cartão é guardado como veio.** `Card` guarda as linhas do vCard. Um conserto troca só as linhas dele, e o resto, como a foto e os campos que só a Apple conhece, volta igual, byte por byte. Montar o cartão de novo a partir dos campos mudaria linhas em que ninguém mexeu.
 - **Sugerir não muda nada.** `suggestions()` devolve o antes, o depois e o motivo. `Card::accept()` aplica uma sugestão e a recusa se o cartão já não for o que ela descreve. O que é palpite vem marcado (`is_guess`).
 - **Telefones do Brasil têm regras próprias** (`phone.rs`, com os números em `data/brazil.json`): o país, o nono dígito e o DDD que faltam. Serviços como 190, 0800 e 4004 ficam como estão, e o que não está claro, como um ramal, também. Para os outros países, quem diz se um número é válido é a biblioteca `rlibphonenumber`.
+- **A empresa escrita no nome** (`company.rs`, com as palavras em `data/companies.json`) é achada por uma palavra que só empresa tem, por um traço ou parênteses, ou por outro contato que já é dela. A sugestão diz qual foi a pista (`Clue`). Um nome que só a pessoa, ou a IA, reconheceria não vira sugestão.
+- **Editar é por campos** (`fields.rs`). `Fields` é o contato inteiro em forma de formulário, e cada telefone ou endereço lembra a linha de onde veio (`line`). `Card::with_fields()` troca, tira e acrescenta só as linhas do que mudou, com o rótulo e o que mais depende delas. No fim ele lê o resultado de volta: se o cartão não diz exatamente o que foi pedido, ou se algo a mais mudou, devolve erro.
 - **Repetidos são só apontados.** `repeated()` junta quem tem em comum um telefone, um e-mail ou o nome, e diz qual deles. Nada é unido nem apagado.
 - **`Diagnosis` são só números.** É o que se pode mostrar ou contar a alguém sem expor ninguém.
 
@@ -185,7 +189,7 @@ O que é enviado, os provedores e as chaves estão em [INTEGRATIONS.md](INTEGRAT
 
 O caminho repete o das telas. O trait `ContactAccount` (`account.rs`) é o contrato com uma conta: ler, ler alguns e gravar um cartão. Não há pedido para criar nem para apagar. `crates/contacts-icloud` o implementa, e como é a conversa está em [INTEGRATIONS.md](INTEGRATIONS.md#contatos-do-icloud).
 
-1. **Plano.** `ChangePlan::new()` aplica as sugestões aceitas em cópias dos cartões. Ele recusa uma lista, um cartão sem identidade (`UID`), que não teria como voltar, e qualquer linha que mude além das aceitas.
+1. **Plano.** `ChangePlan::new()` aplica em cópias dos cartões as sugestões aceitas ou o que a pessoa preencheu (`Wanted`). Ele recusa uma lista, um cartão sem identidade (`UID`), que não teria como voltar, e qualquer linha que mude além das pedidas.
 2. **Revisão.** Cada `Change` diz o antes e o depois. `approve()` exige o `fingerprint` do plano que a pessoa viu e devolve `ApprovedChanges`, a única coisa que `write()` aceita.
 3. **Conferência e cópia.** `write()` lê os cartões de novo e deixa de fora os que mudaram ou sumiram. Os outros vão para um arquivo (`copies.rs`, com o formato em [DATA_DICTIONARY.md](DATA_DICTIONARY.md#cópia-dos-contatos)). Sem a cópia, nada é gravado.
 4. **Gravação.** Um cartão por vez, uma vez só, e só por cima da versão que a pessoa viu. Uma recusa que fala de um cartão não para os outros. Qualquer outro problema para tudo.
@@ -204,6 +208,16 @@ O caminho repete o das telas. O trait `ContactAccount` (`account.rs`) é o contr
 - **Comparar é pelo que o cartão diz.** Uma conta pode escrever o cartão de outro jeito: outra ordem, outras dobras, outra data. `compare.rs` ignora isso e aponta o que uma pessoa notaria, como uma foto que sumiu.
 - **Desfazer é outro plano.** `ChangePlan::restore()` parte de uma cópia e segue o mesmo caminho, com revisão e com uma cópia nova. Um contato apagado não é criado de novo: o plano diz quantos são.
 
+### A conta aberta
+
+`crates/service/src/agenda.rs` guarda a conta aberta e as escolhas da pessoa, só na memória. `contacts.rs` responde aos pedidos.
+
+- **A escolha sobrevive a uma leitura nova.** O que a pessoa marcou ou desmarcou continua valendo onde a sugestão ainda existe. O que ela editou só continua enquanto o contato na conta diz o mesmo. Se ele mudou, a edição cai e a resposta diz de quem era (`lostEdits`).
+- **A edição toma o lugar das sugestões** daquele contato, porque já parte delas.
+- **Qualquer mudança nas escolhas derruba o plano** que esperava o sim.
+- **Uma tranca só dela.** Mexer nos contatos não espera o iPhone. A janela não fecha no meio de uma gravação de contatos, como nas do iPhone.
+- **A IA passa por duas portas.** O serviço monta a pergunta com nome, sobrenome e cargo de quem não tem empresa. `crates/ai` recusa um modelo que se sabe que guarda o que recebe, ao escolhê-lo e de novo ao enviar. Da resposta só vale um pedaço do nome que existe, letra por letra, e ele vira um palpite desmarcado.
+
 ## Serviço
 
 `crates/service` responde a tudo o que a interface pede. Os pedidos são o enum `Request`, e cada variante chama um método de `Service`. A resposta é o valor pedido ou um `Failure { code, detail }`: o `code` escolhe o texto que a pessoa lê, e o `detail` é técnico e não vai para o log, porque pode citar apps e pastas. A lista está em [API.md](API.md).
@@ -221,6 +235,7 @@ A interface está em `apps/desktop/src`, em React e TypeScript.
 
 - **Estado.** Um estado em zustand (`state/store.ts`), com os ícones em outro à parte (`state/icons.ts`). As funções de `state/` fazem os pedidos e mudam o estado, e os componentes leem dele com `useApp`. As mudanças do desenho vão em fila, na ordem em que a pessoa as fez.
 - **Duas pontes.** `service/bridge.ts` define como se fala com o serviço. `service/tauri.ts` fala com a janela e `service/browser.ts` fala com o `dev-server`. O resto da interface não sabe qual está em uso.
+- **Contatos à parte.** As telas ficam em `contacts/`, o estado em `state/contacts.ts` e a edição em `state/contact-fields.ts`, que compara os campos para mostrar o que muda. Quem decide se dá para gravar é o Rust.
 - **Nenhum cálculo de layout em TypeScript.** O Rust devolve o layout e a célula de cada item, e o CSS desenha. A interface traduz a posição do ponteiro em um `Place` (`board/aim.ts`) e, para pôr uma tela em ordem de uso, diz a ordem dos itens (`sortScreen`, em `state/draft.ts`). Onde cada um cabe é o Rust que decide. Com a regra escrita duas vezes, o que se vê e o que se grava poderiam divergir.
 - **Tipos gerados.** `src/bindings` sai dos tipos do Rust, pela biblioteca `ts-rs`. Ninguém edita essa pasta: `scripts/check-bindings.sh` a refaz e falha se ela estava velha.
 - **Textos.** `i18n/pt-BR.json` e `i18n/en-US.json` têm as mesmas chaves. Um `code` de falha vira a chave `fail.<code>`. Os testes conferem se todo código do Rust tem texto e se todo texto é usado.
@@ -238,9 +253,9 @@ As cores têm significado:
 
 `apps/desktop/src-tauri` abre a janela e leva os pedidos da página ao serviço. Não há regras ali.
 
-- **Três comandos.** `call` leva um `Request`. `open_copies_folder` e `open_key_page` abrem a pasta das cópias e o site de chaves de um provedor. Nesses dois, a página não manda caminho nem endereço, para que ela não possa abrir outra coisa. O que não está em `build.rs` e em `capabilities/main.json` é recusado.
+- **Cinco comandos.** `call` leva um `Request`. Os outros abrem a pasta das cópias das telas, a das cópias dos contatos, o site de chaves de um provedor e a página da Apple em que se cria a senha de app. Neles, a página não manda caminho nem endereço, para que ela não possa abrir outra coisa. O que não está em `build.rs` e em `capabilities/main.json` é recusado.
 - **Dois eventos.** `service-event` leva os eventos do serviço e `close-refused` diz que a janela ficou aberta.
-- **Não fecha durante uma mudança**, para o iPhone não ficar no meio do caminho. Se o sistema encerrar o programa mesmo assim, ele espera a gravação ou o app da vez terminar.
+- **Não fecha durante uma mudança**, para nada ficar no meio do caminho. Se o sistema encerrar o programa mesmo assim, ele espera a gravação, o app ou o contato da vez terminar.
 - **Um só programa aberto por vez.** Abrir de novo traz para a frente a janela que já existe. Dois programas abertos usariam os mesmos arquivos.
 - **Página fechada em si.** A política de conteúdo (CSP) só deixa a página falar com a janela. Quem fala com a IA é o Rust.
 - **Sem as teclas nem o menu de um navegador.** "Recarregar" começaria a página de novo, e a pessoa perderia o lugar em que estava. As teclas são desligadas no Windows, o único sistema em que a janela as traz. O menu do botão direito só abre onde há texto para copiar ou colar.
@@ -248,7 +263,7 @@ As cores têm significado:
 
 ## Servidor de desenvolvimento
 
-`crates/dev-server` oferece `Request` por HTTP e `Event` em `/api/{desk}/`. Cada nome em `{desk}` é um computador à parte, com iPhones, desenho e ajustes próprios, para os testes rodarem ao mesmo tempo. Ele só conhece iPhones simulados, esquece tudo ao parar e só responde quando o `Host` é `localhost` ou um endereço numérico. Como usar está em [DEPLOYMENT.md](DEPLOYMENT.md).
+`crates/dev-server` oferece `Request` por HTTP e `Event` em `/api/{desk}/`. Cada nome em `{desk}` é um computador à parte, com iPhones, contatos, desenho e ajustes próprios, para os testes rodarem ao mesmo tempo. Ele só conhece iPhones e contatos inventados, esquece tudo ao parar e só responde quando o `Host` é `localhost` ou um endereço numérico. Como usar está em [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Decisões de projeto
 
@@ -266,7 +281,7 @@ As cores têm significado:
 | Sem cálculo de layout em TypeScript | O que se vê é o que se grava | Cada passo do arrasto pergunta ao Rust |
 | Tipos do TypeScript gerados do Rust | Uma mudança incompatível aparece ao compilar a interface | É preciso refazer `src/bindings` |
 | CSS comum, com tokens | Nenhuma biblioteca de estilos para manter | Os nomes das classes valem para a interface inteira |
-| Contatos em partes separadas do programa | A leitura e a gravação são provadas em contas de teste antes de chegar a alguém | O programa ainda não leva o que já está pronto |
+| Contatos fora das etapas do cabo | Eles vão pela conta do iCloud, sem iPhone no computador, e o laranja continua só do cabo | Dois caminhos parecidos para aprender |
 | Só `contacts` cria `ApprovedCard` | O compilador impede que a conversa com a conta grave o que não foi aprovado | Quem implementa o contrato precisa de `test-support` nos testes |
 | Gravar só por cima da versão vista (`If-Match`) | O que a pessoa mudou no iPhone nesse meio tempo não se perde | Um contato que mudou pede outra revisão |
 | Um leitor de vCard próprio, que guarda as linhas | As bibliotecas montam o cartão de novo e mudam linhas em que ninguém mexeu | O formato é cuidado aqui |

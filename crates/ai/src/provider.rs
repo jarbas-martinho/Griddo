@@ -4,6 +4,7 @@ use std::{collections::BTreeMap, sync::LazyLock, time::Duration};
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tokio::time::timeout;
 use url::{Host, Url};
 
@@ -42,6 +43,31 @@ pub struct Provider {
     /// Model to start with. Without one, the person picks from the list.
     #[serde(default)]
     pub model: Option<String>,
+    /// The one to start with for questions about people, when the usual one keeps what it receives.
+    #[serde(default)]
+    pub model_for_people: Option<String>,
+    /// Models that keep what they receive, or that send it to somebody else. The `*` is any text.
+    #[serde(default)]
+    pub keepers: Vec<String>,
+    /// What goes in a question about people, for nobody to keep it.
+    #[serde(default, skip_serializing)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub promise: Option<Value>,
+}
+
+impl Provider {
+    /// Whether a question about people may go to this model.
+    pub fn is_for_people(&self, model: &str) -> bool {
+        let model = model.trim().to_lowercase();
+        let is_keeper = |keeper: &String| match keeper.split_once('*') {
+            Some((start, end)) => {
+                let rest = model.strip_prefix(start);
+                rest.is_some_and(|rest| rest.ends_with(end))
+            }
+            None => model == *keeper,
+        };
+        !self.keepers.iter().any(is_keeper)
+    }
 }
 
 #[expect(
@@ -83,6 +109,8 @@ pub struct AiSettings {
     pub provider: String,
     /// Chosen model of each provider.
     pub models: BTreeMap<String, String>,
+    /// The same for questions about people. Without one, it is the usual if that may be.
+    pub models_for_people: BTreeMap<String, String>,
     /// Address of each provider that is not at the usual one.
     pub addresses: BTreeMap<String, String>,
     pub effort: Effort,
@@ -95,6 +123,7 @@ impl Default for AiSettings {
         Self {
             provider: PROVIDERS[0].id.clone(),
             models: BTreeMap::new(),
+            models_for_people: BTreeMap::new(),
             addresses: BTreeMap::new(),
             effort: Effort::default(),
             max_output_tokens: 16_000,
@@ -110,6 +139,24 @@ impl AiSettings {
         chosen
             .map(|model| model.trim())
             .filter(|model| !model.is_empty())
+    }
+
+    /// The same settings, with the model for questions about people.
+    pub fn about_people(&self) -> Result<Self, AiError> {
+        let provider = provider(&self.provider)?;
+        let chosen = self.models_for_people.get(&provider.id);
+        let chosen = chosen.filter(|model| !model.trim().is_empty());
+        let chosen = chosen.or(provider.model_for_people.as_ref());
+        let chosen = chosen.map(String::as_str).or(self.model(provider));
+        let Some(model) = chosen.map(str::to_owned) else {
+            return Ok(self.clone());
+        };
+        if !provider.is_for_people(&model) {
+            return Err(AiError::KeepsData);
+        }
+        let mut settings = self.clone();
+        settings.models.insert(provider.id.clone(), model);
+        Ok(settings)
     }
 
     /// The name of the key of a provider in the vault.
@@ -169,6 +216,9 @@ pub fn connect(settings: &AiSettings, key: Option<&ApiKey>) -> Result<Box<dyn As
         return Err(AiError::NoKey);
     }
     let model = settings.model(provider).map(str::to_owned);
+    let is_for_people = model
+        .as_ref()
+        .is_none_or(|model| provider.is_for_people(model));
     let limit = Duration::from_secs(settings.timeout_seconds.into());
     let assistant: Box<dyn Assistant> = match provider.protocol {
         Protocol::Anthropic => {
@@ -178,10 +228,17 @@ pub fn connect(settings: &AiSettings, key: Option<&ApiKey>) -> Result<Box<dyn As
         }
         Protocol::OpenAi => {
             let key = key.cloned();
-            Box::new(Compatible::new(address, key, model, settings, limit)?)
+            let promise = provider.promise.clone();
+            Box::new(Compatible::new(
+                address, key, model, promise, settings, limit,
+            )?)
         }
     };
-    Ok(Box::new(Patient { assistant, limit }))
+    Ok(Box::new(Patient {
+        assistant,
+        limit,
+        is_for_people,
+    }))
 }
 
 /// Waits as long as the person chose, however many requests an answer takes. Both protocols may
@@ -190,11 +247,16 @@ pub fn connect(settings: &AiSettings, key: Option<&ApiKey>) -> Result<Box<dyn As
 struct Patient {
     assistant: Box<dyn Assistant>,
     limit: Duration,
+    is_for_people: bool,
 }
 
 #[async_trait]
 impl Assistant for Patient {
     async fn ask(&self, question: &Question) -> Result<Answer, AiError> {
+        // Whoever connects chose the model, and this is the last door before the question leaves.
+        if question.is_about_people && !self.is_for_people {
+            return Err(AiError::KeepsData);
+        }
         let answer = timeout(self.limit, self.assistant.ask(question)).await;
         answer.unwrap_or(Err(AiError::TimedOut))
     }

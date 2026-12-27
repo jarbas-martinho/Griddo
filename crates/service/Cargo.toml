@@ -9,22 +9,26 @@ repository.workspace = true
 
 [features]
 # Generates the TypeScript types used by the interface.
-ts = ["dep:ts-rs", "griddo-ai/ts", "griddo-core/ts"]
+ts = ["dep:ts-rs", "griddo-ai/ts", "griddo-contacts/ts", "griddo-core/ts"]
 
 [dependencies]
 async-trait.workspace = true
 base64.workspace = true
 griddo-ai.workspace = true
+griddo-contacts.workspace = true
+griddo-contacts-icloud.workspace = true
 griddo-core.workspace = true
 griddo-device.workspace = true
 griddo-simulator.workspace = true
 keyring = "4.2"
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 time = { workspace = true, features = ["local-offset"] }
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
+url.workspace = true
 ts-rs = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]

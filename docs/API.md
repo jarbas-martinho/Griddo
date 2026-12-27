@@ -1,6 +1,6 @@
 # Interfaces internas
 
-A interface do Griddo fala com o Rust por pedidos em JSON. O mesmo pedido serve na janela do programa e no navegador, com iPhones simulados. Não existe API pública: estes formatos mudam junto com o programa.
+A interface do Griddo fala com o Rust por pedidos em JSON. O mesmo pedido serve na janela do programa e no navegador, com iPhones e contatos inventados. Não existe API pública: estes formatos mudam junto com o programa.
 
 - [Como um pedido viaja](#como-um-pedido-viaja)
 - [Pedidos](#pedidos)
@@ -10,7 +10,7 @@ A interface do Griddo fala com o Rust por pedidos em JSON. O mesmo pedido serve 
 - [Janela](#janela)
 - [Servidor de desenvolvimento](#servidor-de-desenvolvimento)
 
-O lugar de cada crate está em [ARCHITECTURE.md](ARCHITECTURE.md). As conversas com o iPhone e com os provedores de IA estão em [INTEGRATIONS.md](INTEGRATIONS.md).
+O lugar de cada crate está em [ARCHITECTURE.md](ARCHITECTURE.md). As conversas com o iPhone, com os provedores de IA e com a conta do iCloud estão em [INTEGRATIONS.md](INTEGRATIONS.md).
 
 ## Como um pedido viaja
 
@@ -163,6 +163,47 @@ Provedor, modelo e endereço são ajustes: mudam por `saveSettings`. A chave nã
 
 `aiReadUsage` só devolve a leitura. Ela passa a valer quando a pessoa confere e a interface envia `setLastUses`. Junto com as imagens vão os nomes dos apps instalados.
 
+### Contatos
+
+Não dependem do iPhone. O que a pessoa escolhe e edita só existe no computador até `writeContacts`.
+
+| Pedido | Parâmetros | Responde | O que faz |
+|---|---|---|---|
+| `contactsDoor` | | `ContactsDoor` | Diz se há uma senha guardada e se o cofre de senhas funciona |
+| `enterContacts` | `login`, `keep` | `ContactsView` | Entra em uma conta e lê os contatos. Com `login: null`, usa a senha guardada |
+| `readContacts` | | `ContactsView` | Lê de novo a conta aberta e mantém o que a pessoa escolheu |
+| `contacts` | | `ContactsView \| null` | A conta aberta, como foi lida |
+| `leaveContacts` | | `null` | Fecha a conta e esquece a senha. As cópias ficam |
+| `pickTips` | `picks`, `isOn` | `ContactView[]` | Aceita ou recusa sugestões |
+| `contactFields` | `id`, `tip` | `Fields` | Os campos de um contato, com o que foi aceito e, se `tip` vier, com essa sugestão também |
+| `editContact` | `id`, `fields` | `ContactView` | Guarda o contato como a pessoa o preencheu |
+| `dropContactEdit` | `id` | `ContactView` | Desiste da edição, e as sugestões voltam |
+| `fillCompany` | `ids`, `company` | `ContactView[]` | Põe a mesma empresa em vários contatos |
+| `planContacts` | | `ContactsPlan` | Diz tudo o que mudaria e dá a impressão digital da lista |
+| `writeContacts` | `fingerprint` | `ContactsWritten` | Guarda uma cópia, grava a lista aprovada e confere |
+| `stopContacts` | | `null` | Termina o contato do momento e deixa os outros. Uma leitura para na hora |
+| `contactCopies` | | `ContactCopies` | Lista as cópias da conta aberta |
+| `planContactCopy` | `id` | `ContactsPlan` | Prepara a volta de uma cópia, que também passa por `writeContacts` |
+| `companyQuestion` | | `CompanyQuestion` | Mostra tudo o que `askCompanies` enviaria. Nada é enviado |
+| `askCompanies` | | `CompanyAnswer` | Procura empresas nos nomes com a IA. `aiCancel` desiste |
+| `modelsForPeople` | | `ModelChoice[]` | Os modelos que podem receber nomes de pessoas |
+
+Cada sugestão (`TipView`) diz o motivo em `reason`, o antes e o depois. `isGuess` marca um palpite: ele chega com `isOn: false` e só vale se a pessoa aceitar. O que vem da IA é sempre um palpite. `ContactsView.repeated` mostra os contatos que parecem repetidos, e nenhum pedido os junta. `ContactsView.lostEdits` traz os nomes de quem perdeu a edição porque o contato mudou na conta.
+
+`ContactsWritten.fates` diz o destino de cada contato, na ordem da lista:
+
+| Valor | Significado |
+|---|---|
+| `changed` | Está como foi aprovado |
+| `adjusted` | Chegou, e a conta guardou algo diferente, que vem em `differences` |
+| `unchanged` | Ficou como estava. `code` diz por quê |
+| `overtaken` | Mudou em outro lugar depois da leitura, e o Griddo não gravou por cima |
+| `gone` | Não está mais na conta |
+| `notTried` | O trabalho parou antes da vez dele |
+| `unknown` | O pedido pode ter chegado, e não foi possível confirmar |
+
+`stoppedBy` traz o código do que interrompeu o trabalho. `now` é a conta depois da gravação, ou `null` se ela não pôde ser lida.
+
 ## Regras para quem chama
 
 ### Quando um sim deixa de valer
@@ -181,12 +222,16 @@ Uma gravação recusada, como a que encontra a tela bloqueada, não derruba a pr
 
 Uma gravação ou uma remoção nunca é reenviada pelo serviço. Em `write.unconfirmed` o desenho pode já estar no iPhone, e a proposta cai: leia de novo e chame `propose`. Se ele falhar com `write.nothingChanged`, não há mais o que gravar. Se devolver uma proposta, mostre o que ainda falta. Nos dois casos, `Home.aftermath` diz o que o iPhone fez por conta própria, e vem `null` quando as telas ainda são as de antes. Gravar outra vez pede um novo sim. O serviço não sabe se ele houve, então cabe a quem chama perguntar.
 
+Nos contatos também são duas chamadas: `planContacts` ou `planContactCopy`, e depois `writeContacts`. O sim vale uma vez, mesmo que a gravação falhe. A lista cai quando a pessoa abre, aceita, recusa ou edita um contato, quando a IA traz palpites, quando a conta é lida de novo ou fechada e quando mudam o país ou o DDD dos ajustes. A vez do iPhone não interfere.
+
 ### Uma mudança por vez
 
 Os pedidos que usam o rascunho ou as telas lidas esperam uns pelos outros. Durante uma gravação ou uma remoção:
 
 - **respondem:** `devices`, `icon`, `firstScreen`, `condition`, `about`, `settings`, `ai`, `setAiKey`, `forgetAiKey`, `testAiKey`, `aiModels`, `aiCancel` e `stopRemoval`;
-- **esperam o fim:** todos os outros, inclusive `connect` e `disconnect`. `saveSettings` grava o arquivo na hora, e a resposta dele espera.
+- **esperam o fim:** todos os outros sobre o iPhone, inclusive `connect` e `disconnect`. `saveSettings` grava o arquivo na hora, e a resposta dele espera.
+
+Os pedidos dos contatos esperam uns pelos outros, e não pelo iPhone. Durante uma gravação de contatos, `stopContacts`, `contactsDoor`, os ajustes e tudo o que é do iPhone respondem.
 
 Os que vão ao iPhone ainda esperam a vez no cabo, que atende um pedido por serviço. Por isso a interface pede no máximo quatro ícones ao mesmo tempo.
 
@@ -214,12 +259,13 @@ Arquivos vão para o Rust como base64 puro, sem o prefixo `data:`. `aiReadUsage`
 
 ## Avisos durante uma mudança
 
-`write` e `remove` contam o que estão fazendo, para a pessoa que espera:
+`write`, `remove` e os pedidos que leem ou gravam contatos contam o que estão fazendo, para a pessoa que espera:
 
 | Aviso | `step.type` | Campos |
 |---|---|---|
 | `write` | `reading`, `copying`, `writing`, `checking` | `checking` tem `read`, o número da leitura de conferência |
 | `removal` | `copying`, `removing`, `checking` | `removing` tem `number` (a partir de 1), `total` e `name` |
+| `contacts` | `entering`, `reading`, `looking`, `writing` | `reading` tem `number` e `total`. `writing` tem outro `step`, que é `copying`, `writing` (com `number` e `total`) ou `checking` |
 
 ```json
 { "type": "removal", "step": { "type": "removing", "number": 2, "total": 5, "name": "Lanterna Pro" } }
@@ -302,6 +348,39 @@ Estes códigos vêm antes de qualquer remoção. O que falha no meio aparece em 
 | `backup.notFound` | A cópia não existe |
 | `backup.damaged` | O arquivo não é mais o que foi guardado |
 
+### `contacts`: as escolhas da pessoa nos contatos
+
+Nenhum deles chega a mudar algo na conta.
+
+| Código | Quando acontece |
+|---|---|
+| `contacts.noAccount` | O pedido precisa de uma conta aberta |
+| `contacts.noLogin` | Não veio um e-mail com senha, e não há uma senha guardada |
+| `contacts.badEmail` | O e-mail não tem a forma de um |
+| `contacts.notAppPassword` | A senha não tem o formato de uma senha de app. Ela não foi enviada |
+| `contacts.notHere` | O contato ou a sugestão não existe mais |
+| `contacts.noName` | O contato ficaria sem nome e sem empresa |
+| `contacts.badDate` | Uma data não existe |
+| `contacts.nothingChanges` | Não há nada para gravar |
+| `contacts.notApproved` | A `fingerprint` não é a da lista, ou a lista já foi usada |
+| `contacts.sameCardTwice` | O mesmo contato está duas vezes na lista |
+| `contacts.isList` | O cartão é uma lista, e não uma pessoa |
+| `contacts.noIdentity` | O cartão não tem identificador, e não daria para desfazer |
+| `contacts.lostLines` | Gravar perderia algo do cartão |
+| `contacts.cardChanged` | O cartão não é mais o que foi lido |
+
+### `contactCopy`: as cópias dos contatos
+
+| Código | Quando acontece |
+|---|---|
+| `contactCopy.file` | Não foi possível ler ou gravar na pasta das cópias. Sem a cópia, nada é gravado |
+| `contactCopy.notFound` | A cópia não existe |
+| `contactCopy.damaged` | O arquivo não é mais o que foi guardado |
+
+### `account`: a conversa com a conta dos contatos
+
+Os códigos e os números do HTTP que levam a cada um estão em [INTEGRATIONS.md](INTEGRATIONS.md#contatos-do-icloud).
+
 ### `ai`: o provedor de IA
 
 Os códigos e os números do HTTP que levam a cada um estão em [INTEGRATIONS.md](INTEGRATIONS.md#erros).
@@ -313,6 +392,7 @@ Os códigos e os números do HTTP que levam a cada um estão em [INTEGRATIONS.md
 | `service.noIphone` | O pedido precisa de um iPhone aberto |
 | `service.badReply` | A resposta não pôde virar JSON |
 | `settings.badCableAddress` | O endereço do serviço USB não tem a forma `127.0.0.1:27015` |
+| `settings.badContactsAddress` | O endereço do servidor dos contatos não é válido ou não usa `https` |
 | `settings.notSaved` | O arquivo de ajustes não pôde ser gravado |
 | `vault.unavailable` | O cofre de senhas do sistema não respondeu |
 | `window.noKeyPage` | O provedor não tem página de chaves |
@@ -325,13 +405,15 @@ Os códigos `app` nascem na própria interface, em `apps/desktop/src/service`.
 
 ## Janela
 
-A janela só leva e traz: não há regra nela. A página pode chamar três comandos, em `apps/desktop/src-tauri/src/commands.rs`:
+A janela só leva e traz: não há regra nela. A página pode chamar cinco comandos, em `apps/desktop/src-tauri/src/commands.rs`:
 
 | Comando | Parâmetros | O que faz |
 |---|---|---|
 | `call` | `request` | Entrega um pedido ao serviço e devolve a resposta ou a falha |
 | `open_key_page` | `provider` | Abre no navegador a página de chaves do provedor |
-| `open_copies_folder` | | Abre a pasta das cópias no gerenciador de arquivos |
+| `open_copies_folder` | | Abre a pasta das cópias das telas no gerenciador de arquivos |
+| `open_contact_copies_folder` | | Abre a pasta das cópias da conta de contatos aberta |
+| `open_password_page` | | Abre no navegador a página da Apple que cria senhas de app |
 
 A página nunca manda um endereço nem um caminho: ela diz qual provedor, e o Rust sabe a página. Assim um defeito na interface não abre um lugar qualquer. Depois de um `saveSettings`, `call` também aplica o tema na barra de título e o idioma no menu do macOS.
 
@@ -339,7 +421,7 @@ A página ouve dois eventos, definidos em `news.rs`:
 
 | Evento | Conteúdo | Quando |
 |---|---|---|
-| `service-event` | Um [aviso](#avisos-durante-uma-mudança) | Durante uma gravação ou uma remoção |
+| `service-event` | Um [aviso](#avisos-durante-uma-mudança) | Durante uma gravação, uma remoção ou uma leitura de contatos |
 | `close-refused` | Nada | A pessoa tentou fechar a janela no meio de uma mudança, e ela ficou aberta |
 
 Um comando novo precisa estar em quatro lugares, ou o Tauri o recusa: a função em `commands.rs`, a lista de `generate_handler!` em `lib.rs`, a constante `COMMANDS` em `build.rs` e a permissão em `capabilities/main.json`. Um pedido novo do serviço não passa por isso, porque viaja dentro de `call`.
@@ -350,7 +432,7 @@ A interface não chama o Tauri diretamente. `main.tsx` escolhe entre `src/servic
 
 ## Servidor de desenvolvimento
 
-`griddo-dev-server` responde aos mesmos pedidos por HTTP, para desenvolver e testar a interface em um navegador. Ele só conhece iPhones simulados e apaga tudo quando para com Ctrl+C. As chaves de IA ficam só na memória. Os pedidos à IA são de verdade: vão para o provedor escolhido.
+`griddo-dev-server` responde aos mesmos pedidos por HTTP, para desenvolver e testar a interface em um navegador. Ele só conhece iPhones e contatos inventados e apaga tudo quando para com Ctrl+C. As chaves de IA e a senha dos contatos ficam só na memória. Ele nunca fala com o iCloud. Os pedidos à IA são de verdade: vão para o provedor escolhido.
 
 ```bash
 cargo run -p griddo-dev-server
@@ -363,6 +445,7 @@ Como subir a interface junto e as variáveis de ambiente estão em [DEPLOYMENT.m
 | `POST /api/{mesa}/call` | Responde a um pedido |
 | `GET /api/{mesa}/events` | Envia os avisos, como eventos do servidor (SSE) |
 | `POST /api/{mesa}/iphones/{número}` | Faz algo acontecer a um iPhone |
+| `POST /api/{mesa}/contacts` | Faz algo acontecer à conta de contatos |
 | `GET /` | Entrega a interface já montada, quando `GRIDDO_DEV_SITE` aponta para ela |
 
 `call` responde 200 com o valor, 422 com `code` e `detail` em uma falha e 400 com um texto quando o pedido não tem um formato conhecido. Um pedido pode ter até 64 MB, por causa das imagens.
@@ -371,7 +454,7 @@ O servidor só atende quando o cabeçalho `Host` é `localhost` ou um endereço 
 
 ### Mesas
 
-Cada nome em `{mesa}` é um computador à parte, com iPhones, rascunho, ajustes e cópias próprios. A mesa aparece no primeiro pedido. Isso deixa vários testes rodarem ao mesmo tempo. No navegador, `?desk=exemplo` escolhe a mesa. Sem ele, vale `main`.
+Cada nome em `{mesa}` é um computador à parte, com iPhones, contatos, rascunho, ajustes e cópias próprios. A mesa aparece no primeiro pedido. Isso deixa vários testes rodarem ao mesmo tempo. No navegador, `?desk=exemplo` escolhe a mesa. Sem ele, vale `main`.
 
 Toda mesa tem dois iPhones:
 
@@ -406,6 +489,15 @@ O corpo aceita quatro campos. O que ele não diz fica como estava.
 | `{ "refusesRemoval": "com.example.tradutor" }` | O iPhone não deixa remover este app |
 | `{ "dropsOnRemoval": "com.example.tradutor" }` | O cabo sai na vez deste app |
 | `{ "removesLate": "com.example.tradutor" }` | O iPhone demora e só tira este app depois da conferência |
+
+Nos contatos, o corpo aceita `delayMs` e `faults`, com as mesmas regras. Qualquer e-mail entra, com qualquer senha no formato `abcd-efgh-ijkl-mnop`.
+
+| Defeito | O que imita |
+|---|---|
+| `"refusesPassword"` | A conta não aceita a senha |
+| `{ "goesAwayAfter": 2 }` | A internet cai depois de tantos contatos gravados, no meio do seguinte |
+| `{ "changesFirst": "Bruno Teles" }` | Alguém muda este contato no iPhone pouco antes da gravação |
+| `{ "refuses": "Bruno Teles" }` | A conta não aceita este contato |
 
 Este exemplo abre um iPhone na mesa `exemplo`, tira o cabo e tenta ler de novo. A última resposta é a falha `device.disconnected`.
 

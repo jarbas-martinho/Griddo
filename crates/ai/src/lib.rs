@@ -6,12 +6,14 @@
 
 mod assistant;
 mod claude;
+mod companies;
 mod compatible;
 mod organize;
 mod provider;
 mod usage;
 
 pub use assistant::{AiError, Answer, ApiKey, Assistant, ModelChoice, Picture, Question, Tokens};
+pub use companies::{CompaniesFound, PersonName, find_companies, question as companies_question};
 pub use organize::{OrganizeError, Request, Suggestion, organize, question as organize_question};
 pub use provider::{AiSettings, Effort, Protocol, Provider, connect, provider, providers};
 pub use usage::{UsageReading, UsedApp, question as usage_question, read_usage};

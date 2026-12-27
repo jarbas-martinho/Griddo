@@ -14,7 +14,7 @@ use common::{Desk, demo_id, move_to_last_screen};
 use griddo_core::{cleanup::CleanupPolicy, topics::Language, write::Patience};
 use griddo_device::UsbConfig;
 use griddo_service::{
-    CableSettings, Computer, MemoryVault, PictureSettings, Service, Settings, Theme,
+    CableSettings, Computer, ICloud, MemoryVault, PictureSettings, Service, Settings, Theme,
 };
 use griddo_simulator::{SimulatedGateway, SimulatedIphone};
 use pretty_assertions::assert_eq;
@@ -243,6 +243,7 @@ async fn a_new_cable_waits_for_the_change_going_on() {
             }
         }),
         vault: Arc::new(MemoryVault::default()),
+        address_books: Arc::new(ICloud),
     });
     let home = service.connect(demo_id()).await.unwrap();
     let edit = move_to_last_screen(&home, "com.waze.iphone");

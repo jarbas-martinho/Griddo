@@ -25,6 +25,8 @@ test-results/
 # Neither does the address book of anybody
 *.vcf
 !**/tests/fixtures/*.vcf
+# This one is made up, for the account of the demonstration.
+!crates/simulator/data/contacts.vcf
 
 # Systems and editors
 .DS_Store

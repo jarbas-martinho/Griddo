@@ -68,6 +68,23 @@ pub(crate) async fn open_copies_folder(service: State<'_, Arc<Service>>) -> Resu
     tauri_plugin_opener::open_path(folder, None::<&str>).map_err(not_opened)
 }
 
+/// Opens the folder with the copies of the contacts of the open account.
+#[tauri::command]
+pub(crate) async fn open_contact_copies_folder(
+    service: State<'_, Arc<Service>>,
+) -> Result<(), Failure> {
+    let folder = service.contact_copies_folder().await;
+    let folder = folder.map_err(|error| not_opened(error.detail))?;
+    tauri_plugin_opener::open_path(folder, None::<&str>).map_err(not_opened)
+}
+
+/// Opens, in the browser of the person, the page where Apple gives passwords for apps.
+#[tauri::command]
+pub(crate) async fn open_password_page() -> Result<(), Failure> {
+    let page = griddo_service::PASSWORD_PAGE;
+    tauri_plugin_opener::open_url(page, None::<&str>).map_err(not_opened)
+}
+
 fn not_opened(error: impl fmt::Display) -> Failure {
     failure("window.notOpened", error)
 }

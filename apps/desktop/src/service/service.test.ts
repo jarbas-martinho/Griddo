@@ -95,7 +95,7 @@ describe('events', () => {
 
 describe('what only the window can do', () => {
   const provider: Provider = {
-    id: 'one', name: 'One', company: null, protocol: 'openAi', address: 'https://one.example', keyPage: 'https://one.example/keys', needsKey: true, model: null,
+    id: 'one', name: 'One', company: null, protocol: 'openAi', address: 'https://one.example', keyPage: 'https://one.example/keys', needsKey: true, model: null, modelForPeople: null, keepers: [],
   };
 
   test('in a browser, the page of the keys opens in another tab', async () => {

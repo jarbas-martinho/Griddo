@@ -1,6 +1,6 @@
 # Integrações
 
-O Griddo fala com três coisas fora dele: o iPhone, pelo serviço USB do sistema, o cofre de senhas do sistema e, se a pessoa quiser, um provedor de IA. Há também uma conversa com os contatos do iCloud, que por enquanto só existe em um teste para quem desenvolve. Este documento diz como cada conversa funciona e como acrescentar um provedor. O que cada uma leva de dados pessoais está em [SECURITY.md](SECURITY.md).
+O Griddo fala com até quatro coisas fora dele: o iPhone, pelo serviço USB do sistema, o cofre de senhas do sistema e, se a pessoa quiser, um provedor de IA e os contatos do iCloud. Este documento diz como cada conversa funciona e como acrescentar um provedor. O que cada uma leva de dados pessoais está em [SECURITY.md](SECURITY.md).
 
 ## iPhone
 
@@ -46,7 +46,7 @@ O endereço precisa ser `https`. O `http` só vale para este computador e para a
 
 ### Como um pedido é feito
 
-Os dois usos da IA são sugerir as telas (`crates/ai/src/organize.rs`) e ler os prints de uso (`crates/ai/src/usage.rs`). Os dois mandam instruções, um texto e o formato JSON esperado na resposta. O segundo manda também as imagens. As instruções ficam em `crates/ai/prompts/`.
+Os três usos da IA são sugerir as telas (`crates/ai/src/organize.rs`), ler os prints de uso (`crates/ai/src/usage.rs`) e achar empresas nos nomes dos contatos (`crates/ai/src/companies.rs`). Todos mandam instruções, um texto e o formato JSON esperado na resposta. A leitura dos prints manda também as imagens. As instruções ficam em `crates/ai/prompts/`.
 
 **Claude.** Usa a biblioteca oficial, `anthropic`. Antes de cada pedido, o Griddo pergunta à API o que o modelo sabe fazer: ver imagens, seguir um formato e aceitar um nível de esforço. A troca em caso de recusa (`fallbacks`) fica ligada nos modelos que a oferecem: se um modelo se nega a responder, a própria API tenta outro. O modelo inicial exige que a conta permita guardar dados por 30 dias. Em uma conta sem retenção, escolha outro modelo.
 
@@ -61,6 +61,18 @@ Os dois usos da IA são sugerir as telas (`crates/ai/src/organize.rs`) e ler os 
 Quando a recusa fala de um desses campos, o Griddo pergunta de novo sem ele. Se o provedor diz que a resposta chegou ao tamanho máximo, não há outra pergunta: esse limite é quanto a pessoa aceita gastar. São no máximo quatro pedidos, e a espera escolhida nos ajustes vale para todos juntos.
 
 O botão "Testar e salvar" pede a lista de modelos, o que confere a chave sem gerar texto.
+
+### Perguntas sobre pessoas
+
+Nomes de contatos são dados de outras pessoas. Por isso a busca de empresas tem um modelo próprio ("Modelo para nomes de pessoas", nos ajustes) e três campos em `providers.json`:
+
+| Campo | O que faz |
+|---|---|
+| `modelForPeople` | O modelo inicial destas perguntas, quando o de sempre guarda o que recebe |
+| `keepers` | Os modelos que se sabe que guardam o que recebem, ou que o levam a outro servidor. O `*` vale por qualquer texto. Eles saem da lista e são recusados com `ai.keepsData` |
+| `promise` | O que vai junto no pedido para ninguém guardar. No OpenRouter, só servem os provedores que aceitam não reter (`zdr`) nem usar os dados (`data_collection`) |
+
+Hoje `keepers` tem os modelos do Claude que exigem retenção de 30 dias e os do Ollama que rodam na nuvem. Para os outros, o Griddo não tem como saber: vale a regra de cada empresa, e a janela diz isso antes do envio.
 
 ### Limites
 
@@ -89,7 +101,8 @@ Os códigos são os mesmos para todos os provedores. Os números são os do HTTP
 | `ai.cannotSee` | O modelo não lê imagens |
 | `ai.refused` | O modelo se negou a responder |
 | `ai.badAnswer` | A resposta não segue o formato |
-| `ai.cancelled` | A pessoa parou o pedido, ou outro iPhone foi aberto durante a espera |
+| `ai.keepsData` | O modelo guarda o que recebe, e a pergunta é sobre pessoas. Nada é enviado |
+| `ai.cancelled` | A pessoa parou o pedido, ou outro iPhone ou outra conta foi aberta durante a espera |
 | `ai.failed` | Qualquer outro erro do provedor |
 
 ### Como acrescentar um provedor
@@ -108,7 +121,7 @@ Se ele fala um dos dois protocolos, basta uma entrada em `crates/ai/data/provide
 }
 ```
 
-O campo `keyPage` é a página aberta por "Onde consigo uma chave?". O campo `model` é opcional e define um modelo inicial. O teste `every_provider_has_what_the_settings_need`, em `crates/ai/tests/provider.rs`, confere a lista.
+O campo `keyPage` é a página aberta por "Onde consigo uma chave?". O campo `model` é opcional e define um modelo inicial. Os de [perguntas sobre pessoas](#perguntas-sobre-pessoas) também são opcionais. O teste `every_provider_has_what_the_settings_need`, em `crates/ai/tests/provider.rs`, confere a lista.
 
 Um protocolo novo pede mais três passos:
 
@@ -120,7 +133,7 @@ Depois, rode `scripts/check-bindings.sh`, que gera de novo os tipos da interface
 
 ## Contatos do iCloud
 
-**O programa instalado ainda não usa esta parte.** Ela existe em `crates/contacts-icloud` e no [teste de conexão](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Os seis passos abaixo já funcionaram com uma conta de verdade. As falhas só foram provadas contra um servidor que imita o iCloud.
+Quem conversa com a conta é `crates/contacts-icloud`, usado pelo programa e pelo [teste de conexão](DEPLOYMENT.md#testar-a-conexão-com-os-contatos). Os seis passos abaixo já funcionaram com uma conta de verdade, pelo teste. As falhas só foram provadas contra um servidor que imita o iCloud.
 
 O iCloud oferece os contatos por CardDAV (RFC 6352). A pessoa entra com o e-mail da conta Apple e uma senha específica de app, que ela cria em [account.apple.com](https://account.apple.com) e pode cancelar quando quiser. A conta precisa da autenticação de dois fatores.
 
@@ -130,9 +143,10 @@ O iCloud oferece os contatos por CardDAV (RFC 6352). A pessoa entra com o e-mail
 | 2 | `PROPFIND` na conta | Onde ficam as agendas, em um servidor próprio da conta |
 | 3 | `PROPFIND` nesse lugar | Quais são as agendas |
 | 4 | `PROPFIND` em cada agenda | O endereço e a versão de cada cartão, sem o conteúdo. É o que basta para contar |
-| 5 | `REPORT` em cada agenda | Os cartões, 50 por vez |
+| 5 | `REPORT` em cada agenda | Os cartões, 50 por vez (ajuste "Contatos lidos por vez") |
 | 6 | `PUT` no endereço de um cartão, com `If-Match` | Nada: é o que grava um cartão aprovado |
 
+- **Outro servidor.** Em "Avançado", "Servidor dos contatos" aceita outro endereço que fale CardDAV e use `https`. A senha é guardada por servidor e nunca vai de um para outro. O formato de senha de app só é exigido no da Apple.
 - **Só `PUT` muda a conta**, e só leva um `ApprovedCard`, que nasce depois da revisão e da cópia. As regras estão em [ARCHITECTURE.md](ARCHITECTURE.md#gravar-um-contato).
 - **Nunca por cima do que mudou.** O `If-Match` diz qual versão a pessoa viu. Se o cartão já é outro, a Apple recusa. Uma versão que não serve para essa comparação é recusada antes de sair.
 - **Nunca cria nem apaga.** Com `If-Match`, um `PUT` em um endereço vazio falha. Não há `DELETE` no código.
@@ -159,13 +173,13 @@ O iCloud oferece os contatos por CardDAV (RFC 6352). A pessoa entra com o e-mail
 | `account.full` | 507 ao gravar |
 | `account.failed` | Qualquer outro número |
 
-O que se viu no iCloud de verdade, com o [teste de gravação](DEPLOYMENT.md#testar-a-gravação), em um só contato inventado: ele aceitou o `PUT` por cima da versão lida, mostrou o que foi aprovado na leitura seguinte e fez o mesmo ao desfazer. No iPhone, a foto e a lista do contato continuaram lá.
+O que se viu no iCloud de verdade, com o [teste de gravação](DEPLOYMENT.md#testar-a-gravação), em um só contato inventado, primeiro só com o nome e o telefone e depois com um de cada campo: ele aceitou o `PUT` por cima da versão lida, mostrou o que foi aprovado na leitura seguinte e fez o mesmo ao desfazer. No iPhone, a foto e a lista do contato continuaram lá, o que foi olhado na primeira vez.
 
 O que ainda não se sabe: como ele responde a muitos contatos seguidos e a um cartão que mudou no meio do caminho.
 
 ## Cofre de senhas
 
-As chaves de IA passam pela biblioteca `keyring`.
+As chaves de IA e a senha de app dos contatos passam pela biblioteca `keyring`.
 
 | Sistema | Onde a chave fica |
 |---|---|
@@ -173,7 +187,7 @@ As chaves de IA passam pela biblioteca `keyring`.
 | macOS | Chaves |
 | Linux | Secret Service, oferecido por programas como GNOME Keyring e KWallet |
 
-Se nenhum responde, a chave vale até o programa fechar.
+Se nenhum responde, a chave ou a senha vale até o programa fechar.
 
 ## GitHub
 
@@ -188,6 +202,6 @@ Guarda e entrega o [site](DEPLOYMENT.md#site) que apresenta o Griddo. O programa
 - **Servidor do projeto.** Não existe.
 - **Estatísticas de uso ou envio de erros.** Não há nenhum. O log fica no computador.
 - **Atualização automática.** Não há. Uma versão nova é baixada e instalada pela pessoa.
-- **App Store e conta Apple.** O programa instalado não entra em nenhuma das duas. Só o teste de conexão com os [contatos do iCloud](#contatos-do-icloud) entra na conta, com a senha de app de quem o abre. O Griddo só usa o que o próprio iPhone informa, pelo cabo ou pelo Wi-Fi, quando o serviço USB do sistema o mostra assim.
+- **App Store e o resto da conta Apple.** O Griddo só entra nos [contatos do iCloud](#contatos-do-icloud), e só se a pessoa quiser, com uma senha de app. Sobre o iPhone, ele só usa o que o próprio iPhone informa, pelo cabo ou pelo Wi-Fi, quando o serviço USB do sistema o mostra assim.
 
 Uma ressalva: em um Windows sem o WebView2, o componente que desenha a janela, o instalador o baixa da Microsoft.

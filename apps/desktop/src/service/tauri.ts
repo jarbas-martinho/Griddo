@@ -42,6 +42,12 @@ export function tauriBridge(): Bridge {
     async openCopiesFolder() {
       await run('open_copies_folder');
     },
+    async openContactCopiesFolder() {
+      await run('open_contact_copies_folder');
+    },
+    async openPasswordPage() {
+      await run('open_password_page');
+    },
     onCloseRefused: (handler) => hear(CLOSE_REFUSED, () => handler()),
   };
 }

@@ -3,13 +3,14 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { preferredLanguage, translator, type Translator } from '../i18n';
 import type { ServiceError } from '../service';
 import type {
-  About, AiPreview, AiView, BackupLook, BackupsView, CleanupApp, Condition, DetectedDevice, Home, ItemView, Layout, PlanView, ProposalView,
-  LastUse, ModelChoice, RemovalStep, Removed, ScreensView, Settings, UsageReading, UsedApp, Wishes, Written, WriteStep,
+  About, AiPreview, AiView, BackupLook, BackupsView, ChangeStep, CleanupApp, CompanyQuestion, Condition, ContactCopies, ContactFields, ContactsDoor, ContactsPlan,
+  ContactsStep, ContactsView, ContactsWritten, DetectedDevice, Home, ItemView, Layout, PlanView, ProposalView, RepeatedView, LastUse, ModelChoice, RemovalStep, Removed, ScreensView, Settings, UsageReading, UsedApp, Wishes, Written, WriteStep,
 } from '../service/types';
 
 export const STEPS = ['connect', 'copy', 'usage', 'clean', 'screens', 'write'] as const;
 export const EXTRA = ['copies', 'settings', 'help'] as const;
-export type StepId = (typeof STEPS)[number] | (typeof EXTRA)[number];
+/** The contacts do not go through the cable, so they are not a step of it. */
+export type StepId = (typeof STEPS)[number] | 'contacts' | (typeof EXTRA)[number];
 
 /** How far the computer got with the iPhone on the cable. */
 export type Link =
@@ -165,13 +166,70 @@ export interface Copies {
   saving: boolean;
 }
 
+/** The kinds of suggestion, one group for each. What the person wrote by hand comes first. */
+export const TIP_GROUPS = ['own', 'country', 'ninthDigit', 'areaCode', 'company', 'name'] as const;
+export type TipGroup = (typeof TIP_GROUPS)[number] | 'repeated';
+export type TipFilter = 'all' | 'phones' | 'companies' | 'names' | 'repeated';
+export type WhoFilter = 'all' | 'withoutCompany' | 'withCompany' | 'withoutPhone';
+
+/** What the person is asked to say yes to. */
+export interface ContactsJob {
+  type: 'write' | 'undo';
+  plan: ContactsPlan;
+  /** The moment of the copy to go back to. */
+  copiedAt: string | null;
+  /** Where the person was when it started. */
+  from: 'review' | 'run' | 'copies';
+}
+
+export interface Contacts {
+  view: 'door' | 'reading' | 'review' | 'edit' | 'run' | 'copies';
+  door: ContactsDoor | null;
+  /** The e-mail that the person is entering with. */
+  email: string;
+  /** Whether an account is being entered or read. */
+  reading: boolean;
+  step: ContactsStep | null;
+  /** Why the account did not open. */
+  problem: ServiceError | null;
+  open: ContactsView | null;
+  /** Who changed in the account, which took away what the person had written. */
+  lost: string[];
+  tab: 'tips' | 'all';
+  filter: TipFilter;
+  who: WhoFilter;
+  find: string;
+  unfolded: TipGroup[];
+  /** Chosen to get the same company. */
+  chosen: string[];
+  ai: 'idle' | 'asking' | 'asked';
+  /** Everything that the AI would get, for the person to read. */
+  question: CompanyQuestion | null;
+  editing: { id: string; fields: ContactFields } | null;
+  /** Who was just edited, which the keyboard goes back to. */
+  back: string | null;
+  compared: RepeatedView | null;
+  /** Whether what would be written is being prepared. */
+  planning: boolean;
+  asked: ContactsJob | null;
+  /** The one that the person said yes to. */
+  job: ContactsJob | null;
+  running: boolean;
+  change: ChangeStep | null;
+  stopping: boolean;
+  /** `null` after the end means that nothing was written, and `problem` has the reason. */
+  written: ContactsWritten | null;
+  copies: ContactCopies | null;
+  copy: string | null;
+}
+
 export interface Toast {
   id: number;
   text: string;
   action: { label: string; run: () => void } | null;
 }
 
-export type DialogId = 'key' | 'clean' | 'sent' | 'licenses';
+export type DialogId = 'key' | 'clean' | 'sent' | 'licenses' | 'contactsWrite' | 'contactsAi' | 'contactsCompare' | 'contactsLeave';
 
 /** Everything about one iPhone. It starts again when another one is opened. */
 export interface OneIphone {
@@ -205,6 +263,7 @@ export interface State extends OneIphone {
   passing: string[];
   step: StepId;
   link: Link;
+  contacts: Contacts;
   dialog: DialogId | null;
   toast: Toast | null;
   /** Read aloud by screen readers. */
@@ -221,6 +280,12 @@ export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', p
 export const WRITING: Writing = { job: 'apply', undoable: false, replaces: false, state: 'review', proposal: null, step: null, problem: null, result: null, arrived: null, before: null, list: false, grouped: false, written: false };
 const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null, saving: false };
 
+export const CONTACTS: Contacts = {
+  view: 'door', door: null, email: '', reading: false, step: null, problem: null, open: null, lost: [], tab: 'tips', filter: 'all', who: 'all', find: '', unfolded: [], chosen: [],
+  ai: 'idle', question: null, editing: null, back: null, compared: null, planning: false, asked: null, job: null, running: false, change: null, stopping: false, written: null,
+  copies: null, copy: null,
+};
+
 export const noIphone = (ai: AiView): OneIphone => ({
   home: null, items: {}, condition: null, apps: null, measuring: false, wishes: { dock: [], daily: [], work: [] }, work: '', fullBackup: false,
   board: BOARD, usage: USAGE, clean: CLEAN, suggestion: { ...SUGGESTION, by: ai.ready ? 'ai' : 'rules' }, writing: WRITING, copies: COPIES,
@@ -231,7 +296,7 @@ let store: StoreApi<State> | undefined;
 /** Starts the state. It happens once, or once for each test. */
 export function open(boot: Boot): void {
   store = createStore<State>(() => ({
-    ...boot, ...noIphone(boot.ai), models: null, passing: [], step: 'connect', link: { type: 'searching', problem: null }, dialog: null, toast: null, spoken: '',
+    ...boot, ...noIphone(boot.ai), models: null, passing: [], step: 'connect', link: { type: 'searching', problem: null }, contacts: CONTACTS, dialog: null, toast: null, spoken: '',
   }));
 }
 
@@ -243,7 +308,7 @@ function opened(): StoreApi<State> {
 export const get = (): State => opened().getState();
 export const set = (change: Partial<State> | ((state: State) => Partial<State>)): void => opened().setState(change);
 
-type Part = 'board' | 'usage' | 'clean' | 'suggestion' | 'writing' | 'copies' | 'wishes';
+type Part = 'board' | 'usage' | 'clean' | 'suggestion' | 'writing' | 'copies' | 'wishes' | 'contacts';
 
 /** Changes some fields of one part of the state. */
 export function patch<P extends Part>(part: P, change: Partial<State[P]> | ((value: State[P]) => Partial<State[P]>)): void {

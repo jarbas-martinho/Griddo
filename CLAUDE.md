@@ -1,6 +1,6 @@
 # Guia para quem muda este repositório
 
-O Griddo organiza as telas de um iPhone pelo cabo USB. Ele mexe em um aparelho real: um erro pode bagunçar as telas ou apagar dados de alguém. Leia [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) antes de mudar algo que passa pelo núcleo.
+O Griddo organiza as telas de um iPhone pelo cabo USB e os contatos pela conta do iCloud. Ele mexe em coisas de verdade: um erro pode bagunçar as telas ou apagar dados de alguém. Leia [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) antes de mudar algo que passa pelo núcleo.
 
 ## Regras de segurança que nenhuma mudança pode quebrar
 
@@ -8,7 +8,7 @@ O Griddo organiza as telas de um iPhone pelo cabo USB. Ele mexe em um aparelho r
 - Nunca repita sozinho uma gravação ou uma remoção: o pedido pode ter chegado. Leia o iPhone e decida.
 - A cópia das telas, ou dos contatos, vem antes de gravar e de remover. Sem ela, nada segue. Nenhuma cópia é apagada ou sobrescrita.
 - As proteções da limpeza (`crates/core/data/protected.json`) não têm como ser desligadas. Um app protegido só sai se a pessoa o escolher depois do aviso.
-- A IA só sugere. A resposta dela passa por `repair()` e pela revisão da pessoa.
+- A IA só sugere. A resposta dela passa por `repair()`, ou vira um palpite desmarcado nos contatos, e pela revisão da pessoa. Uma pergunta sobre contatos leva só nome, sobrenome e cargo, e nunca vai a um modelo de `keepers`.
 - Nada de um iPhone real entra no repositório: telas, cópias, listas de apps, contatos, quantidades, identificadores. Exemplos são inventados.
 - Só `crates/contacts` cria `ApprovedCard`, depois da cópia e do sim da pessoa. `crates/contacts-icloud` nunca cria nem apaga um contato, e só grava por cima da versão que a pessoa viu.
 - Só rode `write-test` contra um servidor que imita o iCloud. Em uma conta de verdade, quem roda é a pessoa.
@@ -42,7 +42,7 @@ npm run build
 npm run e2e                   # testes no navegador, depois de npm run build e npx playwright install --with-deps. Precisa do Rust e do griddo-dev-server fechado
 ```
 
-Para trabalhar na interface com iPhones simulados, deixe `cargo run -p griddo-dev-server` aberto na raiz e `npm run dev` em `apps/desktop`. Abra http://127.0.0.1:5173.
+Para trabalhar na interface com iPhones e contatos inventados, deixe `cargo run -p griddo-dev-server` aberto na raiz e `npm run dev` em `apps/desktop`. Abra http://127.0.0.1:5173.
 
 A janela real sai de `npm run tauri -- dev`, em `apps/desktop`. Ela usa o iPhone que estiver no cabo e sobe o Vite sozinha, então feche o `npm run dev` antes. `npm run tauri -- build` monta os instaladores. O que cada sistema precisa ter instalado está em [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -55,14 +55,15 @@ A janela real sai de `npm run tauri -- dev`, em `apps/desktop`. Ela usa o iPhone
 | Regra sobre telas, limpeza, gravação ou cópias | `crates/core/src` |
 | Assuntos, apps protegidos, nomes dos apps do iOS, provedores de IA | `crates/core/data`, `crates/ai/data` |
 | Conversa com o iPhone | `crates/device/src` |
-| Falhas e hábitos do iPhone, para os testes | `crates/simulator/src` |
-| Cartões de contato, consertos, repetidos, regras para gravar e cópias | `crates/contacts/src`, com os dados em `crates/contacts/data` |
+| Falhas e hábitos do iPhone e da conta de contatos, para os testes | `crates/simulator/src` |
+| Cartões de contato, campos, consertos, empresas nos nomes, repetidos, regras para gravar e cópias | `crates/contacts/src`, com os dados em `crates/contacts/data` |
 | Conversa com o iCloud, teste de conexão e de gravação | `crates/contacts-icloud/src` e `examples/check.rs` |
-| Textos enviados à IA | Instruções em `crates/ai/prompts`, o resto em `crates/ai/src/organize.rs` e `usage.rs` |
+| Conta aberta e escolhas da pessoa nos contatos | `crates/service/src/agenda.rs` e `contacts.rs` |
+| Textos enviados à IA | Instruções em `crates/ai/prompts`, o resto em `crates/ai/src/organize.rs`, `usage.rs` e `companies.rs` |
 | Pedido novo da interface | `request.rs`, `service.rs` ou `ai.rs`, `view.rs`, em `crates/service/src` |
 | Ajuste novo | `crates/service/src/settings.rs`, com limites, e `apps/desktop/src/steps/settings.tsx` |
 | Estado e ações da interface | `apps/desktop/src/state` |
-| Etapas, tela de organizar, diálogos, peças | `steps`, `board`, `dialogs`, `parts`, em `apps/desktop/src` |
+| Etapas, tela de organizar, contatos, diálogos, peças | `steps`, `board`, `contacts`, `dialogs`, `parts`, em `apps/desktop/src` |
 | Janela, comandos, log | `apps/desktop/src-tauri/src` |
 | Site que apresenta o Griddo | `site`: textos em `texts`, versão e endereços em `config.json` |
 | Testes de um crate, da interface e no navegador | `tests` do crate, ao lado do arquivo (`*.test.ts`), `apps/desktop/e2e` |

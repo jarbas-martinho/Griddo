@@ -28,7 +28,7 @@ test('knows an address in a system that has no newer functions', () => {
 });
 
 test('names by its address the one that the person describes', () => {
-  const other: Provider = { id: 'other', name: null, company: null, protocol: 'openAi', address: '', keyPage: null, needsKey: false, model: null };
+  const other: Provider = { id: 'other', name: null, company: null, protocol: 'openAi', address: '', keyPage: null, needsKey: false, model: null, modelForPeople: null, keepers: [] };
   const ai = { ...AI, provider: 'other', providers: [...AI.providers, other] };
   expect(aiPlace(ai, { ...SETTINGS.ai, addresses: { other: 'http://box.lan:8080/v1' } })).toEqual({ name: 'box.lan:8080', here: false });
   expect(aiPlace(ai, SETTINGS.ai)).toEqual({ name: '', here: false });

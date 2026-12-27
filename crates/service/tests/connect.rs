@@ -21,7 +21,7 @@ use griddo_core::{
     },
     item::ItemKind,
 };
-use griddo_service::{Computer, MemoryVault, Service, Settings, Theme};
+use griddo_service::{Computer, ICloud, MemoryVault, Service, Settings, Theme};
 use griddo_simulator::{SimulatedGateway, SimulatedIphone};
 use pretty_assertions::assert_eq;
 
@@ -55,6 +55,7 @@ async fn keeps_one_way_to_the_iphones_while_its_settings_are_the_same() {
             gateway.clone()
         }),
         vault: Arc::new(MemoryVault::default()),
+        address_books: Arc::new(ICloud),
     });
 
     service.devices().await.unwrap();
@@ -232,6 +233,7 @@ async fn one_new_connection_is_enough_for_all_that_were_waiting() {
         folder: folder.path().to_owned(),
         cable: Box::new(move |_| cable.clone()),
         vault: Arc::new(MemoryVault::default()),
+        address_books: Arc::new(ICloud),
     });
     service.connect(demo_id()).await.unwrap();
     iphone.set_connected(false);
@@ -263,6 +265,7 @@ async fn the_open_iphone_follows_the_new_settings_of_the_cable() {
             }
         }),
         vault: Arc::new(MemoryVault::default()),
+        address_books: Arc::new(ICloud),
     });
     let home = service.connect(demo_id()).await.unwrap();
     let edit = move_to_last_screen(&home, WAZE);

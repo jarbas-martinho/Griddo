@@ -1,4 +1,4 @@
-//! Computers with made-up iPhones on the cable.
+//! Computers with made-up iPhones on the cable and a made-up account of contacts.
 
 use std::{
     collections::HashMap,
@@ -10,7 +10,7 @@ use std::{
 
 use griddo_core::device::Readiness;
 use griddo_service::{Computer, MemoryVault, Service};
-use griddo_simulator::{Fault, SimulatedGateway, SimulatedIphone};
+use griddo_simulator::{AccountFault, Fault, SimulatedAccount, SimulatedGateway, SimulatedIphone};
 use serde::Deserialize;
 use tempfile::TempDir;
 
@@ -23,6 +23,7 @@ const IPHONES: [(&str, &str); 2] = [
 pub(crate) struct Desk {
     pub(crate) service: Service,
     pub(crate) iphones: [Arc<SimulatedIphone>; IPHONES.len()],
+    pub(crate) account: SimulatedAccount,
 }
 
 impl Desk {
@@ -35,12 +36,18 @@ impl Desk {
             iphone.set_connected(false);
         }
         let gateway = Arc::new(SimulatedGateway::new(iphones.clone()));
+        let account = SimulatedAccount::demo(delay);
         let service = Service::new(Computer {
             folder,
             cable: Box::new(move |_| gateway.clone()),
             vault: Arc::new(MemoryVault::default()),
+            address_books: Arc::new(account.clone()),
         });
-        Self { service, iphones }
+        Self {
+            service,
+            iphones,
+            account,
+        }
     }
 }
 
@@ -112,6 +119,25 @@ impl Happening {
         }
         for _ in 0..self.screenshots {
             iphone.take_screenshot();
+        }
+    }
+}
+
+/// What a test makes happen to the account of contacts, in the same way.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct AccountHappening {
+    delay_ms: Option<u64>,
+    faults: Option<Vec<AccountFault>>,
+}
+
+impl AccountHappening {
+    pub(crate) fn happen_to(self, account: &SimulatedAccount) {
+        if let Some(delay) = self.delay_ms {
+            account.set_delay(Duration::from_millis(delay));
+        }
+        if let Some(faults) = self.faults {
+            account.set_faults(faults);
         }
     }
 }

@@ -1,0 +1,63 @@
+{
+  "phones": [
+    { "id": "Mobile", "types": ["CELL", "VOICE"] },
+    { "id": "iPhone", "types": ["IPHONE", "CELL", "VOICE"] },
+    { "id": "Home", "types": ["HOME", "VOICE"] },
+    { "id": "Work", "types": ["WORK", "VOICE"] },
+    { "id": "Main", "types": ["MAIN"] },
+    { "id": "School" },
+    { "id": "HomeFAX", "types": ["HOME", "FAX"] },
+    { "id": "WorkFAX", "types": ["WORK", "FAX"] },
+    { "id": "Pager", "types": ["PAGER"] },
+    { "id": "Other", "types": ["OTHER", "VOICE"] }
+  ],
+  "emails": [
+    { "id": "Home", "types": ["HOME"] },
+    { "id": "Work", "types": ["WORK"] },
+    { "id": "School" },
+    { "id": "Other", "types": ["OTHER"] }
+  ],
+  "addresses": [
+    { "id": "Home", "types": ["HOME"] },
+    { "id": "Work", "types": ["WORK"] },
+    { "id": "School" },
+    { "id": "Other", "types": ["OTHER"] }
+  ],
+  "urls": [
+    { "id": "HomePage" },
+    { "id": "Home", "types": ["HOME"] },
+    { "id": "Work", "types": ["WORK"] },
+    { "id": "School" },
+    { "id": "Other", "types": ["OTHER"] }
+  ],
+  "dates": [{ "id": "Anniversary" }, { "id": "Other" }],
+  "related": [
+    { "id": "Mother" },
+    { "id": "Father" },
+    { "id": "Parent" },
+    { "id": "Brother" },
+    { "id": "Sister" },
+    { "id": "Son" },
+    { "id": "Daughter" },
+    { "id": "Child" },
+    { "id": "Spouse" },
+    { "id": "Partner" },
+    { "id": "Friend" },
+    { "id": "Assistant" },
+    { "id": "Manager" },
+    { "id": "Other" }
+  ],
+  "social": [
+    { "id": "instagram", "address": "https://www.instagram.com/{}" },
+    { "id": "facebook", "address": "https://www.facebook.com/{}" },
+    { "id": "linkedin", "address": "https://www.linkedin.com/in/{}" },
+    { "id": "tiktok", "address": "https://www.tiktok.com/@{}" },
+    { "id": "twitter", "address": "https://twitter.com/{}" }
+  ],
+  "messages": [
+    { "id": "WhatsApp", "address": "x-apple:{}" },
+    { "id": "Telegram", "address": "x-apple:{}" },
+    { "id": "Skype", "address": "skype:{}" },
+    { "id": "Facebook", "address": "xmpp:{}" }
+  ]
+}

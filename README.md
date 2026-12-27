@@ -36,6 +36,7 @@ Moving dozens of icons with one finger, one page at a time, is slow. Griddo puts
 - **Find what you no longer use.** See idle apps with their size and last use, and choose what goes.
 - **A snapshot before every change.** Griddo saves your layout to a file, never overwrites an old one, and can bring any of them back.
 - **Reviewed, applied, checked.** You see every change first. After applying, Griddo reads the iPhone again and compares.
+- **Tidy up your iCloud contacts.** Complete phone numbers, fix the letters of names, and move a company out of the name and into its own field. Edit a whole contact, review everything, and go back if you change your mind. This part talks to iCloud, not to the cable, and is brand new: see [what is tested](#what-is-tested).
 - **Made for everyone.** English and Brazilian Portuguese, light and dark, reduced motion, high contrast and labels for screen readers.
 
 ### Get a layout in one click
@@ -87,7 +88,7 @@ cd griddo
 docker compose up --build
 ```
 
-Open http://127.0.0.1:5173. The iPhones there are made up, so you can move, remove and break anything.
+Open http://127.0.0.1:5173. The iPhones and contacts there are made up, so you can move, remove and break anything.
 
 To build the desktop app yourself, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (in Portuguese).
 
@@ -101,6 +102,7 @@ Griddo changes a real device, so we say exactly how far each part has been prove
 | Getting new screenshots over the cable | The same iPhone and system, in the app window |
 | The app window, from connecting to restoring | Windows, Linux and macOS, by an automated script with a simulated iPhone. Also used by a person on Windows 11, with a real iPhone |
 | Removing apps and the first "Trust This Computer?" | Simulated iPhone only |
+| iCloud contacts | Reading a whole account, and changing and restoring one made-up contact with every kind of field, by a person in the terminal with a real account. The screens, many contacts in a row and the search with AI only with a made-up account or imitating servers |
 | AI suggestions and screenshot reading | ChatGPT (OpenAI), by a person with their own key. The other providers only against servers that imitate them |
 
 The [roadmap](docs/ROADMAP.md) (in Portuguese) lists what is missing before it stops being a test version.
@@ -116,7 +118,9 @@ The [roadmap](docs/ROADMAP.md) (in Portuguese) lists what is missing before it s
 
 There is no Griddo server and no analytics. What Griddo reads from your iPhone stays on your computer.
 
-AI is optional and stays off until you set it up. When you use it, the names of your apps, the layout and any screenshots you send go to the provider you chose. You can read the full text of a suggestion request before sending it. The details are in [docs/SECURITY.md](docs/SECURITY.md) (in Portuguese).
+Contacts are optional too. Griddo enters your iCloud account only if you give it an app-specific password, which you can cancel at any time, and nothing is written without your yes. The contacts about to change are first saved to a plain file on your computer.
+
+AI is optional and stays off until you set it up. When you use it, the names of your apps, the layout and any screenshots you send go to the provider you chose. The search for companies in contacts sends names, surnames and job titles, never phones, emails or addresses. You can read the full text of both requests before sending them. The details are in [docs/SECURITY.md](docs/SECURITY.md) (in Portuguese).
 
 ## How it works
 
@@ -125,6 +129,7 @@ flowchart LR
     ui[React interface] --> service[Rust service]
     service --> core[Core: layout and safety rules]
     service --> ai[AI, optional]
+    service --> contacts[iCloud contacts, optional]
     core --> device[iPhone over USB]
     core --> simulator[Simulated iPhone]
 ```

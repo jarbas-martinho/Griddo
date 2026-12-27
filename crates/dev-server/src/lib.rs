@@ -1,10 +1,10 @@
 //! The service of Griddo over HTTP, for a browser to use what the window of the app would.
 //!
-//! It only knows made-up iPhones and forgets everything when it stops. The interface sends the
+//! It only knows made-up iPhones and contacts, and forgets everything when it stops. The interface sends the
 //! same requests that it sends to the window, so it can be developed and tested without an
 //! iPhone, without Tauri and on any system.
 //!
-//! Each name in `/api/{desk}/` is a computer apart, with its own iPhones, draft and settings,
+//! Each name in `/api/{desk}/` is a computer apart, with its own iPhones, contacts, draft and settings,
 //! so that tests can run at the same time.
 
 mod desk;
@@ -24,7 +24,7 @@ use serde::Deserialize;
 use tokio_stream::{Stream, StreamExt, wrappers::BroadcastStream};
 use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
-use crate::desk::{Desk, Desks, Happening};
+use crate::desk::{AccountHappening, Desk, Desks, Happening};
 
 /// Pictures of the usage of the apps travel inside the requests.
 const LARGEST_REQUEST: usize = 64 * 1024 * 1024;
@@ -47,6 +47,7 @@ pub fn router(options: &Options) -> io::Result<Router> {
         .route("/api/{desk}/call", post(call))
         .route("/api/{desk}/events", get(events))
         .route("/api/{desk}/iphones/{number}", post(happen))
+        .route("/api/{desk}/contacts", post(happen_to_contacts))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
         .with_state(Arc::new(Desks::new(options.delay)?));
     let server = match &options.site {
@@ -133,4 +134,12 @@ async fn happen(
         }
         None => StatusCode::NOT_FOUND,
     }
+}
+
+async fn happen_to_contacts(
+    State(desks): State<Arc<Desks>>,
+    Path(desk): Path<String>,
+    Json(happening): Json<AccountHappening>,
+) {
+    happening.happen_to(&desks.at(&desk).account);
 }

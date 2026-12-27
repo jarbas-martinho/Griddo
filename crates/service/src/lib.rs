@@ -1,11 +1,14 @@
 //! What the interface can ask for, whatever carries the question.
 //!
 //! The window of the app and the browser used in development send the same [`Request`]s to a
-//! [`Service`], which keeps the open iPhone, the draft and the settings. The rules live in
-//! [`griddo_core`]: nothing here writes to an iPhone or removes an app without the fingerprint
-//! of what the person approved.
+//! [`Service`], which keeps the open iPhone, the open contacts, the draft and the settings. The
+//! rules live in [`griddo_core`] and [`griddo_contacts`]: nothing here writes to an iPhone or to an
+//! account, or removes an app, without the fingerprint of what the person approved.
 
+mod agenda;
 mod ai;
+mod contact_view;
+mod contacts;
 mod event;
 mod failure;
 mod file;
@@ -17,12 +20,17 @@ mod vault;
 mod view;
 mod work;
 
-pub use event::Event;
+pub use contact_view::{
+    CompanyAnswer, CompanyQuestion, ContactCopies, ContactCopyView, ContactView, ContactsDoor,
+    ContactsPlan, ContactsView, ContactsWritten, PlannedContact, RepeatedView, TipPick, TipView,
+};
+pub use contacts::{AddressBooks, ICloud, PASSWORD_PAGE, TypedLogin};
+pub use event::{ContactsStep, Event};
 pub use failure::Failure;
 pub use file::FileContent;
 pub use request::Request;
 pub use service::{Computer, Service};
-pub use settings::{CableSettings, PictureSettings, Settings, Theme};
+pub use settings::{CableSettings, ContactSettings, PictureSettings, Settings, Theme};
 pub use vault::{MemoryVault, SystemVault, Vault, VaultError};
 pub use view::{
     About, Aftermath, AiPreview, AiSuggestion, AiView, AppName, BackupLook, BackupsView, DraftView,

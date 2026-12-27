@@ -1,0 +1,33 @@
+{
+  "kinds": [
+    "academia", "acougue", "agencia", "assistencia", "associacao", "autoescola", "autopecas",
+    "barbearia", "borracharia", "buffet", "cartorio", "chaveiro", "churrascaria", "clinica",
+    "colegio", "comercial", "companhia", "condominio", "confeitaria", "construtora", "consultoria",
+    "consultorio", "contabil", "cooperativa", "corretora", "creche", "dedetizadora",
+    "distribuidora", "drogaria", "editora", "empresa", "escola", "escritorio", "estudio",
+    "faculdade", "farmacia", "floricultura", "funilaria", "grafica", "grupo", "hamburgueria",
+    "hospital", "hotel", "imobiliaria", "industria", "instituto", "laboratorio", "lanchonete",
+    "lavanderia", "livraria", "loja", "lojas", "marcenaria", "marmoraria", "mecanica", "mercado",
+    "mercearia", "metalurgica", "oficina", "otica", "padaria", "panificadora", "papelaria",
+    "petshop", "pizzaria", "posto", "pousada", "prefeitura", "produtora", "restaurante", "salao",
+    "seguradora", "serralheria", "sorveteria", "studio", "supermercado", "tapecaria",
+    "transportadora", "universidade", "vidracaria",
+    "agency", "bakery", "clinic", "college", "garage", "group", "pharmacy", "restaurant", "school",
+    "studios", "university"
+  ],
+  "endings": ["ltda", "eireli", "s/a", "s.a", "inc", "llc", "gmbh"],
+  "trades": [
+    "advocacia", "advogados", "arquitetura", "assessoria", "contabilidade", "embalagens",
+    "engenharia", "esquadrias", "estofados", "ferragens", "imoveis", "informatica", "moveis",
+    "seguros", "servicos", "telecom", "tintas", "transportes", "turismo", "veiculos",
+    "accounting", "insurance", "plumbing", "realty", "services"
+  ],
+  "neverCompanies": [
+    "amiga", "amigo", "antiga", "antigo", "avo", "casa", "celular", "cunhada", "cunhado",
+    "esposa", "ex", "fax", "filha", "filho", "fixo", "irma", "irmao", "mae", "marido", "namorada",
+    "namorado", "neta", "neto", "nova", "novo", "pai", "pessoal", "prima", "primo", "recado",
+    "sogra", "sogro", "tia", "tio", "trabalho", "vizinha", "vizinho", "whatsapp", "zap",
+    "brother", "dad", "friend", "home", "mobile", "mom", "new", "old", "sister", "work"
+  ],
+  "links": ["a", "ao", "da", "das", "de", "do", "dos", "e", "na", "no", "at", "from", "of"]
+}

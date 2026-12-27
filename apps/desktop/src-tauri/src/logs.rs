@@ -1,6 +1,6 @@
 //! The file that helps to understand a problem.
 //!
-//! It never has identifiers, names of apps or keys. Our crates do not write them, and the others
+//! It never has identifiers, names of apps, contacts, passwords or keys. Our crates do not write them, and the others
 //! can only write warnings and errors: `idevice` puts the pairing keys and the identifier of the
 //! iPhone in its `debug` records, whatever the build.
 //!
@@ -14,9 +14,11 @@ use tauri_plugin_log::{
 };
 
 /// The crates of this repository.
-const OURS: [&str; 6] = [
+const OURS: [&str; 8] = [
     "griddo_ai",
     "griddo_app",
+    "griddo_contacts",
+    "griddo_contacts_icloud",
     "griddo_core",
     "griddo_device",
     "griddo_service",

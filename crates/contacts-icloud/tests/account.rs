@@ -163,7 +163,12 @@ async fn reads_every_card_a_few_at_a_time() {
         ..Options::default()
     };
 
-    let contents = enter(&server, options).await.unwrap().read().await.unwrap();
+    let contents = enter(&server, options)
+        .await
+        .unwrap()
+        .read(&|_, _| {})
+        .await
+        .unwrap();
 
     assert_eq!(names(&contents), ["Ana & Lia", "Célia", "Family"]);
     assert_eq!(contents.unreadable, 1);
@@ -191,7 +196,7 @@ async fn a_card_deleted_in_the_meantime_is_not_missed() {
     let contents = enter(&server, Options::default())
         .await
         .unwrap()
-        .read()
+        .read(&|_, _| {})
         .await
         .unwrap();
 
@@ -216,7 +221,7 @@ async fn a_part_of_the_contacts_is_never_taken_for_all() {
         .mount(&second)
         .await;
     let book = enter(&second, Options::default()).await.unwrap();
-    assert_eq!(book.read().await, Err(AccountError::Incomplete));
+    assert_eq!(book.read(&|_, _| {}).await, Err(AccountError::Incomplete));
 }
 
 #[tokio::test]
@@ -234,7 +239,7 @@ async fn an_empty_address_book_is_fine() {
     let book = enter(&server, Options::default()).await.unwrap();
 
     assert_eq!(book.count().await, Ok(0));
-    assert_eq!(book.read().await, Ok(Contents::default()));
+    assert_eq!(book.read(&|_, _| {}).await, Ok(Contents::default()));
 }
 
 #[tokio::test]

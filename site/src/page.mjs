@@ -113,6 +113,16 @@ ${config.languages.map((l) => `<link rel="alternate" hreflang="${l.code}" href="
     </ol>
   </section>
 
+  <section class="contacts" id="contatos">
+    <div>
+      <h2>${esc(t.contacts.title)}</h2>
+      <p class="contacts-lead">${esc(t.contacts.text)}</p>
+      <dl>${t.contacts.items.map((i) => `<div><dt>${esc(i.title)}</dt><dd>${esc(i.text)}</dd></div>`).join('')}</dl>
+      <p class="contacts-new">${esc(t.contacts.new)} <a href="#testado">${esc(t.contacts.newLink)}</a></p>
+    </div>
+    <div class="shot shot-contacts"><img src="${shot('contacts')}" width="1888" height="1184" loading="lazy" alt="${esc(t.contacts.alt)}"></div>
+  </section>
+
   <section class="safe">
     <div class="inner">
       <h2>${esc(t.safe.title)}</h2>

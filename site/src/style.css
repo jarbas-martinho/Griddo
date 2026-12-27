@@ -107,7 +107,7 @@ a:hover { text-decoration-thickness: 2px; }
 .hint { margin-top: 12px; min-height: 26px; font-size: 16px; color: var(--table-ink); }
 
 /* video */
-.video, .how, .tested, .faq { padding: var(--space) var(--edge) 0; }
+.video, .how, .contacts, .tested, .faq { padding: var(--space) var(--edge) 0; }
 .video h2 { margin-bottom: 28px; }
 .video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 22px; background: var(--table); }
 
@@ -124,6 +124,12 @@ a:hover { text-decoration-thickness: 2px; }
 .step-text p { max-width: 62ch; }
 .shot { border-radius: 18px; overflow: hidden; border: 1px solid var(--line); }
 .shot img { display: block; width: 100%; height: auto; }
+
+.contacts { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 32px clamp(24px, 5vw, 72px); align-items: center; }
+.contacts-lead { margin-top: 16px; font-size: 19px; }
+.contacts dl { display: grid; gap: 24px; margin-top: 30px; }
+.contacts dd { margin-top: 6px; color: var(--ink-2); }
+.contacts-new { margin-top: 26px; }
 
 .safe { margin-top: var(--space); background: var(--side); }
 .inner { padding: var(--space) var(--edge); }
@@ -180,7 +186,7 @@ footer .button.quiet { background: light-dark(#fff, rgba(255, 255, 255, .08)); }
   .hero-copy { max-width: 620px; }
   .demo { justify-self: center; }
   .wide { display: none !important; }
-  .step, .safe .inner, .tested, .download .inner, .faq { grid-template-columns: minmax(0, 1fr); }
+  .step, .contacts, .safe .inner, .tested, .download .inner, .faq { grid-template-columns: minmax(0, 1fr); }
   .step { gap: 20px; padding-bottom: 52px; }
 }
 @media (max-width: 560px) {
@@ -198,6 +204,7 @@ footer .button.quiet { background: light-dark(#fff, rgba(255, 255, 255, .08)); }
   .shot-suggest img { left: -118px; top: -42px; }
   .shot-review { height: 345px; }
   .shot-review img { left: -106px; top: 0; width: 575px; }
+  .shot-contacts img { left: -118px; top: 0; }
   .shot-write img { left: -106px; top: -48px; width: 575px; }
   .files .button { flex: 1 1 100%; }
   .video video { border-radius: 16px; }

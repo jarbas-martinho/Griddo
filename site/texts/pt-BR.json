@@ -1,6 +1,6 @@
 {
   "title": "Griddo para iPhone",
-  "description": "O Griddo organiza as telas do iPhone pelo computador, com o cabo USB. Mostra todas as telas lado a lado, sugere uma arrumação, acha apps parados e grava só depois do seu sim. Grátis e de código aberto, para Windows, macOS e Linux.",
+  "description": "O Griddo organiza as telas do iPhone pelo computador, com o cabo USB. Mostra todas as telas lado a lado, sugere uma arrumação, acha apps parados e grava só depois do seu sim. Também arruma os contatos do iCloud. Grátis e de código aberto, para Windows, macOS e Linux.",
   "skip": "Ir para o conteúdo",
   "languageLink": "English",
   "nav": {
@@ -79,16 +79,33 @@
       }
     ]
   },
+  "contacts": {
+    "title": "Arrume também os contatos",
+    "text": "O Griddo completa telefones, acerta os nomes e passa para o campo certo a empresa que ficou escrita no nome. Você vê como está e como vai ficar, e escolhe o que muda.",
+    "items": [
+      {
+        "title": "Pelo iCloud, sem o cabo",
+        "text": "Para os contatos que ficam no iCloud. Você cria uma senha só para o Griddo na sua conta da Apple e pode cancelá-la quando quiser. O iPhone recebe as mudanças pela conta."
+      },
+      {
+        "title": "Com cópia para voltar atrás",
+        "text": "Antes de gravar, os contatos que vão mudar são guardados no seu computador, em um arquivo comum, sem senha. O Griddo não junta nem apaga contatos."
+      }
+    ],
+    "new": "Esta parte é nova.",
+    "newLink": "Veja até onde foi testada",
+    "alt": "Tela Contatos do Griddo: nomes com a empresa junto, como estão hoje e como vão ficar, com a empresa no campo certo"
+  },
   "safe": {
     "title": "Nada muda sem o seu sim",
     "items": [
       {
         "title": "Seus dados ficam com você",
-        "text": "O Griddo não tem servidor, não pede conta e não coleta estatísticas. O que ele lê do iPhone fica no seu computador."
+        "text": "O Griddo não tem servidor, não pede cadastro e não coleta estatísticas. O que ele lê do iPhone fica no seu computador. A conta do iCloud só entra se você quiser arrumar os contatos."
       },
       {
         "title": "A IA é opcional",
-        "text": "Ela vem desligada. Quando você usa, os nomes dos apps, a arrumação e os prints que você mandar ler vão para o provedor que você escolheu: Claude, ChatGPT, Gemini, OpenRouter ou outro. Com o Ollama no seu computador, nada sai dele."
+        "text": "Ela vem desligada. Quando você usa, os nomes dos apps, a arrumação e os prints que você mandar ler vão para o provedor que você escolheu: Claude, ChatGPT, Gemini, OpenRouter ou outro. Na busca de empresas nos contatos, vão nome, sobrenome e cargo. Com o Ollama no seu computador, nada sai dele."
       },
       {
         "title": "Remover um app não tem volta",
@@ -113,6 +130,10 @@
       [
         "Remover apps e o primeiro “Confiar neste computador?”",
         "Só com um iPhone simulado"
+      ],
+      [
+        "Contatos do iCloud",
+        "Uma conta real, pelo terminal: ler todos, e gravar e desfazer um contato inventado. As telas e muitos contatos de uma vez, só com uma conta inventada"
       ],
       [
         "Sugestão e leitura de prints por IA",
@@ -184,7 +205,7 @@
       ],
       [
         "Ele muda o papel de parede ou os ajustes?",
-        "Não. O Griddo mexe na posição dos apps, das pastas e dos widgets que já existem, e remove só os apps que você confirmar."
+        "Não. O Griddo mexe na posição dos apps, das pastas e dos widgets que já existem, remove só os apps que você confirmar e muda só os contatos que você aprovar."
       ]
     ]
   },

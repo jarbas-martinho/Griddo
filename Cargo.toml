@@ -15,6 +15,7 @@ griddo-contacts = { path = "crates/contacts" }
 griddo-contacts-icloud = { path = "crates/contacts-icloud" }
 griddo-core = { path = "crates/core" }
 griddo-device = { path = "crates/device" }
+griddo-media = { path = "crates/media" }
 griddo-service = { path = "crates/service" }
 griddo-simulator = { path = "crates/simulator" }
 

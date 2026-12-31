@@ -11,16 +11,21 @@ use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
     device::{
         Condition, Connection, DataSizes, DeviceError, DeviceId, DeviceInfo, DeviceSession,
-        InstalledApp, Readiness,
+        Diagnostics, InstalledApp, MediaFile, Readiness,
     },
     grid::GridSpec,
+    health::History,
     raw::RawIconState,
     snapshot::Snapshot,
 };
 use plist::Value;
 use serde::Deserialize;
+use time::OffsetDateTime;
 
-use crate::{demo, picture, screens};
+use crate::{
+    album::{self, Album, SimulatedMedia},
+    demo, picture, screens,
+};
 
 /// Ways in which a real iPhone lets a write or a removal down.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -66,6 +71,16 @@ pub enum Fault {
     SavesScreenshotsLate,
     /// Does not let anybody see the photos.
     HidesPhotos,
+    /// The cable is pulled after this many parts of the photos are read.
+    DropsAfterMedia(u32),
+    /// This file among the photos changes as soon as a part of it is read.
+    ChangesMedia(String),
+    /// Takes too long to measure the data of this app.
+    MeasuresLate(String),
+    /// Does not answer about the battery and the storage.
+    HidesCondition,
+    /// Lists this file among the photos and does not let anybody read it.
+    RefusesMedia(String),
 }
 
 #[derive(Debug)]
@@ -86,6 +101,7 @@ struct State {
     leaving: Option<String>,
     data_sizes: DataSizes,
     condition: Condition,
+    diagnostics: Option<Diagnostics>,
     faults: Vec<Fault>,
     writes: u32,
     /// How many widgets were added with a finger.
@@ -94,6 +110,10 @@ struct State {
     photos: Vec<Photo>,
     /// The ones that somebody tried to read before they were all there.
     saved: BTreeSet<String>,
+    /// Everything else that the person has among the photos.
+    album: Album,
+    /// How many parts of the photos were read.
+    media_reads: u32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -124,6 +144,8 @@ impl SimulatedIphone {
         state.library = demo.library;
         state.data_sizes = demo.data_sizes;
         state.condition = demo.condition;
+        state.diagnostics = demo.diagnostics;
+        state.album = album::demo();
         drop(state);
         iphone
     }
@@ -133,6 +155,11 @@ impl SimulatedIphone {
     /// A real iPhone does not tell this to the computer: there it comes from the person.
     pub fn demo_last_used() -> Vec<(String, Option<u32>)> {
         demo::load().last_used
+    }
+
+    /// What Griddo would know of the iPhone of the demonstration from other days.
+    pub fn demo_history(now: OffsetDateTime) -> History {
+        demo::load().history(now)
     }
 
     /// An iPhone with these screens and the apps that are on them.
@@ -174,11 +201,14 @@ impl SimulatedIphone {
                 leaving: None,
                 data_sizes: DataSizes::new(),
                 condition: Condition::default(),
+                diagnostics: None,
                 faults: Vec::new(),
                 writes: 0,
                 added: 0,
                 photos: Vec::new(),
                 saved: BTreeSet::new(),
+                album: Album::new(),
+                media_reads: 0,
             })),
         }
     }
@@ -241,7 +271,13 @@ impl SimulatedIphone {
     pub fn add_widget(&self, owner: &str, kind: &str, size: &str, choice: Option<&str>) {
         let mut state = self.state();
         state.added += 1;
-        let widget = demo::widget(&format!("{kind}/{}", state.added), owner, kind, size, choice);
+        let widget = demo::widget(
+            &format!("{kind}/{}", state.added),
+            owner,
+            kind,
+            size,
+            choice,
+        );
         state.screens = screens::with_icons_at_the_end(&state.screens, vec![widget], &self.grid);
         state.screens = screens::as_listed(&state.screens, &self.grid);
     }
@@ -260,6 +296,43 @@ impl SimulatedIphone {
     /// Saves a picture that an app shows, which has a name just like the one of a screenshot.
     pub fn save_picture(&self) {
         self.state().photos.push(Photo::Picture);
+    }
+
+    /// Changes the battery and the storage.
+    pub fn set_condition(&self, condition: Condition) {
+        self.state().condition = condition;
+    }
+
+    pub fn set_diagnostics(&self, diagnostics: Option<Diagnostics>) {
+        self.state().diagnostics = diagnostics;
+    }
+
+    /// Makes an app and its data take this much, or takes away what it tells about them.
+    pub fn set_sizes(&self, bundle_id: &str, app: Option<u64>, data: Option<u64>) {
+        let mut state = self.state();
+        for installed in &mut state.apps {
+            if installed.bundle_id == bundle_id {
+                installed.app_bytes = app;
+            }
+        }
+        match data {
+            Some(data) => state.data_sizes.insert(bundle_id.to_owned(), data),
+            None => state.data_sizes.remove(bundle_id),
+        };
+    }
+
+    /// Puts a file among the photos, with a path such as `100APPLE/IMG_0001.HEIC`.
+    pub fn add_media(&self, path: &str, media: SimulatedMedia) {
+        self.state().album.insert(path.to_owned(), media);
+    }
+
+    pub fn remove_media(&self, path: &str) {
+        self.state().album.remove(path);
+    }
+
+    /// How many parts of the photos were read.
+    pub fn media_reads(&self) -> u32 {
+        self.state().media_reads
     }
 
     /// The screens as they are, whether or not the cable is there.
@@ -325,6 +398,12 @@ impl State {
     fn photos(&self) -> impl Iterator<Item = (String, Photo)> {
         let numbered = (1..).zip(self.photos.iter().copied());
         numbered.map(|(number, photo): (u32, _)| (format!("100APPLE/IMG_{number:04}.PNG"), photo))
+    }
+
+    fn media(&self, path: &str) -> Result<&SimulatedMedia, DeviceError> {
+        let media = self.album.get(path);
+        let media = media.filter(|_| !self.has(&Fault::RefusesMedia(path.to_owned())));
+        media.ok_or_else(|| DeviceError::Refused("this photo is not for you".into()))
     }
 
     fn pull_the_cable(&mut self) {
@@ -459,6 +538,10 @@ impl DeviceSession for SimulatedIphone {
 
     async fn data_sizes(&self, bundle_ids: &[String]) -> Result<DataSizes, DeviceError> {
         let state = self.reach().await?;
+        let is_late = |id: &String| state.has(&Fault::MeasuresLate(id.clone()));
+        if bundle_ids.iter().any(is_late) {
+            return Err(DeviceError::TimedOut(state.delay));
+        }
         let sizes = state.data_sizes.iter();
         Ok(sizes
             .filter(|(bundle_id, _)| bundle_ids.contains(bundle_id))
@@ -489,7 +572,15 @@ impl DeviceSession for SimulatedIphone {
     }
 
     async fn condition(&self) -> Result<Condition, DeviceError> {
-        Ok(self.reach().await?.condition)
+        let state = self.reach().await?;
+        if state.has(&Fault::HidesCondition) {
+            return Err(DeviceError::TimedOut(state.delay));
+        }
+        Ok(state.condition)
+    }
+
+    async fn diagnostics(&self) -> Result<Option<Diagnostics>, DeviceError> {
+        Ok(self.reach().await?.diagnostics)
     }
 
     async fn icon_png(&self, display_identifier: &str) -> Result<Vec<u8>, DeviceError> {
@@ -523,5 +614,45 @@ impl DeviceSession for SimulatedIphone {
         let screens = state.screens.clone();
         drop(state);
         picture::first_screen(&screens, &self.grid).map(Some)
+    }
+
+    async fn media(&self) -> Result<Vec<String>, DeviceError> {
+        let state = self.reach().await?;
+        if state.has(&Fault::HidesPhotos) {
+            return Err(DeviceError::Refused("the photos are not for you".into()));
+        }
+        Ok(state.album.keys().cloned().collect())
+    }
+
+    async fn media_file(&self, path: &str) -> Result<MediaFile, DeviceError> {
+        let state = self.reach().await?;
+        let media = state.media(path)?;
+        Ok(MediaFile {
+            path: path.to_owned(),
+            size: media.size(),
+            modified: Some(media.modified),
+        })
+    }
+
+    async fn read_media(
+        &self,
+        path: &str,
+        offset: u64,
+        length: u32,
+    ) -> Result<Vec<u8>, DeviceError> {
+        let mut state = self.reach().await?;
+        if state.has(&Fault::DropsAfterMedia(state.media_reads)) {
+            state.pull_the_cable();
+            return Err(DeviceError::Disconnected);
+        }
+        let media = state.media(path)?.clone();
+        state.media_reads += 1;
+        if state.has(&Fault::ChangesMedia(path.to_owned()))
+            && let Some(media) = state.album.get_mut(path)
+        {
+            media.modified += 1;
+        }
+        drop(state);
+        Ok(media.read(offset, length))
     }
 }

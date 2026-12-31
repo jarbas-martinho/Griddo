@@ -39,5 +39,9 @@ impl fmt::Debug for FileContent {
 
 /// A picture ready for the interface to show.
 pub(crate) fn png_url(png: &[u8]) -> String {
-    format!("data:image/png;base64,{}", BASE64_STANDARD.encode(png))
+    data_url("image/png", png)
+}
+
+pub(crate) fn data_url(format: &str, content: &[u8]) -> String {
+    format!("data:{format};base64,{}", BASE64_STANDARD.encode(content))
 }

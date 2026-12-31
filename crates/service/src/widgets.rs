@@ -14,9 +14,7 @@ use crate::{
     event::Event,
     failure::{Failure, ServiceError},
     service::{Change, Service, now},
-    view::{
-        FoundWidgets, Home, ScreensView, WidgetPlanView, WidgetsView, WriteOutcome, Written,
-    },
+    view::{FoundWidgets, Home, ScreensView, WidgetPlanView, WidgetsView, WriteOutcome, Written},
 };
 
 impl Service {

@@ -161,8 +161,14 @@ async fn a_widget_that_holds_something_else_since_the_approval_takes_the_yes_bac
     };
     let three = [("a", "one"), ("b", "two"), ("c", "three")];
     let cases = [
-        (stack("W", "medium", &three), stack("W", "medium", &three[..2])),
-        (stack("W", "medium", &three[..2]), widget("W", "b", "two", "medium")),
+        (
+            stack("W", "medium", &three),
+            stack("W", "medium", &three[..2]),
+        ),
+        (
+            stack("W", "medium", &three[..2]),
+            widget("W", "b", "two", "medium"),
+        ),
         (
             chosen_as(widget("W", "a", "one", "medium"), "Water"),
             chosen_as(widget("W", "a", "one", "medium"), "Trip"),

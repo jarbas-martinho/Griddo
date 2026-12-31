@@ -7,7 +7,7 @@ use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
     device::{
         Condition, DataSizes, DeviceError, DeviceGateway, DeviceId, DeviceInfo, DeviceSession,
-        InstalledApp,
+        Diagnostics, InstalledApp, MediaFile,
     },
     grid::GridSpec,
     raw::RawIconState,
@@ -157,6 +157,11 @@ impl DeviceSession for Steady {
             .await
     }
 
+    async fn diagnostics(&self) -> Result<Option<Diagnostics>, DeviceError> {
+        self.read(|iphone| async move { iphone.diagnostics().await })
+            .await
+    }
+
     async fn first_screen_png(&self) -> Result<Option<Vec<u8>>, DeviceError> {
         self.read(|iphone| async move { iphone.first_screen_png().await })
             .await
@@ -169,6 +174,26 @@ impl DeviceSession for Steady {
 
     async fn screenshot_png(&self, name: &str) -> Result<Option<Vec<u8>>, DeviceError> {
         self.read(|iphone| async move { iphone.screenshot_png(name).await })
+            .await
+    }
+
+    async fn media(&self) -> Result<Vec<String>, DeviceError> {
+        self.read(|iphone| async move { iphone.media().await })
+            .await
+    }
+
+    async fn media_file(&self, path: &str) -> Result<MediaFile, DeviceError> {
+        self.read(|iphone| async move { iphone.media_file(path).await })
+            .await
+    }
+
+    async fn read_media(
+        &self,
+        path: &str,
+        offset: u64,
+        length: u32,
+    ) -> Result<Vec<u8>, DeviceError> {
+        self.read(|iphone| async move { iphone.read_media(path, offset, length).await })
             .await
     }
 }

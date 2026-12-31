@@ -378,7 +378,10 @@ impl<'a> Screens<'a> {
         let page = RawIconState::from_lists(Vec::new(), vec![page.to_vec()]);
         let page = Snapshot::from_raw(&page);
         let mut entries = page.layout().pages.iter().flatten();
-        let sizes: Vec<&GridSize> = entries.by_ref().map(|entry| size_of(&page, entry)).collect();
+        let sizes: Vec<&GridSize> = entries
+            .by_ref()
+            .map(|entry| size_of(&page, entry))
+            .collect();
         self.grid.fits(sizes)
     }
 

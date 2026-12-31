@@ -201,6 +201,24 @@ fn bytes(attributes: &Dictionary, key: &str) -> Option<u64> {
     attributes.get(key).and_then(Value::as_unsigned_integer)
 }
 
+/// A photo, a video or what goes with one, as the iPhone keeps it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct MediaFile {
+    /// The folder and the name, such as `100APPLE/IMG_0001.HEIC`.
+    pub path: String,
+    pub size: u64,
+    /// When it was changed, in nanoseconds since 1970. It only tells whether it is still the same.
+    pub modified: Option<i64>,
+}
+
+/// The name of a photo is personal, so it does not show.
+impl fmt::Debug for MediaFile {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut file = formatter.debug_struct("MediaFile");
+        file.field("size", &self.size).finish_non_exhaustive()
+    }
+}
+
 /// Bytes of documents and data by bundle id. They are erased when the app is removed.
 pub type DataSizes = BTreeMap<String, u64>;
 
@@ -213,6 +231,19 @@ pub struct Condition {
     pub battery_percent: Option<u8>,
     pub total_bytes: Option<u64>,
     pub free_bytes: Option<u64>,
+}
+
+/// What an iPhone may tell about itself besides its [`Condition`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Diagnostics {
+    /// What the battery holds now, compared to a new one. It is not how charged it is.
+    pub capacity_percent: Option<u8>,
+    pub cycles: Option<u32>,
+    /// Tenths of a degree Celsius.
+    pub temperature_tenths: Option<i32>,
+    pub is_charging: Option<bool>,
 }
 
 /// What can go wrong between the computer and the iPhone.
@@ -337,6 +368,12 @@ pub trait DeviceSession: fmt::Debug + Send + Sync {
         Ok(Condition::default())
     }
 
+    /// What only some iPhones tell, or `None` when nobody made sure yet of what the answer of this
+    /// one means.
+    async fn diagnostics(&self) -> Result<Option<Diagnostics>, DeviceError> {
+        Ok(None)
+    }
+
     /// The first screen as the iPhone draws it now, as PNG, when it can tell.
     ///
     /// It has names, badges and what the widgets say. It is only for the person to look at: never
@@ -359,4 +396,30 @@ pub trait DeviceSession: fmt::Debug + Send + Sync {
     async fn screenshot_png(&self, _name: &str) -> Result<Option<Vec<u8>>, DeviceError> {
         Ok(None)
     }
+
+    /// Paths of the photos, the videos and what goes with them, by folder. It opens none.
+    ///
+    /// There is no way here to change or to remove any of them.
+    async fn media(&self) -> Result<Vec<String>, DeviceError> {
+        Err(no_photos())
+    }
+
+    /// The size and the date of one of the [`DeviceSession::media`]. A link is refused.
+    async fn media_file(&self, _path: &str) -> Result<MediaFile, DeviceError> {
+        Err(no_photos())
+    }
+
+    /// A piece of one of the [`DeviceSession::media`]. It is shorter than asked only at the end.
+    async fn read_media(
+        &self,
+        _path: &str,
+        _offset: u64,
+        _length: u32,
+    ) -> Result<Vec<u8>, DeviceError> {
+        Err(no_photos())
+    }
+}
+
+fn no_photos() -> DeviceError {
+    DeviceError::Refused("the photos cannot be read".into())
 }

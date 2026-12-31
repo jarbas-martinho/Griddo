@@ -53,7 +53,10 @@ fn stack(id: &str, size: &str, members: &[&str]) -> Value {
     };
     dict([
         ("displayIdentifier", text(id)),
-        ("elements", Value::Array(members.iter().map(member).collect())),
+        (
+            "elements",
+            Value::Array(members.iter().map(member).collect()),
+        ),
         ("gridSize", text(size)),
         ("iconType", text("custom")),
     ])
@@ -86,20 +89,28 @@ fn inside(item: &str, member: usize) -> WidgetRef {
 
 /// What each place of the screens shows: the choices, from the top of each stack.
 fn choices(raw: &RawIconState) -> Vec<Vec<String>> {
-    let widgets = raw.pages().iter().flatten().filter_map(Value::as_dictionary);
+    let widgets = raw
+        .pages()
+        .iter()
+        .flatten()
+        .filter_map(Value::as_dictionary);
     let of = |fields: &plist::Dictionary, key: &str| -> String {
         let choice = fields.get(key).and_then(Value::as_string);
         choice.unwrap_or("nothing").to_owned()
     };
     let widgets = widgets.filter(|fields| fields.contains_key("iconType"));
     widgets
-        .map(|fields| match fields.get("elements").and_then(Value::as_array) {
-            Some(members) => {
-                let members = members.iter().filter_map(Value::as_dictionary);
-                members.map(|member| of(member, "uniqueIdentifier")).collect()
-            }
-            None => vec![of(fields, "userSelectedElementIdentifier")],
-        })
+        .map(
+            |fields| match fields.get("elements").and_then(Value::as_array) {
+                Some(members) => {
+                    let members = members.iter().filter_map(Value::as_dictionary);
+                    members
+                        .map(|member| of(member, "uniqueIdentifier"))
+                        .collect()
+                }
+                None => vec![of(fields, "userSelectedElementIdentifier")],
+            },
+        )
         .collect()
 }
 
@@ -125,9 +136,7 @@ impl Day {
     /// Moves the second widget to the last screen, by the way that everything goes.
     async fn move_one(&self) -> Result<WriteReport, WriteError> {
         let mut draft = Draft::new(Snapshot::from_raw(&screens()), GridSpec::default());
-        let picked = vec![Picked::Item {
-            id: at("W-2").item,
-        }];
+        let picked = vec![Picked::Item { id: at("W-2").item }];
         let (screen, index) = (1, 0);
         let to = Place::Screen { screen, index };
         draft.apply(&Edit::Move { picked, to }).unwrap();
@@ -159,11 +168,23 @@ fn every_widget_is_listed_with_its_app_its_size_and_its_place_in_the_stack() {
 
     let places: Vec<_> = list.iter().map(|widget| widget.at.clone()).collect();
     let stack = (0..3).map(|member| inside("S", member));
-    assert_eq!(places, [at("W-1"), at("W-2")].into_iter().chain(stack).collect::<Vec<_>>());
-    assert!(list.iter().all(|widget| widget.owner.as_deref() == Some(CLAUDE)));
+    assert_eq!(
+        places,
+        [at("W-1"), at("W-2")]
+            .into_iter()
+            .chain(stack)
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        list.iter()
+            .all(|widget| widget.owner.as_deref() == Some(CLAUDE))
+    );
     // No real sample told which kind is which.
     let kind = Some(ClaudeWidget::Unidentified);
-    assert!(list.iter().all(|widget| widget.claude == kind && widget.has_choice));
+    assert!(
+        list.iter()
+            .all(|widget| widget.claude == kind && widget.has_choice)
+    );
     assert_eq!(list[2].size, GridSize::Medium);
 }
 
@@ -264,7 +285,10 @@ async fn an_answer_without_the_choices_leaves_them_for_the_person_to_check() {
     // When it never told, nobody can say that it is lost.
     let report = day.move_one().await.unwrap();
     let told = report.widgets.iter().map(|check| check.content);
-    assert!(told.into_iter().all(|content| content == WidgetContent::NeverTold));
+    assert!(
+        told.into_iter()
+            .all(|content| content == WidgetContent::NeverTold)
+    );
 }
 
 #[tokio::test]
@@ -305,7 +329,10 @@ fn a_name_follows_what_the_widget_shows_and_not_its_place() {
 
     assert_eq!(named.doubts, []);
     let sure: Vec<_> = named.sure.into_iter().collect();
-    assert_eq!(sure, [(at("X-1"), "Viagem".into()), (at("X-2"), "Água".into())]);
+    assert_eq!(
+        sure,
+        [(at("X-1"), "Viagem".into()), (at("X-2"), "Água".into())]
+    );
 }
 
 #[test]
@@ -316,7 +343,9 @@ fn a_name_that_may_be_of_two_widgets_waits_for_the_person() {
         let screens = state(vec![vec![], ids.map(plain).to_vec()]);
         Snapshot::from_raw(&screens)
     };
-    names.give(&at("W-1"), "Água", &read(["W-1", "W-2"])).unwrap();
+    names
+        .give(&at("W-1"), "Água", &read(["W-1", "W-2"]))
+        .unwrap();
     assert_eq!(names.on(&read(["W-2", "W-1"])).sure[&at("W-1")], "Água");
 
     let now = read(["X-1", "X-2"]);
@@ -343,11 +372,18 @@ fn names_are_kept_apart_for_each_iphone_and_say_nothing_of_the_choices() {
 
     assert_eq!(store.read(&mine), names);
     assert_eq!(store.read(&other), Nicknames::default());
-    let file = std::fs::read_dir(folder.path()).unwrap().next().unwrap().unwrap();
+    let file = std::fs::read_dir(folder.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap();
     let content = std::fs::read_to_string(file.path()).unwrap();
     let path = file.path().display().to_string();
     for secret in ["water", CLAUDE, "MADE-UP", "W-1"] {
-        assert!(!content.contains(secret) && !path.contains(secret), "{secret}");
+        assert!(
+            !content.contains(secret) && !path.contains(secret),
+            "{secret}"
+        );
     }
 
     names.forget("Copos");
@@ -360,9 +396,16 @@ async fn a_widget_enters_a_stack_with_its_own_choice() {
     let day = Day::new();
     let (widget, onto) = (at("W-1").item, at("W-2").item);
 
-    let report = day.change(&WidgetChange::Stack { widget, onto }).await.unwrap();
+    let report = day
+        .change(&WidgetChange::Stack { widget, onto })
+        .await
+        .unwrap();
 
-    assert!(report.widgets.iter().all(WidgetCheck::is_confirmed), "{:?}", report.widgets);
+    assert!(
+        report.widgets.iter().all(WidgetCheck::is_confirmed),
+        "{:?}",
+        report.widgets
+    );
     assert!(report.outcome.unwrap().is_as_asked());
     let expected = [&["trip", "water"][..], &["one", "two", "three"]];
     assert_eq!(choices(&report.after), expected);
@@ -374,11 +417,17 @@ async fn a_stack_changes_its_order_and_keeps_the_fields_that_nobody_knows() {
     let stack = at("S").item;
     let order = vec![2, 0, 1];
 
-    let report = day.change(&WidgetChange::Reorder { stack, order }).await.unwrap();
+    let report = day
+        .change(&WidgetChange::Reorder { stack, order })
+        .await
+        .unwrap();
 
     assert_eq!(choices(&report.after)[2], ["three", "one", "two"]);
     let bytes = report.after.to_plist_bytes().unwrap();
-    let kept = String::from_utf8(bytes).unwrap().matches("somethingNew").count();
+    let kept = String::from_utf8(bytes)
+        .unwrap()
+        .matches("somethingNew")
+        .count();
     assert_eq!(kept, 3);
 }
 
@@ -403,16 +452,30 @@ async fn a_copy_of_a_widget_comes_with_nothing_chosen_and_a_name_of_its_own() {
     let day = Day::new();
     let widget = at("W-1").item;
 
-    let after = day.change(&WidgetChange::Duplicate { widget }).await.unwrap().after;
+    let after = day
+        .change(&WidgetChange::Duplicate { widget })
+        .await
+        .unwrap()
+        .after;
 
     let mut shown = choices(&after);
     shown.sort();
     assert_eq!(
         shown,
-        [&["nothing"][..], &["one", "two", "three"], &["trip"], &["water"]]
+        [
+            &["nothing"][..],
+            &["one", "two", "three"],
+            &["trip"],
+            &["water"]
+        ]
     );
     let read = Snapshot::from_raw(&after);
-    assert_eq!(read.items().filter(|item| item.id().as_str().contains('#')).count(), 0);
+    assert_eq!(
+        read.items()
+            .filter(|item| item.id().as_str().contains('#'))
+            .count(),
+        0
+    );
 }
 
 #[tokio::test]
@@ -434,7 +497,10 @@ async fn a_change_that_makes_no_sense_is_refused_before_it_is_shown() {
         (reorder(&[0, 0, 1]), "widget.badOrder"),
         (reorder(&[0, 1]), "widget.badOrder"),
         (reorder(&[0, 1, 2]), "write.nothingChanged"),
-        (WidgetChange::Duplicate { widget: s.clone() }, "widget.wrongKind"),
+        (
+            WidgetChange::Duplicate { widget: s.clone() },
+            "widget.wrongKind",
+        ),
     ];
     for (change, code) in cases {
         assert_eq!(day.change(&change).await.unwrap_err().code(), code);
@@ -443,11 +509,18 @@ async fn a_change_that_makes_no_sense_is_refused_before_it_is_shown() {
     let same = claude("W-2", "small", "water");
     let first = vec![claude("W-1", "small", "water"), same];
     day.iphone.set_screens(state(vec![vec![], first]));
-    assert_eq!(day.change(&put(&w1, &w2)).await.unwrap_err().code(), "widget.sameChoice");
+    assert_eq!(
+        day.change(&put(&w1, &w2)).await.unwrap_err().code(),
+        "widget.sameChoice"
+    );
 
     let strange = ["W-1", "W-2"].map(|id| claude(id, "gigantic", id));
-    day.iphone.set_screens(state(vec![vec![], strange.to_vec()]));
-    assert_eq!(day.change(&put(&w1, &w2)).await.unwrap_err().code(), "widget.unknownSize");
+    day.iphone
+        .set_screens(state(vec![vec![], strange.to_vec()]));
+    assert_eq!(
+        day.change(&put(&w1, &w2)).await.unwrap_err().code(),
+        "widget.unknownSize"
+    );
     assert_eq!(day.iphone.writes(), 0);
 }
 
@@ -457,7 +530,10 @@ async fn a_plan_is_only_good_for_the_screens_that_it_was_made_of() {
     let widget = at("W-1").item;
     let change = WidgetChange::Duplicate { widget };
     let plan = WidgetPlan::new(&screens(), &GridSpec::default(), &change).unwrap();
-    assert!(matches!(plan.approve("other"), Err(WriteError::NotApproved)));
+    assert!(matches!(
+        plan.approve("other"),
+        Err(WriteError::NotApproved)
+    ));
     let approved = plan.approve(plan.fingerprint()).unwrap();
     day.iphone.add_claude_widget("small", "new");
     let copies = BackupStore::new(day.folder.path());

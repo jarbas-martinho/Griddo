@@ -2042,6 +2042,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "griddo-media"
+version = "0.2.0"
+dependencies = [
+ "griddo-core",
+ "griddo-simulator",
+ "plist",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.24",
+ "time",
+ "tokio",
+ "ts-rs",
+]
+
+[[package]]
 name = "griddo-service"
 version = "0.2.0"
 dependencies = [
@@ -2052,6 +2070,7 @@ dependencies = [
  "griddo-contacts-icloud",
  "griddo-core",
  "griddo-device",
+ "griddo-media",
  "griddo-simulator",
  "keyring",
  "keyring-core",
@@ -2082,6 +2101,7 @@ dependencies = [
  "pretty_assertions",
  "serde",
  "serde_json",
+ "time",
  "tokio",
 ]
 

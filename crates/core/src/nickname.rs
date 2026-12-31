@@ -4,11 +4,7 @@
 //! is the name and fingerprints that tell the widget again: nothing of what was chosen in it can be
 //! read back from the file.
 
-use std::{
-    collections::BTreeMap,
-    fs, io,
-    path::PathBuf,
-};
+use std::{collections::BTreeMap, fs, io, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;

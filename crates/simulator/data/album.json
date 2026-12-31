@@ -1,0 +1,21 @@
+[
+  { "path": "101APPLE/IMG_1001.HEIC", "kind": "heic", "taken": "2025:12:24 20:14:05", "content": "LIVE-1", "megabytes": 3 },
+  { "path": "101APPLE/IMG_1001.MOV", "kind": "mov", "taken": "2025:12:24 20:14:05", "content": "LIVE-1", "seconds": 3, "megabytes": 4 },
+  { "path": "101APPLE/IMG_1002.JPG", "kind": "jpeg", "picture": 1, "taken": "2025:12:25 09:30:00", "megabytes": 2 },
+  { "path": "101APPLE/IMG_1003.JPG", "kind": "jpeg", "picture": 2, "taken": "2025:12:31 23:58:41", "megabytes": 2 },
+  { "path": "101APPLE/IMG_1004.MOV", "kind": "mov", "taken": "2026:01:18 15:40:12", "seconds": 94, "megabytes": 188 },
+  { "path": "101APPLE/IMG_1005.PNG", "kind": "png", "taken": "2026:02:03 11:05:32" },
+  { "path": "101APPLE/IMG_1006.PNG", "kind": "png", "taken": "2026:02:03 11:06:10" },
+  { "path": "101APPLE/IMG_1007.JPG", "kind": "jpeg", "picture": 3, "taken": "2026:03:14 17:22:09", "megabytes": 3 },
+  { "path": "101APPLE/IMG_1008.JPG", "sameAs": "101APPLE/IMG_1007.JPG" },
+  { "path": "101APPLE/IMG_1009.JPG", "sameAs": "101APPLE/IMG_1007.JPG" },
+  { "path": "101APPLE/IMG_1010.JPG", "kind": "jpeg", "picture": 4, "taken": "2026:04:21 08:12:55", "megabytes": 2 },
+  { "path": "101APPLE/IMG_1010.AAE", "kind": "adjustments" },
+  { "path": "101APPLE/IMG_E1010.JPG", "kind": "jpeg", "picture": 5, "taken": "2026:04:21 08:12:55", "megabytes": 2 },
+  { "path": "102APPLE/IMG_1011.HEIC", "kind": "heic", "taken": "2026:06:09 13:01:00", "content": "LIVE-2", "megabytes": 3 },
+  { "path": "102APPLE/IMG_1012.JPG", "kind": "jpeg", "picture": 6, "megabytes": 1 },
+  { "path": "102APPLE/IMG_1013.PNG", "kind": "png", "taken": "2026:08:30 21:47:03" },
+  { "path": "102APPLE/IMG_1014.MP4", "kind": "mp4", "taken": "2026:09:05 19:33:20", "seconds": 61, "megabytes": 126 },
+  { "path": "102APPLE/IMG_1015.MP4", "kind": "mp4", "taken": "2026:09:07 10:10:10", "seconds": 12, "megabytes": 18 },
+  { "path": "102APPLE/IMG_1016.JPG", "kind": "jpeg", "picture": 1, "taken": "2026:10:05 14:03:11", "megabytes": 2 }
+]

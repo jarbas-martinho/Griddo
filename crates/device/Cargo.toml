@@ -14,6 +14,7 @@ griddo-core.workspace = true
 # The API of idevice changes until 0.2.0: the version is exact and none of its types leave this crate.
 idevice = { version = "=0.1.68", default-features = false, features = [
   "afc",
+  "diagnostics_relay",
   "installation_proxy",
   "pair",
   "ring",

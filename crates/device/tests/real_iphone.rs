@@ -48,6 +48,21 @@ fn icon_ids(items: &[Value], found: &mut Vec<String>) {
     }
 }
 
+/// For a person to compare with what the iPhone shows in Settings, Battery. Write down the model,
+/// the version of iOS and any difference of unit or meaning, and nothing that names the iPhone.
+#[tokio::test]
+#[ignore = "needs an iPhone on the cable"]
+async fn tells_about_its_battery() {
+    let gateway = UsbGateway::new(UsbConfig::default());
+    let devices = gateway.devices().await.unwrap();
+    let mut ready = devices.iter();
+    let device = ready
+        .find(|device| device.readiness == Readiness::Ready)
+        .expect("an unlocked iPhone that trusts this computer");
+    let probe = timed("battery", gateway.probe_battery(&device.id)).await;
+    println!("{:?}", probe.unwrap());
+}
+
 #[tokio::test]
 #[ignore = "needs an iPhone on the cable"]
 async fn reads_everything_that_griddo_uses() {

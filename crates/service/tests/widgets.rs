@@ -52,11 +52,19 @@ async fn my_morning_goes_from_the_cable_to_the_top_of_a_screen() {
 
     let named = service.name_widget(new.clone(), "Prioridades".into()).await;
     let named = named.unwrap();
-    let mut names = named.widgets.iter().filter_map(|widget| widget.nickname.as_deref());
+    let mut names = named
+        .widgets
+        .iter()
+        .filter_map(|widget| widget.nickname.as_deref());
     assert_eq!(names.next(), Some("Prioridades"));
 
-    let to = Place::Screen { screen: last, index: 0 };
-    let picked = vec![Picked::Item { id: new.item.clone() }];
+    let to = Place::Screen {
+        screen: last,
+        index: 0,
+    };
+    let picked = vec![Picked::Item {
+        id: new.item.clone(),
+    }];
     service.edit(Edit::Move { picked, to }, true).await.unwrap();
     let proposal = service.propose().await.unwrap();
     let written = service.write(proposal.fingerprint).await.unwrap();
@@ -88,8 +96,14 @@ async fn a_name_is_there_after_the_app_is_opened_again() {
     let service = desk.restarted();
     let home = service.connect(common::demo_id()).await.unwrap();
 
-    assert_eq!(home.widgets.widgets[0].nickname.as_deref(), Some("Tempo de casa"));
-    let left = service.forget_nickname("Tempo de casa".into()).await.unwrap();
+    assert_eq!(
+        home.widgets.widgets[0].nickname.as_deref(),
+        Some("Tempo de casa")
+    );
+    let left = service
+        .forget_nickname("Tempo de casa".into())
+        .await
+        .unwrap();
     assert!(left.widgets.iter().all(|widget| widget.nickname.is_none()));
 }
 
@@ -128,7 +142,9 @@ async fn a_stack_is_made_only_after_the_yes_and_with_nothing_open() {
     assert_eq!(written.outcome, WriteOutcome::Done);
     let stack: Vec<_> = {
         let widgets = written.home.widgets.widgets.iter();
-        widgets.filter(|widget| widget.at.item == onto.item).collect()
+        widgets
+            .filter(|widget| widget.at.item == onto.item)
+            .collect()
     };
     assert_eq!(stack.len(), 2);
 
@@ -148,7 +164,10 @@ async fn a_lost_member_is_told_with_what_is_left() {
     settings.patience.wait_ms = 50;
     service.save_settings(settings).await.unwrap();
     let widget = widget.item;
-    let change = WidgetChange::Stack { widget, onto: onto.item };
+    let change = WidgetChange::Stack {
+        widget,
+        onto: onto.item,
+    };
     let plan = service.plan_widget_change(change).await.unwrap();
     desk.iphone.add_fault(Fault::LosesAStackMember);
 

@@ -3,7 +3,9 @@ use std::{fmt, sync::Arc};
 use async_trait::async_trait;
 use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
-    device::{Condition, DataSizes, DeviceError, DeviceInfo, DeviceSession, InstalledApp},
+    device::{
+        Condition, DataSizes, DeviceError, DeviceInfo, DeviceSession, InstalledApp, MediaFile,
+    },
     grid::GridSpec,
     raw::RawIconState,
 };
@@ -16,7 +18,7 @@ use tokio::{sync::Mutex, time::timeout};
 
 use crate::{
     link::{Link, ask_number, ask_text, within},
-    photos,
+    media, photos,
     service::{Service, ask},
 };
 
@@ -38,6 +40,8 @@ pub(crate) struct UsbSession {
     screens: Service<SpringBoardServicesClient>,
     apps: Service<InstallationProxyClient>,
     files: Service<AfcClient>,
+    /// Apart from the screenshots, which do not have to wait for a whole export.
+    media: Service<AfcClient>,
     /// Held while something changes on the iPhone, so that it is one thing at a time. Every
     /// session of a gateway shares it.
     changing: Arc<Mutex<()>>,
@@ -59,6 +63,7 @@ impl UsbSession {
             screens: Service::new(),
             apps: Service::new(),
             files: Service::new(),
+            media: Service::new(),
             changing,
         }
     }
@@ -249,6 +254,38 @@ impl DeviceSession for UsbSession {
             }
             png => Ok(png),
         }
+    }
+
+    async fn media(&self) -> Result<Vec<String>, DeviceError> {
+        // There may be thousands of names, as with the apps.
+        let limit = self.link.config.apps_timeout;
+        self.media
+            .read(&self.link, limit, |files| Box::pin(media::paths(files)))
+            .await
+    }
+
+    async fn media_file(&self, path: &str) -> Result<MediaFile, DeviceError> {
+        let whole = media::path_of(path)?;
+        let limit = self.link.config.request_timeout;
+        let about = self.media.read(&self.link, limit, |files| {
+            Box::pin(files.get_file_info_raw(whole.clone()))
+        });
+        media::describe(path, &about.await?)
+    }
+
+    async fn read_media(
+        &self,
+        path: &str,
+        offset: u64,
+        length: u32,
+    ) -> Result<Vec<u8>, DeviceError> {
+        let path = media::path_of(path)?;
+        let limit = self.link.config.request_timeout;
+        self.media
+            .read(&self.link, limit, |files| {
+                Box::pin(media::read(files, path.clone(), offset, length))
+            })
+            .await
     }
 }
 

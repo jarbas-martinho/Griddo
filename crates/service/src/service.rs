@@ -42,6 +42,8 @@ use crate::{
     event::Event,
     failure::{Failure, ServiceError},
     file::{FileContent, png_url},
+    health::Health,
+    photos::Photos,
     settings::{CableSettings, Settings, SettingsFile},
     steady::{Steady, Way},
     vault::{MemoryVault, SystemVault, Vault},
@@ -105,7 +107,7 @@ pub struct Service {
     pub(crate) passing_keys: MemoryVault,
     work: Mutex<Option<Work>>,
     /// The connection of the work, for the icons to keep coming during a long request.
-    iphone: RwLock<Option<Arc<dyn DeviceSession>>>,
+    iphone: RwLock<Option<Open>>,
     /// The iPhone of the demonstration, for what the person would do on it with a finger.
     demo: RwLock<Option<Arc<SimulatedIphone>>>,
     events: broadcast::Sender<Event>,
@@ -120,6 +122,15 @@ pub struct Service {
     /// Whether the person asked what is going on with the contacts to stop.
     pub(crate) enough_contacts: AtomicBool,
     pub(crate) contacts_given_up: Notify,
+    pub(crate) photos: Photos,
+    pub(crate) health: Health,
+}
+
+/// An iPhone and the way to it.
+#[derive(Clone, Debug)]
+pub(crate) struct Open {
+    pub(crate) id: DeviceId,
+    pub(crate) iphone: Arc<dyn DeviceSession>,
 }
 
 impl fmt::Debug for Service {
@@ -152,6 +163,8 @@ impl Service {
             agenda: Mutex::new(None),
             enough_contacts: AtomicBool::new(false),
             contacts_given_up: Notify::new(),
+            photos: Photos::default(),
+            health: Health::new(computer.folder.join("health")),
         }
     }
 
@@ -196,8 +209,18 @@ impl Service {
     }
 
     fn iphone(&self) -> Result<Arc<dyn DeviceSession>, ServiceError> {
+        Ok(self.open_iphone()?.iphone)
+    }
+
+    pub(crate) fn open_iphone(&self) -> Result<Open, ServiceError> {
         let iphone = self.iphone.read().unwrap_or_else(PoisonError::into_inner);
         iphone.clone().ok_or(ServiceError::NoIphone)
+    }
+
+    /// The same, when nobody is changing it and it is still this one.
+    pub(crate) fn work_of(&self, id: &DeviceId) -> Option<MappedMutexGuard<'_, Work>> {
+        let work = MutexGuard::try_map(self.work.try_lock().ok()?, Option::as_mut).ok()?;
+        (work.device.id == *id).then_some(work)
     }
 
     pub(crate) fn demo(&self) -> Option<Arc<SimulatedIphone>> {
@@ -209,8 +232,19 @@ impl Service {
         *self.demo.write().unwrap_or_else(PoisonError::into_inner) = demo;
     }
 
-    fn set_iphone(&self, iphone: Option<Arc<dyn DeviceSession>>) {
-        *self.iphone.write().unwrap_or_else(PoisonError::into_inner) = iphone;
+    fn set_iphone(&self, iphone: Option<Open>) {
+        let is_another = {
+            let mut now = self.iphone.write().unwrap_or_else(PoisonError::into_inner);
+            let id = |open: &Option<Open>| open.as_ref().map(|open| open.id.clone());
+            let is_another = id(&now) != id(&iphone);
+            *now = iphone;
+            is_another
+        };
+        // What was found on one iPhone says nothing about another.
+        if is_another {
+            self.photos.leave();
+            self.health.leave();
+        }
     }
 }
 
@@ -242,6 +276,10 @@ impl Service {
         let shared: Arc<dyn DeviceSession> = iphone.clone();
         let mut work = Work::read(shared, &self.copies, BackupReason::Opened, now()).await?;
         self.set_demo(Some(iphone));
+        // It starts from the beginning, even after another one.
+        self.set_iphone(None);
+        let history = SimulatedIphone::demo_history(now());
+        self.health.start_with(work.device.id.clone(), history);
         let today = now().date();
         let uses = SimulatedIphone::demo_last_used().into_iter();
         work.last_uses = uses
@@ -256,7 +294,10 @@ impl Service {
 
     fn show(&self, open: &mut Option<Work>, mut work: Work) -> Home {
         work.nicknames = self.nicknames.read(&work.device.id);
-        self.set_iphone(Some(work.iphone.clone()));
+        self.set_iphone(Some(Open {
+            id: work.device.id.clone(),
+            iphone: work.iphone.clone(),
+        }));
         open.insert(work).home(self.language())
     }
 
@@ -671,6 +712,9 @@ impl Service {
             let mut chosen = chosen.unwrap_or_else(PoisonError::into_inner);
             std::mem::replace(&mut *chosen, settings.clone())
         };
+        if settings.health.keep_history && !old.health.keep_history {
+            self.keep_health(&settings.health)?;
+        }
         let mut open = self.work.lock().await;
         if old.cable != settings.cable {
             // Each gateway only knows of its own changes, so a write or a removal going on has to

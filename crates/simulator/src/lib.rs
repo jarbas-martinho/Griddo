@@ -6,6 +6,7 @@
 //! to the core and to the crate of the contacts.
 
 mod account;
+mod album;
 mod demo;
 mod gateway;
 mod iphone;
@@ -13,5 +14,6 @@ mod picture;
 mod screens;
 
 pub use account::{AccountFault, SimulatedAccount};
+pub use album::{Shot, SimulatedMedia};
 pub use gateway::SimulatedGateway;
 pub use iphone::{Fault, SimulatedIphone};

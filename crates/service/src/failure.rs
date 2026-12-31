@@ -5,9 +5,10 @@ use std::{fmt, io};
 use griddo_ai::{AiError, OrganizeError};
 use griddo_contacts::{AccountError, ChangeError, copies::CopyError};
 use griddo_core::{
-    CoreError, backup::BackupError, device::DeviceError, edit::EditError,
+    CoreError, backup::BackupError, device::DeviceError, edit::EditError, health::HistoryError,
     nickname::NicknameError, removal::RemovalError, stack::WidgetChangeError, write::WriteError,
 };
+use griddo_media::MediaError;
 use serde::Serialize;
 use thiserror::Error;
 
@@ -42,6 +43,12 @@ pub(crate) enum ServiceError {
     NoWidgetsBefore,
     #[error("the draft has to be written or undone first")]
     DraftOpen,
+    #[error("something else is being done with this iPhone")]
+    Busy,
+    #[error("the photos were not analysed yet")]
+    NoAnalysis,
+    #[error("no folder was chosen")]
+    NoFolder,
     #[error("the person gave up waiting")]
     Cancelled,
     #[error("the address of the USB service is not like 127.0.0.1:27015")]
@@ -68,6 +75,9 @@ impl ServiceError {
             Self::NoIphone => "service.noIphone",
             Self::NoWidgetsBefore => "widget.noBefore",
             Self::DraftOpen => "widget.draftOpen",
+            Self::Busy => "service.busy",
+            Self::NoAnalysis => "photos.noAnalysis",
+            Self::NoFolder => "photos.noFolder",
             Self::Cancelled => "ai.cancelled",
             Self::BadCableAddress => "settings.badCableAddress",
             Self::BadContactsAddress => "settings.badContactsAddress",
@@ -100,6 +110,8 @@ failures!(
     CoreError,
     DeviceError,
     EditError,
+    HistoryError,
+    MediaError,
     NicknameError,
     NoSuchContact,
     OrganizeError,

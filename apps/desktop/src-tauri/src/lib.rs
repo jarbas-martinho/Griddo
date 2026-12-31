@@ -58,9 +58,12 @@ pub fn context<R: Runtime>() -> Context<R> {
 /// What the program answers, on any runtime of Tauri.
 pub fn builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder
+        .plugin(tauri_plugin_dialog::init())
         .enable_macos_default_menu(false)
         .invoke_handler(generate_handler![
             commands::call,
+            commands::choose_export_folder,
+            commands::open_claude_page,
             commands::open_contact_copies_folder,
             commands::open_copies_folder,
             commands::open_key_page,
@@ -115,6 +118,8 @@ fn finish_the_change<R: Runtime>(app: &AppHandle<R>) {
     drop(async_runtime::block_on(service.stop_removal()));
     // The same goes for the contact being written.
     drop(async_runtime::block_on(service.stop_contacts()));
+    // And for the photo being copied.
+    drop(async_runtime::block_on(service.stop_photos()));
     while service.is_changing() {
         thread::sleep(Duration::from_millis(50));
     }

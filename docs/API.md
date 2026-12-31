@@ -110,11 +110,58 @@ O resultado de uma gravação vem em `Written.outcome`:
 
 | Campo | O que tem |
 |---|---|
-| `missing` | Nomes do que não está mais nas telas, sem contar os apps que saíram do iPhone. De uma pilha que ficou com um widget só, vêm os outros. O Griddo não cria itens, então só a pessoa pode pôr de volta um widget que sumiu |
+| `missing` | Nomes do que não está mais nas telas, sem contar os apps que saíram do iPhone. De uma pilha que perdeu widgets, vêm os que saíram. O Griddo não cria itens, então só a pessoa pode pôr de volta um widget que sumiu |
 | `unexpected` | Itens que apareceram sem ninguém pedir |
 | `cameBack` | Apps que saíram da Biblioteca de Apps para a última tela |
 | `adjusted` | Telas em que o iPhone pôs um widget em outro lugar, contadas a partir de zero |
 | `reset` | Widgets que perderam o que a pessoa tinha escolhido neles |
+
+### Widgets
+
+`Home.widgets` traz os widgets um por um, com os que estão em pilhas. Um widget é apontado por `item` e, dentro de uma pilha, por `member`.
+
+| Pedido | Parâmetros | Responde | O que faz |
+|---|---|---|---|
+| `markWidgets` | | `Home` | Lê as telas e guarda os widgets de agora, para achar depois o que chegar |
+| `findWidgets` | | `FoundWidgets` | Lê de novo e aponta os widgets que chegaram (`new`) e os que mudaram (`changed`) |
+| `nameWidget` | `widget`, `name` | `WidgetsView` | Guarda o apelido de um widget |
+| `forgetNickname` | `name` | `WidgetsView` | Esquece um apelido, com ou sem dono |
+| `planWidgetChange` | `change` | `WidgetPlanView` | Mostra como ficaria uma pilha ou uma cópia. Só no iPhone simulado |
+| `writeWidgetChange` | `fingerprint` | `Written` | Grava a mudança aprovada. Só no iPhone simulado |
+| `addDemoWidget` | `size` | `null` | Põe um widget inventado no iPhone da demonstração |
+
+`findWidgets` precisa de um `markWidgets` antes, ou falha com `widget.noBefore`. `change` é `stack`, `reorder`, `separate` ou `duplicate`. `WidgetsView.canChange` diz se o iPhone aceita essas mudanças. Com mudanças no desenho, `planWidgetChange` falha com `widget.draftOpen`.
+
+`Written.widgets` traz a conferência de cada widget. `position` diz se ele está no lugar, `content` se o que a pessoa escolheu continua, e `confirmed` é `false` quando resta algo para ela olhar no iPhone.
+
+### Fotos
+
+| Pedido | Parâmetros | Responde | O que faz |
+|---|---|---|---|
+| `analyzePhotos` | | `PhotosView` | Lista e reconhece as mídias do iPhone aberto |
+| `photos` | | `PhotosView \| null` | A última análise, se ela ainda vale |
+| `findRepeated` | | `PhotosView` | Compara os arquivos do mesmo tamanho e marca os idênticos |
+| `photoPreview` | `id` | `string \| null` | Uma imagem pequena, ou `null` quando não há como mostrar |
+| `exportPhotos` | `ids`, `withTheRest`, `keepList` | `PhotosExported` | Copia os originais para a pasta escolhida e confere cada um |
+| `stopPhotos` | | `null` | Para o trabalho e mantém o que já ficou pronto |
+
+`id` só vale dentro de uma análise e não leva a nenhum outro arquivo. A pasta não é um parâmetro: ela vem de `choose_export_folder`, na [janela](#janela), e sem ela a resposta é `photos.noFolder`. `withTheRest` leva junto o vídeo da Live Photo e os ajustes da edição. `keepList` deixa na pasta a [lista da exportação](DATA_DICTIONARY.md#lista-da-exportação).
+
+Uma análise ou uma exportação que para no meio não é uma falha: vem com `stoppedBy` e com o que ficou pronto.
+
+`stopPhotos` e `stopHealth` só valem para o trabalho que já começou. Se o pedido de parar chegar antes do de começar, ele não tem efeito: quem chama pede de novo quando vier um aviso de andamento.
+
+### Saúde
+
+| Pedido | Parâmetros | Responde | O que faz |
+|---|---|---|---|
+| `measureHealth` | | `HealthView` | Mede o iPhone aberto. Os resultados parciais chegam por aviso |
+| `health` | | `HealthView \| null` | A última medição desde que o iPhone foi aberto |
+| `healthHistory` | | `HealthHistory` | O espaço de cada data e os históricos guardados no computador |
+| `forgetHealth` | `key` | `HealthHistory` | Apaga um histórico guardado |
+| `stopHealth` | | `null` | Para a medição e mantém o que já chegou |
+
+Cada parte diz se foi informada, se o iPhone não informa, se falhou ou se ainda não foi validada. Um valor que falta nunca vem como zero. `growth` compara com a última medição completa e vem `null` na primeira.
 
 ### Limpeza
 
@@ -229,6 +276,7 @@ Nos contatos também são duas chamadas: `planContacts` ou `planContactCopy`, e 
 Os pedidos que usam o rascunho ou as telas lidas esperam uns pelos outros. Durante uma gravação ou uma remoção:
 
 - **respondem:** `devices`, `icon`, `firstScreen`, `condition`, `about`, `settings`, `ai`, `setAiKey`, `forgetAiKey`, `testAiKey`, `aiModels`, `aiCancel` e `stopRemoval`;
+- **param entre um arquivo ou um grupo e outro:** os trabalhos das fotos e da saúde não usam a tranca do rascunho, mas dividem o cabo com o resto. Dois iguais ao mesmo tempo não existem: o segundo recebe `service.busy`;
 - **esperam o fim:** todos os outros sobre o iPhone, inclusive `connect` e `disconnect`. `saveSettings` grava o arquivo na hora, e a resposta dele espera.
 
 Os pedidos dos contatos esperam uns pelos outros, e não pelo iPhone. Durante uma gravação de contatos, `stopContacts`, `contactsDoor`, os ajustes e tudo o que é do iPhone respondem.
@@ -265,7 +313,10 @@ Arquivos vão para o Rust como base64 puro, sem o prefixo `data:`. `aiReadUsage`
 |---|---|---|
 | `write` | `reading`, `copying`, `writing`, `checking` | `checking` tem `read`, o número da leitura de conferência |
 | `removal` | `copying`, `removing`, `checking` | `removing` tem `number` (a partir de 1), `total` e `name` |
+| `photos` | `analyzing`, `exporting` | `analyzing` tem outro `step`, que é `listing`, `looking` (com `number`, `total` e `bytes`) ou `comparing` (com `bytes` e `total`). `exporting` tem `progress`, com `number`, `total`, `bytes` e `totalBytes` |
 | `contacts` | `entering`, `reading`, `looking`, `writing` | `reading` tem `number` e `total`. `writing` tem outro `step`, que é `copying`, `writing` (com `number` e `total`) ou `checking` |
+
+O aviso `health` não tem `step`: traz em `view` a medição até ali.
 
 ```json
 { "type": "removal", "step": { "type": "removing", "number": 2, "total": 5, "name": "Lanterna Pro" } }
@@ -324,7 +375,7 @@ O rascunho fica como estava.
 | `write.nothingChanged` | O rascunho é igual às telas | Não |
 | `write.doesNotFit` | O desenho não cabe | Não |
 | `write.notApproved` | A `fingerprint` não é a da proposta | Não |
-| `write.iphoneChanged` | Itens entraram ou saíram do iPhone depois da proposta | Não |
+| `write.iphoneChanged` | Itens entraram ou saíram do iPhone depois da proposta, ou um widget passou a mostrar outra coisa | Não |
 | `write.lostItems` | A última conferência achou diferença nos itens, o que é um defeito do Griddo | Não |
 | `write.unconfirmed` | O desenho foi enviado e o iPhone não pôde ser lido depois | Talvez |
 
@@ -347,6 +398,45 @@ Estes códigos vêm antes de qualquer remoção. O que falha no meio aparece em 
 | `backup.file` | Não foi possível ler ou gravar na pasta das cópias |
 | `backup.notFound` | A cópia não existe |
 | `backup.damaged` | O arquivo não é mais o que foi guardado |
+
+### `widget`: os widgets
+
+Os que falam de pilhas e cópias só aparecem no iPhone simulado, e nenhum chega depois de a gravação sair.
+
+| Código | Quando acontece |
+|---|---|
+| `widget.noBefore` | Não há uma leitura de antes para comparar |
+| `widget.badName`, `widget.nameTaken` | O apelido está vazio, é grande demais ou já é de outro widget |
+| `widget.nameNotSaved` | O arquivo dos apelidos não pôde ser gravado |
+| `widget.unknown` | O widget não está mais nas telas |
+| `widget.notHere` | Este iPhone não aceita mudanças em pilhas. É a resposta de todo iPhone real |
+| `widget.draftOpen` | O desenho tem mudanças que ainda não foram gravadas |
+| `widget.wrongKind` | A mudança não vale para este item |
+| `widget.differentSizes`, `widget.unknownSize` | Os tamanhos não combinam ou não são conhecidos |
+| `widget.stackIsFull`, `widget.sameChoice`, `widget.badOrder` | A pilha está cheia, já tem um igual ou a ordem não confere |
+| `widget.noRoom` | Não há lugar para mais um widget |
+
+### `photos` e `export`: as fotos
+
+| Código | Quando acontece |
+|---|---|
+| `photos.noAnalysis` | A análise não foi feita ou não vale mais |
+| `photos.noFolder` | A pasta não foi escolhida |
+| `photos.unknown` | O arquivo não é desta análise |
+| `photos.sourceChanged` | O arquivo mudou no iPhone depois da análise |
+| `photos.stopped` | A pessoa parou |
+| `export.noSpace`, `export.noFolder`, `export.notAllowed` | O disco encheu, a pasta sumiu ou o sistema não deixa gravar. Os próximos também falhariam, então a exportação para |
+| `export.disk` | O computador não gravou este arquivo. Os outros seguem |
+| `export.notTheSame` | A cópia não ficou igual e foi descartada |
+| `export.badName` | O nome não serve em algum sistema |
+
+### `health`: a saúde do iPhone
+
+| Código | Quando acontece |
+|---|---|
+| `health.notSaved` | O histórico não pôde ser gravado ou apagado |
+| `health.unknown` | O histórico não existe mais |
+| `health.stopped` | A pessoa parou a medição |
 
 ### `contacts`: as escolhas da pessoa nos contatos
 
@@ -390,6 +480,7 @@ Os códigos e os números do HTTP que levam a cada um estão em [INTEGRATIONS.md
 | Código | Quando acontece |
 |---|---|
 | `service.noIphone` | O pedido precisa de um iPhone aberto |
+| `service.busy` | O mesmo trabalho já está em andamento com este iPhone |
 | `service.badReply` | A resposta não pôde virar JSON |
 | `settings.badCableAddress` | O endereço do serviço USB não tem a forma `127.0.0.1:27015` |
 | `settings.badContactsAddress` | O endereço do servidor dos contatos não é válido ou não usa `https` |
@@ -405,7 +496,7 @@ Os códigos `app` nascem na própria interface, em `apps/desktop/src/service`.
 
 ## Janela
 
-A janela só leva e traz: não há regra nela. A página pode chamar cinco comandos, em `apps/desktop/src-tauri/src/commands.rs`:
+A janela só leva e traz: não há regra nela. A página pode chamar sete comandos, em `apps/desktop/src-tauri/src/commands.rs`:
 
 | Comando | Parâmetros | O que faz |
 |---|---|---|
@@ -414,6 +505,8 @@ A janela só leva e traz: não há regra nela. A página pode chamar cinco coman
 | `open_copies_folder` | | Abre a pasta das cópias das telas no gerenciador de arquivos |
 | `open_contact_copies_folder` | | Abre a pasta das cópias da conta de contatos aberta |
 | `open_password_page` | | Abre no navegador a página da Apple que cria senhas de app |
+| `open_claude_page` | | Abre no navegador uma conversa nova com o Claude. O texto do pedido não vai no endereço: a pessoa o copia e cola |
+| `choose_export_folder` | | Mostra a janela do sistema para escolher a pasta da exportação e devolve o caminho, só para mostrar, ou `null` |
 
 A página nunca manda um endereço nem um caminho: ela diz qual provedor, e o Rust sabe a página. Assim um defeito na interface não abre um lugar qualquer. Depois de um `saveSettings`, `call` também aplica o tema na barra de título e o idioma no menu do macOS.
 
@@ -421,7 +514,7 @@ A página ouve dois eventos, definidos em `news.rs`:
 
 | Evento | Conteúdo | Quando |
 |---|---|---|
-| `service-event` | Um [aviso](#avisos-durante-uma-mudança) | Durante uma gravação, uma remoção ou uma leitura de contatos |
+| `service-event` | Um [aviso](#avisos-durante-uma-mudança) | Durante uma gravação, uma remoção, uma leitura de contatos, um trabalho com as fotos ou uma medição |
 | `close-refused` | Nada | A pessoa tentou fechar a janela no meio de uma mudança, e ela ficou aberta |
 
 Um comando novo precisa estar em quatro lugares, ou o Tauri o recusa: a função em `commands.rs`, a lista de `generate_handler!` em `lib.rs`, a constante `COMMANDS` em `build.rs` e a permissão em `capabilities/main.json`. Um pedido novo do serviço não passa por isso, porque viaja dentro de `call`.
@@ -444,6 +537,7 @@ Como subir a interface junto e as variáveis de ambiente estão em [DEPLOYMENT.m
 |---|---|
 | `POST /api/{mesa}/call` | Responde a um pedido |
 | `GET /api/{mesa}/events` | Envia os avisos, como eventos do servidor (SSE) |
+| `POST /api/{mesa}/export-folder` | Faz as vezes da janela que escolhe a pasta: aponta uma pasta temporária da mesa |
 | `POST /api/{mesa}/iphones/{número}` | Faz algo acontecer a um iPhone |
 | `POST /api/{mesa}/contacts` | Faz algo acontecer à conta de contatos |
 | `GET /` | Entrega a interface já montada, quando `GRIDDO_DEV_SITE` aponta para ela |
@@ -465,11 +559,14 @@ Toda mesa tem dois iPhones:
 
 ### Fazer algo acontecer
 
-O corpo aceita quatro campos. O que ele não diz fica como estava.
+O corpo aceita os campos abaixo. O que ele não diz fica como estava.
 
 - `connected`: `false` tira o cabo e `true` põe de volta.
 - `readiness`: `ready`, `locked` ou `needsTrust`. É o que aparece ao procurar iPhones e o que impede de abrir.
 - `delayMs`: quanto cada resposta demora, em milissegundos. No começo, vale `GRIDDO_DEV_DELAY_MS`.
+- `condition`: a bateria e o espaço que o iPhone passa a informar.
+- `sizes`: o tamanho de alguns apps, por `bundleId`, com `app` e `data` em bytes. O que falta deixa de ser informado.
+- `widgets`: widgets do Claude que a pessoa acrescenta agora, com `size` e `choice`.
 - `faults`: os defeitos a imitar daqui em diante. A lista nova toma o lugar da anterior, e `[]` tira todos. O cabo que um defeito tirou só volta com `connected: true`.
 
 | Defeito | O que imita |

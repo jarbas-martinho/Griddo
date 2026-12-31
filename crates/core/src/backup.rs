@@ -16,6 +16,7 @@ use time::{OffsetDateTime, macros::format_description};
 
 use crate::{
     device::{DeviceId, DeviceInfo},
+    disk::fingerprint_of,
     error::CoreError,
     item::ItemKind,
     raw::RawIconState,
@@ -186,8 +187,7 @@ impl BackupStore {
     ///
     /// Its name is a fingerprint, so that the identifier of the iPhone is not on the disk.
     pub fn folder_of(&self, device: &DeviceId) -> PathBuf {
-        let fingerprint = sha256(format!("griddo:{}", device.as_str()).as_bytes());
-        self.root.join(&fingerprint[..16])
+        self.root.join(fingerprint_of(device))
     }
 
     /// The file with the screens of a copy, in the same format of the original script.

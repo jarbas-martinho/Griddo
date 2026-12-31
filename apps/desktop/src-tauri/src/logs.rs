@@ -14,13 +14,14 @@ use tauri_plugin_log::{
 };
 
 /// The crates of this repository.
-const OURS: [&str; 8] = [
+const OURS: [&str; 9] = [
     "griddo_ai",
     "griddo_app",
     "griddo_contacts",
     "griddo_contacts_icloud",
     "griddo_core",
     "griddo_device",
+    "griddo_media",
     "griddo_service",
     "griddo_simulator",
 ];

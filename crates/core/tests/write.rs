@@ -6,7 +6,7 @@ mod common;
 
 use std::sync::Mutex;
 
-use common::{app, chosen, sample, stack, state, widget};
+use common::{app, chosen, chosen_as, sample, stack, state, widget};
 use griddo_core::{
     backup::BackupStore,
     carry::carry_over,
@@ -154,31 +154,44 @@ async fn going_back_to_the_copy_gives_the_same_screens() {
 }
 
 #[tokio::test]
-async fn a_stack_that_came_down_to_one_widget_since_the_approval_goes_where_it_was_asked_to() {
+async fn a_widget_that_holds_something_else_since_the_approval_takes_the_yes_back() {
     let screens = |widget| {
         let first = vec![widget, app("c", "C")];
         state(vec![vec![], first, vec![app("d", "D")]])
     };
-    let both = stack("W", "medium", &[("a", "one"), ("b", "two")]);
-    let left = widget("W", "b", "two", "medium");
-    let mut day = Day::new();
-    day.iphone = SimulatedIphone::with_screens(screens(both));
-    let snapshot = Snapshot::from_raw(&day.iphone.screens());
-    let id = snapshot.layout().item_ids().next().unwrap().clone();
-    let mut draft = Draft::new(snapshot, GridSpec::default());
-    let picked = vec![Picked::Item { id }];
-    let (screen, index) = (1, 0);
-    let to = Place::Screen { screen, index };
-    draft.apply(&Edit::Move { picked, to }).unwrap();
-    let proposal = Proposal::new(&draft).unwrap();
-    day.iphone.set_screens(screens(left.clone()));
+    let three = [("a", "one"), ("b", "two"), ("c", "three")];
+    let cases = [
+        (
+            stack("W", "medium", &three),
+            stack("W", "medium", &three[..2]),
+        ),
+        (
+            stack("W", "medium", &three[..2]),
+            widget("W", "b", "two", "medium"),
+        ),
+        (
+            chosen_as(widget("W", "a", "one", "medium"), "Water"),
+            chosen_as(widget("W", "a", "one", "medium"), "Trip"),
+        ),
+    ];
+    for (approved, now) in cases {
+        let mut day = Day::new();
+        day.iphone = SimulatedIphone::with_screens(screens(approved));
+        let snapshot = Snapshot::from_raw(&day.iphone.screens());
+        let id = snapshot.layout().item_ids().next().unwrap().clone();
+        let mut draft = Draft::new(snapshot, GridSpec::default());
+        let picked = vec![Picked::Item { id }];
+        let (screen, index) = (1, 0);
+        let to = Place::Screen { screen, index };
+        draft.apply(&Edit::Move { picked, to }).unwrap();
+        let proposal = Proposal::new(&draft).unwrap();
+        day.iphone.set_screens(screens(now));
 
-    let report = day.write(&proposal).await.unwrap();
+        let result = day.write(&proposal).await;
 
-    assert_eq!(is_as_asked(&report), Some(true));
-    let last = vec![left, app("d", "D")];
-    let expected = state(vec![vec![], vec![app("c", "C")], last]);
-    assert_eq!(report.after, expected);
+        assert!(matches!(result, Err(WriteError::IphoneChanged)));
+        assert_eq!(day.iphone.writes(), 0);
+    }
 }
 
 #[tokio::test]

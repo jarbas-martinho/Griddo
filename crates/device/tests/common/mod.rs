@@ -41,6 +41,7 @@ const LOCKDOWN_PORT: u16 = 62078;
 const SPRINGBOARD_PORT: u16 = 50_001;
 const INSTALLATION_PORT: u16 = 50_002;
 const FILES_PORT: u16 = 50_003;
+const DIAGNOSTICS_PORT: u16 = 49_999;
 /// Installed apps come in pieces of this size, as on the real iPhone.
 const BROWSE_PIECE: usize = 10;
 
@@ -106,8 +107,12 @@ pub struct Phone {
     /// What it draws when asked for the wallpaper: the first screen, with the icons and their
     /// names.
     pub first_screen: Option<Vec<u8>>,
+    /// What it tells about its battery, or nothing when it does not.
+    pub battery: Option<Dictionary>,
     /// Its photos, by folder and by name.
     pub photos: BTreeMap<&'static str, BTreeMap<&'static str, Vec<u8>>>,
+    /// The paths of the photos that are links to somewhere else.
+    pub links: Vec<String>,
     /// What it answers instead of listing the photos.
     pub refuses_photos: Option<u64>,
     /// The files that were opened, in order.
@@ -151,7 +156,9 @@ impl Default for Phone {
             apps: sample_apps(),
             icons: BTreeMap::from([("com.example.notes".into(), b"png of notes".to_vec())]),
             first_screen: Some(b"png of the first screen".to_vec()),
+            battery: None,
             photos: BTreeMap::new(),
+            links: Vec::new(),
             refuses_photos: None,
             opened: Vec::new(),
             write_reply: WriteReply::Silence,
@@ -573,13 +580,14 @@ async fn serve_port(mut stream: TcpStream, port: u16, world: Arc<World>) {
                 lockdown(&mut secure, &world, true).await;
             }
         }
-        SPRINGBOARD_PORT | INSTALLATION_PORT | FILES_PORT => {
+        SPRINGBOARD_PORT | INSTALLATION_PORT | FILES_PORT | DIAGNOSTICS_PORT => {
             let Ok(mut secure) = world.acceptor.accept(stream).await else {
                 return;
             };
             match port {
                 SPRINGBOARD_PORT => springboard(&mut secure, &world).await,
                 INSTALLATION_PORT => installation(&mut secure, &world).await,
+                DIAGNOSTICS_PORT => diagnostics(&mut secure, &world).await,
                 _ => files(&mut secure, &world).await,
             }
         }
@@ -645,6 +653,7 @@ async fn lockdown(stream: &mut impl Wire, world: &World, secure: bool) -> bool {
                     "com.apple.springboardservices" => SPRINGBOARD_PORT,
                     "com.apple.mobile.installation_proxy" => INSTALLATION_PORT,
                     "com.apple.afc" => FILES_PORT,
+                    "com.apple.mobile.diagnostics_relay" => DIAGNOSTICS_PORT,
                     other => panic!("the iPhone does not know the service {other}"),
                 };
                 dict([
@@ -791,6 +800,29 @@ fn has_fractions(value: &Value) -> bool {
     }
 }
 
+/// It only knows one question: the others would restart it or turn it off.
+async fn diagnostics(stream: &mut impl Wire, world: &World) {
+    while let Some(request) = read(stream).await {
+        let kind = string(&request, "Request");
+        assert_eq!(kind, "IORegistry");
+        assert_eq!(string(&request, "EntryClass"), "IOPMPowerSource");
+        if !takes(world, &kind).await {
+            return;
+        }
+        let reply = match world.phone().battery.clone() {
+            Some(battery) => {
+                let registry = dict([("IORegistry", Value::Dictionary(battery))]);
+                dict([
+                    ("Status", text("Success")),
+                    ("Diagnostics", Value::Dictionary(registry)),
+                ])
+            }
+            None => dict([("Status", text("UnknownRequest"))]),
+        };
+        write(stream, &Value::Dictionary(reply)).await;
+    }
+}
+
 async fn installation(stream: &mut impl Wire, world: &World) {
     while let Some(request) = read(stream).await {
         let kind = string(&request, "Command");
@@ -894,6 +926,7 @@ async fn files(stream: &mut impl Wire, world: &World) {
             10 => "GetFileInfo",
             13 => "FileOpen",
             15 => "FileRead",
+            17 => "FileSeek",
             20 => "FileClose",
             other => panic!("the operation {other} is not one that only reads"),
         };
@@ -921,7 +954,19 @@ async fn files(stream: &mut impl Wire, world: &World) {
                 }
             }
             "GetFileInfo" => match photo(world, &path(0)) {
-                Some(photo) => names(vec!["st_size", &photo.len().to_string()]),
+                Some(photo) => {
+                    let is_link = world.phone().links.contains(&path(0));
+                    let kind = if is_link { "S_IFLNK" } else { "S_IFREG" };
+                    let size = photo.len().to_string();
+                    names(vec![
+                        "st_size",
+                        &size,
+                        "st_mtime",
+                        "1790000000000000000",
+                        "st_ifmt",
+                        kind,
+                    ])
+                }
                 None => refusal(AFC_NOT_FOUND),
             },
             "FileOpen" => {
@@ -941,6 +986,12 @@ async fn files(stream: &mut impl Wire, world: &World) {
                 let piece = photo[*at..end].to_vec();
                 *at = end;
                 (2, Vec::new(), piece)
+            }
+            "FileSeek" => {
+                let (_, at) = open.as_mut().unwrap();
+                assert_eq!(word(8), 0, "from the start");
+                *at = word(16) as usize;
+                refusal(0)
             }
             _ => {
                 open = None;

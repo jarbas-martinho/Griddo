@@ -5,6 +5,7 @@ import { allItems, END, find, foldersOf, hasFolder, inOrder, itemKey, itemsOf, k
 import { closeToast, complain, say, toast } from './messages';
 import { get, patch, set, type State, texts, type Writing } from './store';
 import { oneByOne } from './turns';
+import { nicknameOf } from './widget-names';
 
 /** What is on the board: the iPhone of now, the draft, or how the draft would be. */
 export const shown = ({ home, board: { view, drag } }: State): ScreensView | null =>
@@ -82,7 +83,7 @@ export async function edit(change: Edit, said: Said = '', { makeRoom = false, mo
 /** The name of something, as the person sees it. */
 export function nameOf(key: string, layout = draft()): string {
   const { type, id } = picked(key);
-  return type === 'item' ? (get().items[id]?.name ?? id) : (foldersOf(layout).find((folder) => folder.id === id)?.name ?? '');
+  return type === 'item' ? (nicknameOf(get(), id) ?? get().items[id]?.name ?? id) : (foldersOf(layout).find((folder) => folder.id === id)?.name ?? '');
 }
 
 const placeName = (place: number | 'dock') => (place === 'dock' ? texts().t('scr.t.indock') : texts().t('scr.t.inscreen', { n: place + 1 }));

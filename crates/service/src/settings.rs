@@ -55,6 +55,8 @@ pub struct Settings {
     pub patience: Patience,
     pub cable: CableSettings,
     pub pictures: PictureSettings,
+    pub photos: PhotoSettings,
+    pub health: HealthSettings,
     pub ai: AiSettings,
     pub contacts: ContactSettings,
 }
@@ -80,6 +82,12 @@ impl Settings {
         limit(&mut self.pictures.longest_side, 640, 4_096);
         limit(&mut self.pictures.most, 1, 20);
         limit(&mut self.pictures.look_seconds, 1, 60);
+        limit(&mut self.photos.piece_kb, 64, 4_096);
+        limit(&mut self.photos.large_video_mb, 1, 100_000);
+        limit(&mut self.photos.preview_mb, 1, 64);
+        limit(&mut self.photos.page, 12, 500);
+        limit(&mut self.health.keep_days, 1, 3_650);
+        limit(&mut self.health.batch, 1, 100);
         limit(&mut self.ai.max_output_tokens, 1_000, 128_000);
         limit(&mut self.ai.timeout_seconds, 10, 3_600);
         limit(&mut self.contacts.timeout_seconds, 5, 600);
@@ -191,6 +199,54 @@ impl Default for PictureSettings {
             most: 10,
             from_iphone: true,
             look_seconds: 2,
+        }
+    }
+}
+
+/// How to look at the photos and how to copy them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct PhotoSettings {
+    /// How much of a file to have in memory at a time.
+    pub piece_kb: u32,
+    /// From how much on a video is a large one.
+    pub large_video_mb: u32,
+    /// The largest photo to open only to show it, when it has no small picture inside.
+    pub preview_mb: u32,
+    /// How many photos to show at a time.
+    pub page: u32,
+}
+
+impl Default for PhotoSettings {
+    fn default() -> Self {
+        Self {
+            piece_kb: 1_024,
+            large_video_mb: 100,
+            preview_mb: 8,
+            page: 60,
+        }
+    }
+}
+
+/// How to measure the iPhone and what to remember of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct HealthSettings {
+    /// Whether the measurements stay on the computer after the app closes.
+    pub keep_history: bool,
+    pub keep_days: u32,
+    /// How many apps to measure at a time.
+    pub batch: u32,
+}
+
+impl Default for HealthSettings {
+    fn default() -> Self {
+        Self {
+            keep_history: false,
+            keep_days: 365,
+            batch: 10,
         }
     }
 }

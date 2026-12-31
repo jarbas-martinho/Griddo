@@ -3,6 +3,8 @@ import type { Failure, ServiceEvent } from './types';
 
 /** The same address as in `crates/service/src/contacts.rs`. */
 const PASSWORD_PAGE = 'https://account.apple.com';
+/** The same address as in `crates/service/src/widgets.rs`. */
+const CLAUDE_PAGE = 'https://claude.ai/new';
 const noFolder = () => Promise.reject(new ServiceError({ code: 'app.onlyInWindow', detail: 'a browser cannot open folders' }));
 
 /**
@@ -37,6 +39,16 @@ export function browserBridge(desk: string): Bridge {
     openPasswordPage() {
       window.open(PASSWORD_PAGE, '_blank', 'noopener,noreferrer');
       return Promise.resolve();
+    },
+    openClaudePage() {
+      window.open(CLAUDE_PAGE, '_blank', 'noopener,noreferrer');
+      return Promise.resolve();
+    },
+    /** A browser cannot pick a folder of the computer, so the server uses one of its own. */
+    async chooseExportFolder() {
+      const response = await fetch(`${address}/export-folder`, { method: 'POST' });
+      if (!response.ok) throw new ServiceError({ code: 'app.unreachable', detail: '' });
+      return (await response.json()) as string;
     },
   };
 }

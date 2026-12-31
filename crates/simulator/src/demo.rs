@@ -1,11 +1,15 @@
 //! The iPhone of the demonstration mode. Its owner, documents and shops are made up.
 
+use std::collections::BTreeMap;
+
 use griddo_core::{
-    device::{AppSource, Condition, DataSizes, DeviceInfo, InstalledApp},
+    device::{AppSource, Condition, DataSizes, DeviceInfo, Diagnostics, InstalledApp},
+    health::{AppSize, History, Measurement},
     raw::RawIconState,
 };
 use plist::{Dictionary, Value};
 use serde::Deserialize;
+use time::{Duration, OffsetDateTime};
 
 const DATA: &str = include_str!("../data/iphone.json");
 const MEGABYTE: u64 = 1_000_000;
@@ -14,9 +18,38 @@ const MEGABYTE: u64 = 1_000_000;
 struct File {
     info: DeviceInfo,
     condition: Condition,
+    diagnostics: Diagnostics,
+    before: Before,
     apps: Vec<App>,
     dock: Vec<Place>,
     screens: Vec<Vec<Place>>,
+}
+
+/// What the iPhone was like on other days.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Before {
+    space: Vec<OldSpace>,
+    /// What changed since the last of those days, by the name of the app.
+    grew: BTreeMap<String, Grew>,
+    /// Names of the apps that were not there.
+    new: Vec<String>,
+    /// Identifiers of the ones that are not here any more.
+    removed: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct OldSpace {
+    days_ago: i64,
+    free_mb: u64,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Grew {
+    app_mb: i64,
+    data_mb: i64,
 }
 
 #[derive(Deserialize)]
@@ -61,9 +94,33 @@ enum Place {
     },
 }
 
+/// The app of Claude, which is among the ones of the demonstration.
+pub(crate) const CLAUDE: &str = "com.anthropic.claude";
+
+/// A widget with a name that no other one has, as long as the `name` is new.
+pub(crate) fn widget(
+    name: &str,
+    owner: &str,
+    kind: &str,
+    size: &str,
+    choice: Option<&str>,
+) -> Value {
+    let choice = choice.map(string);
+    let own = [
+        ("displayIdentifier", identifier(name)),
+        ("gridSize", string(size)),
+    ];
+    let fields = own
+        .into_iter()
+        .chain(widget_of(owner, kind))
+        .chain(custom());
+    dictionary(fields.chain(choice.map(|choice| ("userSelectedElementIdentifier", choice))))
+}
+
 pub(crate) struct Demo {
     pub(crate) info: DeviceInfo,
     pub(crate) condition: Condition,
+    pub(crate) diagnostics: Option<Diagnostics>,
     pub(crate) screens: RawIconState,
     /// Icons of the apps that are on no screen.
     pub(crate) library: Vec<Value>,
@@ -72,6 +129,42 @@ pub(crate) struct Demo {
     pub(crate) data_sizes: DataSizes,
     /// Days since each app was last used. `None` means never.
     pub(crate) last_used: Vec<(String, Option<u32>)>,
+    before: Before,
+}
+
+impl Demo {
+    pub(crate) fn history(&self, now: OffsetDateTime) -> History {
+        let ago = |bytes: Option<u64>, grew: i64| {
+            bytes.map(|bytes| bytes.saturating_add_signed(-grew * MEGABYTE.cast_signed()))
+        };
+        let old = self.apps.iter();
+        let old = old.filter(|app| !self.before.new.contains(&app.name));
+        let mut apps: BTreeMap<String, AppSize> = old
+            .map(|app| {
+                let none = Grew::default();
+                let grew = self.before.grew.get(&app.name).unwrap_or(&none);
+                let data = self.data_sizes.get(&app.bundle_id).copied();
+                let size = AppSize {
+                    app: ago(app.app_bytes, grew.app_mb),
+                    data: ago(data, grew.data_mb),
+                    offloaded: app.offloaded,
+                };
+                (app.bundle_id.clone(), size)
+            })
+            .collect();
+        let removed = self.before.removed.iter();
+        apps.extend(removed.map(|id| (id.clone(), AppSize::default())));
+        let mut history = History::default();
+        for space in &self.before.space {
+            history.add(Measurement {
+                at: now - Duration::days(space.days_ago),
+                total: self.condition.total_bytes,
+                free: Some(space.free_mb * MEGABYTE),
+                apps: apps.clone(),
+            });
+        }
+        history
+    }
 }
 
 #[expect(
@@ -119,6 +212,8 @@ pub(crate) fn load() -> Demo {
             .collect(),
         info: file.info,
         condition: file.condition,
+        diagnostics: Some(file.diagnostics),
+        before: file.before,
     }
 }
 
@@ -168,19 +263,7 @@ impl Place {
                 of,
                 kind,
                 choice,
-            } => {
-                let choice = choice.as_deref().map(string);
-                dictionary(
-                    [
-                        ("displayIdentifier", identifier(kind)),
-                        ("gridSize", string(widget)),
-                    ]
-                    .into_iter()
-                    .chain(widget_of(&id_of(of), kind))
-                    .chain(custom())
-                    .chain(choice.map(|choice| ("userSelectedElementIdentifier", choice))),
-                )
-            }
+            } => self::widget(kind, &id_of(of), kind, widget, choice.as_deref()),
             Self::Stack { stack, of } => {
                 let element = |(owner, kind): &(String, String)| {
                     let own_id = ("uniqueIdentifier", identifier(&format!("{index}/{kind}")));

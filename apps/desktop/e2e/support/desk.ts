@@ -8,13 +8,21 @@ type Asked<K extends Kind> = Extract<ServiceRequest, { type: K }>;
 export type Fault =
   | 'locked' | 'ignoresWrites' | 'dropsBeforeWrite' | 'dropsAfterWrite' | 'comesBackAfterWrite' | 'losesTheAnswer'
   | 'renewsWidgets' | 'movesTheLastItem' | 'putsWidgetsFirst' | 'resetsWidgets' | 'losesAWidget'
-  | 'savesScreenshotsLate' | 'hidesPhotos'
-  | { takesReads: number } | { refusesRemoval: string } | { dropsOnRemoval: string };
+  | 'losesAStackMember' | 'sortsStacks' | 'hidesChoices'
+  | 'savesScreenshotsLate' | 'hidesPhotos' | 'hidesCondition'
+  | { takesReads: number } | { refusesRemoval: string } | { dropsOnRemoval: string }
+  | { dropsAfterMedia: number } | { changesMedia: string } | { refusesMedia: string } | { measuresLate: string };
 
 /** The bad days of a made-up account, as `AccountFault` of crates/simulator has them. */
 export type AccountFault = 'refusesPassword' | { goesAwayAfter: number } | { changesFirst: string } | { refuses: string };
 
-interface Happening { connected?: boolean; readiness?: Readiness; delayMs?: number; faults?: Fault[]; screenshots?: number }
+interface Happening {
+  connected?: boolean; readiness?: Readiness; delayMs?: number; faults?: Fault[]; screenshots?: number;
+  /** Widgets made with Claude that the person adds now. */
+  widgets?: { size: string; choice: string }[];
+  /** Apps that take another size now, in bytes. */
+  sizes?: Record<string, { app?: number; data?: number }>;
+}
 
 /** The screens by name, the dock first. A folder is its name and what is inside. */
 export type Screens = (string | [string, string[]])[][];

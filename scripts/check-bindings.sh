@@ -15,7 +15,7 @@ restore() {
 cp -R "$bindings/." "$before"
 rm -rf "$bindings"
 trap restore ERR
-cargo test --locked -p griddo-core -p griddo-ai -p griddo-contacts -p griddo-service --all-features export_bindings
+cargo test --locked -p griddo-core -p griddo-ai -p griddo-contacts -p griddo-media -p griddo-service --all-features export_bindings
 trap - ERR
 
 if ! diff -ru "$before" "$bindings"; then

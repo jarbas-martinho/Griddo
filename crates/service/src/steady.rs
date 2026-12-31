@@ -7,7 +7,7 @@ use griddo_core::{
     approval::{ApprovedRemoval, ApprovedWrite},
     device::{
         Condition, DataSizes, DeviceError, DeviceGateway, DeviceId, DeviceInfo, DeviceSession,
-        InstalledApp,
+        Diagnostics, InstalledApp, MediaFile,
     },
     grid::GridSpec,
     raw::RawIconState,
@@ -42,6 +42,7 @@ impl Way {
 pub(crate) struct Steady {
     id: DeviceId,
     way: Way,
+    takes_widget_changes: bool,
     now: Mutex<Connection>,
 }
 
@@ -64,8 +65,13 @@ impl Steady {
         way: Way,
         id: DeviceId,
     ) -> Result<Arc<dyn DeviceSession>, DeviceError> {
-        let now = Mutex::new(Connection::open(&way, &id).await?);
-        Ok(Arc::new(Self { id, way, now }))
+        let now = Connection::open(&way, &id).await?;
+        Ok(Arc::new(Self {
+            id,
+            way,
+            takes_widget_changes: now.iphone.takes_widget_changes(),
+            now: Mutex::new(now),
+        }))
     }
 
     async fn now(&self) -> Result<Arc<dyn DeviceSession>, DeviceError> {
@@ -136,6 +142,11 @@ impl DeviceSession for Steady {
         self.now().await?.remove_app(removal).await
     }
 
+    /// Only a gateway in memory has an iPhone that takes them, and that one says so by itself.
+    fn takes_widget_changes(&self) -> bool {
+        self.takes_widget_changes
+    }
+
     async fn icon_png(&self, display_identifier: &str) -> Result<Vec<u8>, DeviceError> {
         self.read(|iphone| async move { iphone.icon_png(display_identifier).await })
             .await
@@ -143,6 +154,11 @@ impl DeviceSession for Steady {
 
     async fn condition(&self) -> Result<Condition, DeviceError> {
         self.read(|iphone| async move { iphone.condition().await })
+            .await
+    }
+
+    async fn diagnostics(&self) -> Result<Option<Diagnostics>, DeviceError> {
+        self.read(|iphone| async move { iphone.diagnostics().await })
             .await
     }
 
@@ -158,6 +174,26 @@ impl DeviceSession for Steady {
 
     async fn screenshot_png(&self, name: &str) -> Result<Option<Vec<u8>>, DeviceError> {
         self.read(|iphone| async move { iphone.screenshot_png(name).await })
+            .await
+    }
+
+    async fn media(&self) -> Result<Vec<String>, DeviceError> {
+        self.read(|iphone| async move { iphone.media().await })
+            .await
+    }
+
+    async fn media_file(&self, path: &str) -> Result<MediaFile, DeviceError> {
+        self.read(|iphone| async move { iphone.media_file(path).await })
+            .await
+    }
+
+    async fn read_media(
+        &self,
+        path: &str,
+        offset: u64,
+        length: u32,
+    ) -> Result<Vec<u8>, DeviceError> {
+        self.read(|iphone| async move { iphone.read_media(path, offset, length).await })
             .await
     }
 }

@@ -34,7 +34,7 @@ Sem o serviço, `devices()` devolve `DeviceError::ServiceUnavailable`. No Window
 - **Uma conexão por serviço.** Ela fica aberta entre pedidos, que esperam a vez. Se o iPhone a fechou, a leitura é refeita uma vez em outra.
 - **Gravação e remoção nunca se repetem sozinhas.** Se a conexão cair no meio, o erro sobe, menos quando a gravação já saiu: aí a falta de resposta não é erro, e `write_icon_state` devolve `Ok`. Nos dois casos quem decide é o núcleo, depois de ler de novo. As duas também nunca acontecem ao mesmo tempo, nem em sessões diferentes do mesmo `UsbGateway`.
 - **Tela bloqueada não recebe gravação.** O crate confere antes e devolve `Locked` sem enviar nada.
-- **Das Fotos, só os prints, e só para ler.** `screenshots()` lista nomes, sem abrir nada. `screenshot_png()` abre um dos PNG de `/DCIM` e recusa qualquer outro caminho e a imagem que não for um print. A leitura não usa o `FileDescriptor` da `idevice`: interrompido por um limite de tempo, ele para o programa ou escreve o nome do arquivo no terminal.
+- **As Fotos, só para ler.** `media()` lista os caminhos em `/DCIM`, `media_file()` dá o tamanho e a data de um deles e `read_media()` lê um pedaço. Os três recusam um caminho fora dali e um atalho. Não há pedido que crie, mude ou apague. Até agora, só o aparelho de mentira e o simulador os testaram. `screenshots()` lista nomes, sem abrir nada. `screenshot_png()` abre um dos PNG de `/DCIM` e recusa qualquer outro caminho e a imagem que não for um print. A leitura não usa o `FileDescriptor` da `idevice`: interrompido por um limite de tempo, ele para o programa ou escreve o nome do arquivo no terminal.
 - **`condition()` não adivinha.** Bateria e armazenamento vêm do lockdown. O que o iPhone não informar volta como `None`, sem erro. Se a conexão cair, o erro sobe. O espaço livre é o que está vazio na hora da leitura.
 - **`apps()` traz só o que a pessoa instalou**, inclusive os apps que o iOS descarregou. O que está nas telas e não vem na lista é do próprio iOS.
 
@@ -96,6 +96,12 @@ Outro espera a pessoa tirar um print e o lê, sem guardá-lo:
 cargo test -p griddo-device --test real_iphone -- --ignored --nocapture new_screenshot
 ```
 
+O que lê a bateria só mostra números, para a pessoa comparar com Ajustes, Bateria:
+
+```text
+cargo test -p griddo-device --test real_iphone -- --ignored --nocapture tells_about_its_battery
+```
+
 Nunca inclua no repositório dados de um aparelho real, como backup, lista de apps ou identificador.
 
 ## Limites conhecidos
@@ -106,4 +112,7 @@ Nunca inclua no repositório dados de um aparelho real, como backup, lista de ap
 - Um verificador de dependências aponta dois avisos, ambos trazidos pela `idevice`: `rsa` 0.9 (RUSTSEC-2023-0071) e `chrono` (sem manutenção). Aqui o `rsa` só cria e assina as chaves do pareamento, no próprio computador, e o ataque do aviso depende de alguém medir à distância o tempo das operações com a chave.
 - O pareamento feito pelo próprio Griddo e a remoção de apps só foram testados com o aparelho de mentira.
 - Telas ocultas, telas que não sejam de 4 por 6 e pilhas pequenas ou grandes ainda não foram vistas em um aparelho real.
-- A conferência depois de gravar avisa quando uma pilha de dois widgets fica com um só, mas não quando uma pilha maior perde um. Nenhuma gravação fez isso até agora.
+- A análise e a exportação das fotos não foram medidas em um aparelho real: nem a velocidade, nem o que o iPhone mostra de uma foto que só está no iCloud.
+- `diagnostics()` não responde em um iPhone real. `probe_battery()` lê ciclos, capacidade e temperatura, mas ninguém comparou esses valores com os Ajustes.
+- Os widgets do Claude ainda não foram vistos em um aparelho real, então não se sabe como a leitura diz o tipo de cada um.
+- O que acontece com a escolha dentro de um widget ao empilhar, separar ou duplicar não foi medido. Por isso `takes_widget_changes()` responde não.

@@ -8,9 +8,10 @@ import { Details, Note, Section } from '../parts/panel';
 import { Typed } from '../parts/typed';
 import type { TextKey } from '../i18n';
 import { ask, openCopiesFolder, type ServiceError } from '../service';
-import type { AiSettings, CableSettings, ContactSettings, Effort, ModelChoice, Protection } from '../service/types';
+import type { AiSettings, CableSettings, ContactSettings, Effort, ModelChoice, PhotoSettings, Protection } from '../service/types';
 import { aiPlace } from '../state/ai';
 import { changeContacts } from '../state/contacts';
+import { rememberHealth } from '../state/health';
 import { complain } from '../state/messages';
 import { changeAi, saveSettings } from '../state/settings';
 import { get, set, useApp, useTexts } from '../state/store';
@@ -247,6 +248,31 @@ function ContactsAdvanced() {
   );
 }
 
+function Photos() {
+  const { t } = useTexts();
+  const photos = useApp(({ settings }) => settings.photos);
+  const change = (key: keyof PhotoSettings) => (value: number) => void saveSettings({ photos: { ...photos, [key]: value } });
+  return (
+    <Section title={t('nav.photos')}>
+      <NumberRow title={t('st.largeVideo')} unit="st.u.mb" value={photos.largeVideoMb} onSave={change('largeVideoMb')} />
+      <NumberRow title={t('st.photoPage')} unit="st.u.photos" value={photos.page} onSave={change('page')} />
+    </Section>
+  );
+}
+
+function Health() {
+  const { t } = useTexts();
+  const health = useApp(({ settings }) => settings.health);
+  return (
+    <Section title={t('nav.health')}>
+      <Row title={t('hl.keep')} sub={t('st.keepHistoryS')}>
+        <Switch label={t('hl.keep')} on={health.keepHistory} onChange={(on) => void rememberHealth(on)} />
+      </Row>
+      <NumberRow title={t('st.keepDays')} sub={t('st.keepDaysS')} unit="st.u.days" value={health.keepDays} onSave={(keepDays) => void saveSettings({ health: { ...health, keepDays } })} />
+    </Section>
+  );
+}
+
 function Copies() {
   const { t } = useTexts();
   const folder = useApp(({ copies }) => copies.view?.folder);
@@ -262,7 +288,7 @@ function Copies() {
 /** What only somebody with a problem, or with an iPhone out of the ordinary, has to change. */
 function Advanced() {
   const { t } = useTexts();
-  const { cable, patience, pictures, ai } = useApp(({ settings }) => settings);
+  const { cable, patience, pictures, photos, health, ai } = useApp(({ settings }) => settings);
   const change = (name: keyof AiSettings) => (value: number) => void changeAi({ [name]: value });
   return (
     <section>
@@ -289,6 +315,11 @@ function Advanced() {
           <NumberRow title={t('st.most')} unit="st.u.prints" value={pictures.most} onSave={(most) => void saveSettings({ pictures: { ...pictures, most } })} />
         </Section>
         <ContactsAdvanced />
+        <Section title={t('st.photoCable')}>
+          <NumberRow title={t('st.photoPiece')} unit="st.u.kb" value={photos.pieceKb} onSave={(pieceKb) => void saveSettings({ photos: { ...photos, pieceKb } })} />
+          <NumberRow title={t('st.photoPreview')} unit="st.u.mb" value={photos.previewMb} onSave={(previewMb) => void saveSettings({ photos: { ...photos, previewMb } })} />
+          <NumberRow title={t('st.healthBatch')} unit="st.u.apps" value={health.batch} onSave={(batch) => void saveSettings({ health: { ...health, batch } })} />
+        </Section>
         <Section title={t('st.answer')}>
           <NumberRow title={t('st.tokens')} unit="st.u.tokens" value={ai.maxOutputTokens} onSave={change('maxOutputTokens')} />
           <NumberRow title={t('st.timeout')} unit="st.u.s" value={ai.timeoutSeconds} onSave={change('timeoutSeconds')} />
@@ -306,7 +337,7 @@ export function SettingsStep() {
       <div className="paper settings">
         <h1 tabIndex={-1}>{t('st.title')}</h1>
         {settingsLost && <Note icon="warning" tone="warn">{t('st.lostS')}</Note>}
-        <General /><Ai /><Suggestions /><Cleanup /><ContactRules /><Copies /><Advanced />
+        <General /><Ai /><Suggestions /><Cleanup /><ContactRules /><Photos /><Health /><Copies /><Advanced />
         <section className="about">
           <Logo />
           <p>

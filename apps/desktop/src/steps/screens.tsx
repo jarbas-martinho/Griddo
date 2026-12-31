@@ -16,6 +16,7 @@ import { saveSettings } from '../state/settings';
 import { patch, set, useApp, useTexts } from '../state/store';
 import { chooseWho, dropSuggestion, keepSuggestion, showWhatIsSent, stopThinking, suggest } from '../state/suggest';
 import { NeedIphone } from './need-iphone';
+import { MakerSheet, MakerStage, WidgetsSection } from './widgets';
 
 type Style = OrganizeOptions['style'];
 
@@ -154,6 +155,7 @@ function Ask() {
         <Button className="wide" icon="squares-four" disabled={missing} onClick={() => void suggest()}>{t('ai.go')}</Button>
         <WhatIsSent />
       </section>
+      <WidgetsSection />
     </Sheet>
   );
 }
@@ -249,6 +251,10 @@ function Ready() {
 /** The screens, for the person to arrange by hand or with a suggestion. */
 export function ScreensStep() {
   const { state, by } = useApp(({ suggestion }) => suggestion);
+  const making = useApp(({ maker }) => maker.view !== 'closed');
+  const planned = useApp(({ maker }) => maker.view === 'lab' && maker.plan !== null);
+  const suggesting = state === 'ready' || (state === 'thinking' && by === 'ai');
+  if (making && !suggesting) return <>{planned ? <MakerStage /> : <main className="stage"><Board /></main>}<MakerSheet /></>;
   return (
     <>
       <main className="stage"><Board /></main>

@@ -48,6 +48,7 @@ pub fn router(options: &Options) -> io::Result<Router> {
         .route("/api/{desk}/events", get(events))
         .route("/api/{desk}/iphones/{number}", post(happen))
         .route("/api/{desk}/contacts", post(happen_to_contacts))
+        .route("/api/{desk}/export-folder", post(choose_export_folder))
         .layer(DefaultBodyLimit::max(LARGEST_REQUEST))
         .with_state(Arc::new(Desks::new(options.delay)?));
     let server = match &options.site {
@@ -119,6 +120,20 @@ async fn events(
     // What does not fit in the queue of a slow browser is lost, as in the window.
     let news = news.filter_map(|event| sse::Event::default().json_data(event.ok()?).ok());
     Sse::new(news.map(Ok)).keep_alive(sse::KeepAlive::default())
+}
+
+/// Stands for the window of the system where the person picks a folder. The page does not say which
+/// one, so that nothing outside of the folder of the desk can be written.
+async fn choose_export_folder(
+    State(desks): State<Arc<Desks>>,
+    Path(desk): Path<String>,
+) -> Response {
+    let desk = desks.at(&desk);
+    if std::fs::create_dir_all(&desk.exports).is_err() {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    desk.service.set_export_folder(desk.exports.clone());
+    Json(desk.exports.display().to_string()).into_response()
 }
 
 async fn happen(

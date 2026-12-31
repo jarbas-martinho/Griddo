@@ -104,7 +104,7 @@ describe('the door', () => {
 
   test('opens the page where the password is made', async () => {
     const open = vi.fn(() => Promise.resolve());
-    connectBridge({ ask: (request) => service.ask(request), listen: () => () => undefined, openKeyPage: open, openCopiesFolder: open, openContactCopiesFolder: open, openPasswordPage: open });
+    connectBridge({ ask: (request) => service.ask(request), listen: () => () => undefined, openKeyPage: open, openCopiesFolder: open, openContactCopiesFolder: open, openPasswordPage: open, openClaudePage: open, chooseExportFolder: () => Promise.resolve(null) });
     await show();
     await press('account.apple.com');
     expect(open).toHaveBeenCalledOnce();

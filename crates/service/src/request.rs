@@ -10,7 +10,10 @@ use griddo_core::{
     device::{Condition, DataSizes, DetectedDevice, DeviceId},
     edit::Edit,
     organize::{OrganizeOptions, Wishes},
+    stack::WidgetChange,
+    widget::WidgetRef,
 };
+use griddo_media::MediaId;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -22,11 +25,14 @@ use crate::{
     contacts::TypedLogin,
     failure::{Failure, ServiceError},
     file::FileContent,
+    health::{HealthHistory, HealthView},
+    photos::{PhotosExported, PhotosView},
     service::Service,
     settings::Settings,
     view::{
-        About, AiPreview, AiSuggestion, AiView, BackupLook, BackupsView, DraftView, Home,
-        PhonePicture, PlanView, ProposalView, Removed, Restored, ScreensView, Written,
+        About, AiPreview, AiSuggestion, AiView, BackupLook, BackupsView, DraftView, FoundWidgets,
+        Home, PhonePicture, PlanView, ProposalView, Removed, Restored, ScreensView, WidgetPlanView,
+        WidgetsView, Written,
     },
 };
 
@@ -93,6 +99,27 @@ requests! {
     Reset => reset -> DraftView;
     GuessWishes => guess_wishes -> Wishes;
     Organize { wishes: Wishes, options: OrganizeOptions } => organize -> DraftView;
+
+    MarkWidgets => mark_widgets -> Home;
+    FindWidgets => find_widgets -> FoundWidgets;
+    NameWidget { widget: WidgetRef, name: String } => name_widget -> WidgetsView;
+    ForgetNickname { name: String } => forget_nickname -> WidgetsView;
+    PlanWidgetChange { change: WidgetChange } => plan_widget_change -> WidgetPlanView;
+    WriteWidgetChange { fingerprint: String } => write_widget_change -> Written;
+    AddDemoWidget { size: String } => add_demo_widget -> ();
+
+    AnalyzePhotos => analyze_photos -> PhotosView;
+    Photos => photos -> Option<PhotosView>;
+    FindRepeated => find_repeated -> PhotosView;
+    PhotoPreview { id: MediaId } => photo_preview -> Option<String>;
+    ExportPhotos { ids: Vec<MediaId>, with_the_rest: bool, keep_list: bool } => export_photos -> PhotosExported;
+    StopPhotos => stop_photos -> ();
+
+    MeasureHealth => measure_health -> HealthView;
+    Health => health -> Option<HealthView>;
+    HealthHistory => health_history -> HealthHistory;
+    ForgetHealth { key: String } => forget_health -> HealthHistory;
+    StopHealth => stop_health -> ();
 
     Propose => propose -> ProposalView;
     Write { fingerprint: String } => write -> Written;

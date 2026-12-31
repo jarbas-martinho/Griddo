@@ -20,11 +20,12 @@ use crate::{
     draft::Draft,
     error::CoreError,
     grid::GridSpec,
-    item::{Item, content_hash},
+    item::{Item, ItemId, content_hash},
     layout::Layout,
     order::as_listed,
     raw::RawIconState,
     snapshot::Snapshot,
+    widget::{self, WidgetCheck},
 };
 
 /// How patient to be while the iPhone shows the new screens, which can take some seconds.
@@ -133,6 +134,8 @@ pub struct WriteReport {
     /// What the iPhone did with the new screens. `None` when it did nothing, which happens without
     /// a word when its screen is locked.
     pub outcome: Option<Outcome>,
+    /// What became of each widget. Empty when the iPhone did nothing.
+    pub widgets: Vec<WidgetCheck>,
     /// The screens right before, where the old ids of the outcome are.
     pub before: Snapshot,
     /// The copy to go back to.
@@ -149,7 +152,8 @@ pub enum WriteError {
     DoesNotFit(Vec<Problem>),
     #[error("this is not the proposal that was approved")]
     NotApproved,
-    /// Apps came or went since the person approved, so nothing was written.
+    /// Apps came or went since the person approved, or a widget holds something else, so nothing was
+    /// written.
     #[error("the iPhone changed since the last read")]
     IphoneChanged,
     /// The last check before sending found a mistake in Griddo itself.
@@ -217,13 +221,24 @@ pub async fn write(
         return Err(error.into());
     }
 
-    let after = read_until_settled(iphone, &asked, &before, patience, progress).await;
+    let is_done = |screens: &RawIconState| {
+        let found = answer(&asked, &before, &Snapshot::from_raw(screens));
+        found.is_some_and(|found| found.is_as_asked())
+    };
+    let after = read_until(iphone, &is_done, patience, progress).await;
     let after = after.map_err(|error| WriteError::Unconfirmed {
         backup: Box::new(backup.clone()),
         error,
     })?;
+    let seen = Snapshot::from_raw(&after);
+    let outcome = answer(&asked, &before, &seen);
+    let widgets = match &outcome {
+        Some(_) => widget::check(&asked, &before, &seen, &proposal.grid),
+        None => Vec::new(),
+    };
     Ok(WriteReport {
-        outcome: answer(&asked, &before, &Snapshot::from_raw(&after)),
+        outcome,
+        widgets,
         before,
         backup,
         after,
@@ -235,6 +250,14 @@ fn on_this_read(proposal: &Proposal, now: &Snapshot) -> Result<Layout, WriteErro
     let matches = new_ids(&proposal.before, proposal.before.layout(), now);
     let counts = [&proposal.before, now].map(|snapshot| snapshot.items().count());
     if counts != [matches.len(); 2] {
+        return Err(WriteError::IphoneChanged);
+    }
+    // What the person saw is not what would be moved.
+    let is_another = |(old, new): (&ItemId, &ItemId)| {
+        let items = proposal.before.item(old).zip(now.item(new));
+        items.is_some_and(|(old, new)| !widget::holds_the_same(old, new))
+    };
+    if matches.iter().any(is_another) {
         return Err(WriteError::IphoneChanged);
     }
     let layout = on_read(&proposal.layout, &matches, now);
@@ -270,10 +293,9 @@ pub(crate) fn may_have_arrived(error: &DeviceError) -> bool {
 
 /// Reads until the iPhone shows what was asked for and stops changing, because the apps of the
 /// App Library may take longer to get their icons.
-async fn read_until_settled(
+pub(crate) async fn read_until(
     iphone: &dyn DeviceSession,
-    asked: &Layout,
-    before: &Snapshot,
+    is_done: &(dyn Fn(&RawIconState) -> bool + Send + Sync),
     patience: Patience,
     progress: &(dyn Fn(WriteStep) + Send + Sync),
 ) -> Result<RawIconState, DeviceError> {
@@ -283,11 +305,7 @@ async fn read_until_settled(
         progress(WriteStep::Checking { read });
         let screens = iphone.read_icon_state().await?;
         let is_settled = last.as_ref() == Some(&screens);
-        let is_done = || {
-            let found = answer(asked, before, &Snapshot::from_raw(&screens));
-            found.is_some_and(|found| found.is_as_asked())
-        };
-        if (is_settled && is_done()) || read >= patience.reads {
+        if (is_settled && is_done(&screens)) || read >= patience.reads {
             return Ok(screens);
         }
         last = Some(screens);

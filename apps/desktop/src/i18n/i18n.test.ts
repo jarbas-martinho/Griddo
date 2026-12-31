@@ -27,7 +27,7 @@ describe('the texts', () => {
 
   test('exist for every failure of the Rust side', () => {
     const codes = read('crates', /src[\\/].*\.rs$/)
-      .flatMap((source) => [...source.matchAll(/=>\s*(?:\{\s*)?"((?:account|ai|backup|contactCopy|contacts|core|device|edit|removal|service|settings|vault|write)\.\w+)"/g)])
+      .flatMap((source) => [...source.matchAll(/=>\s*(?:\{\s*)?"((?:account|ai|backup|contactCopy|contacts|core|device|edit|export|health|photos|removal|service|settings|vault|widget|write)\.\w+)"/g)])
       .map((match) => match[1] ?? '');
     expect(codes.length).toBeGreaterThan(50);
     const ofTheWindow = read('apps/desktop/src-tauri/src', /\.rs$/)

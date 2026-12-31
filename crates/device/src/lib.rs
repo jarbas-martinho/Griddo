@@ -8,12 +8,15 @@
 //! or iTunes on Windows, `usbmuxd` on Linux and the one that comes with macOS.
 
 mod config;
+mod diagnostics;
 mod error;
 mod gateway;
 mod link;
+mod media;
 mod photos;
 mod service;
 mod session;
 
 pub use config::UsbConfig;
+pub use diagnostics::BatteryProbe;
 pub use gateway::UsbGateway;

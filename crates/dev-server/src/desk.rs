@@ -8,7 +8,7 @@ use std::{
     time::Duration,
 };
 
-use griddo_core::device::Readiness;
+use griddo_core::device::{Condition, Readiness};
 use griddo_service::{Computer, MemoryVault, Service};
 use griddo_simulator::{AccountFault, Fault, SimulatedAccount, SimulatedGateway, SimulatedIphone};
 use serde::Deserialize;
@@ -24,6 +24,8 @@ pub(crate) struct Desk {
     pub(crate) service: Service,
     pub(crate) iphones: [Arc<SimulatedIphone>; IPHONES.len()],
     pub(crate) account: SimulatedAccount,
+    /// Where the copies of the photos go, since a browser cannot pick a folder of the computer.
+    pub(crate) exports: PathBuf,
 }
 
 impl Desk {
@@ -35,6 +37,7 @@ impl Desk {
         for iphone in &iphones[1..] {
             iphone.set_connected(false);
         }
+        let exports = folder.join("exports");
         let gateway = Arc::new(SimulatedGateway::new(iphones.clone()));
         let account = SimulatedAccount::demo(delay);
         let service = Service::new(Computer {
@@ -47,6 +50,7 @@ impl Desk {
             service,
             iphones,
             account,
+            exports,
         }
     }
 }
@@ -98,6 +102,26 @@ pub(crate) struct Happening {
     faults: Option<Vec<Fault>>,
     /// How many screenshots the person takes now.
     screenshots: u32,
+    /// Widgets made with Claude that the person adds now.
+    widgets: Vec<AddedWidget>,
+    condition: Option<Condition>,
+    /// Apps that take another size now, by their identifiers.
+    sizes: HashMap<String, Sizes>,
+}
+
+/// In bytes. What is not here is not told any more.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Sizes {
+    app: Option<u64>,
+    data: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AddedWidget {
+    size: String,
+    /// What is chosen in it, which tells it from the others.
+    choice: String,
 }
 
 impl Happening {
@@ -119,6 +143,15 @@ impl Happening {
         }
         for _ in 0..self.screenshots {
             iphone.take_screenshot();
+        }
+        if let Some(condition) = self.condition {
+            iphone.set_condition(condition);
+        }
+        for (bundle_id, sizes) in self.sizes {
+            iphone.set_sizes(&bundle_id, sizes.app, sizes.data);
+        }
+        for widget in self.widgets {
+            iphone.add_claude_widget(&widget.size, &widget.choice);
         }
     }
 }

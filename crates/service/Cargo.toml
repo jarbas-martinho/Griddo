@@ -9,7 +9,7 @@ repository.workspace = true
 
 [features]
 # Generates the TypeScript types used by the interface.
-ts = ["dep:ts-rs", "griddo-ai/ts", "griddo-contacts/ts", "griddo-core/ts"]
+ts = ["dep:ts-rs", "griddo-ai/ts", "griddo-contacts/ts", "griddo-core/ts", "griddo-media/ts"]
 
 [dependencies]
 async-trait.workspace = true
@@ -19,6 +19,7 @@ griddo-contacts.workspace = true
 griddo-contacts-icloud.workspace = true
 griddo-core.workspace = true
 griddo-device.workspace = true
+griddo-media.workspace = true
 griddo-simulator.workspace = true
 keyring = "4.2"
 serde.workspace = true

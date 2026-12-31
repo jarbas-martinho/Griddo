@@ -1,0 +1,7 @@
+{
+  "claude": {
+    "bundleIds": ["com.anthropic.claude"],
+    "custom": [],
+    "shortcut": []
+  }
+}

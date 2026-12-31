@@ -21,7 +21,8 @@ Pelo serviço, o Griddo usa estas partes do iPhone:
 | `lockdown` | Nome, modelo, versão, bateria, armazenamento, tela bloqueada e confiança |
 | `springboardservices` | Ler e gravar as telas, ler os ícones e o retrato da primeira tela |
 | `installation_proxy` | Listar os apps, medir os dados deles e remover um app |
-| `afc` | Listar as Fotos e ler os prints novos, sem gravar nada |
+| `afc` | Listar as Fotos, ler os prints novos e ler as mídias que a pessoa mandar analisar ou exportar, sem gravar nada |
+| `diagnostics_relay` | Só no teste que a pessoa roda à mão: ler os dados da bateria. O programa ainda não o usa |
 
 O registro de confiança é do serviço USB do sistema. No Windows e no macOS, esse serviço é o da Apple, e o app dela usa o mesmo registro. Por isso um computador em que o iPhone já confia não pergunta de novo.
 
@@ -192,6 +193,12 @@ Se nenhum responde, a chave ou a senha vale até o programa fechar.
 ## GitHub
 
 O GitHub Actions confere o código e monta os instaladores. O Dependabot propõe versões novas das bibliotecas uma vez por semana. O programa instalado não fala com o GitHub. As rotinas estão em [DEPLOYMENT.md](DEPLOYMENT.md#conferência-automática).
+
+## Claude, na página dele
+
+"Criar com Claude" monta um texto, e a pessoa o copia e cola em uma conversa. O botão abre `https://claude.ai/new`, sem nada no endereço. O Claude não oferece um endereço que abra uma conversa comum com o texto pronto, nem um jeito de outro programa criar o widget. Por isso o Griddo não entra na conta da pessoa, não vê a conversa e não promete que o widget foi criado: ele só o encontra depois que ela o põe na tela do iPhone.
+
+A tela cita o que a Anthropic pede: plano Pro, Max ou Ultra, iOS 26.4 ou mais novo, o app do Claude atualizado e uma conversa que não seja anônima. O recurso está em teste e pode mudar. A página de ajuda é [support.claude.com/en/articles/18999074](https://support.claude.com/en/articles/18999074).
 
 ## Cloudflare
 

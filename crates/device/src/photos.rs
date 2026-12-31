@@ -11,7 +11,7 @@ use idevice::{
 };
 
 /// Where the iPhone keeps photos, in folders such as `100APPLE`.
-const PHOTOS: &str = "/DCIM";
+pub(crate) const PHOTOS: &str = "/DCIM";
 
 /// How much of a file to ask for at a time.
 const PIECE: usize = 1024 * 1024;
@@ -99,6 +99,6 @@ fn is_screenshot(file: &str) -> bool {
 }
 
 /// Neither hidden nor a way to somewhere else.
-fn is_plain(name: &str) -> bool {
+pub(crate) fn is_plain(name: &str) -> bool {
     !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\0'])
 }

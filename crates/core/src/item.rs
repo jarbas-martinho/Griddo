@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 const VOLATILE_KEYS: &[&str] = &["iconModDate"];
 
 /// The field where a widget tells what the person chose in it.
-const CHOICE_KEY: &str = "userSelectedElementIdentifier";
+pub(crate) const CHOICE_KEY: &str = "userSelectedElementIdentifier";
 
 /// Name of one item inside one read of the home screen.
 ///
@@ -338,7 +338,7 @@ fn widgets_of(fields: &Dictionary) -> Vec<Dictionary> {
     }
 }
 
-fn owner_of(widget: &Dictionary) -> Option<&str> {
+pub(crate) fn owner_of(widget: &Dictionary) -> Option<&str> {
     text(widget, "containerBundleIdentifier").or_else(|| text(widget, "bundleIdentifier"))
 }
 
@@ -352,7 +352,7 @@ fn owners_of(widgets: &[Dictionary]) -> Vec<String> {
     owners
 }
 
-fn widget_signature(widget: &Dictionary) -> String {
+pub(crate) fn widget_signature(widget: &Dictionary) -> String {
     format!(
         "{}/{}",
         owner_of(widget).unwrap_or_default(),

@@ -317,6 +317,63 @@ async fn a_screenshot_that_takes_too_long_leaves_the_next_one_alone() {
     assert_eq!(next, Ok(Some(png(b"1"))));
 }
 
+// ---------------------------------------------------------------- the photos
+
+#[tokio::test]
+async fn lists_every_photo_and_reads_any_part_of_one() {
+    let video: Vec<u8> = (0..2_600_000_u32).map(|byte| (byte % 251) as u8).collect();
+    let photos = [
+        ("._IMG_0001.HEIC", vec![1]),
+        ("IMG_0001.HEIC", vec![1, 2, 3]),
+        ("IMG_0002.MOV", video.clone()),
+    ];
+    let usb = with_photos(photos.into()).await;
+    usb.phone()
+        .photos
+        .insert(".MISC", [("Info.plist", vec![1])].into());
+    let session = session(&usb).await;
+
+    let paths = session.media().await.unwrap();
+    let file = session.media_file(&paths[1]).await.unwrap();
+    let start = session.read_media(&paths[1], 0, 2_100_000).await.unwrap();
+    let end = session
+        .read_media(&paths[1], 2_100_000, 2_100_000)
+        .await
+        .unwrap();
+
+    assert_eq!(paths, ["100APPLE/IMG_0001.HEIC", "100APPLE/IMG_0002.MOV"]);
+    assert_eq!(file.size, 2_600_000);
+    assert_eq!(file.modified, Some(1_790_000_000_000_000_000));
+    assert!([start, end].concat() == video);
+    assert_eq!(usb.count("FileOpen"), usb.count("FileClose"));
+}
+
+#[tokio::test]
+async fn refuses_a_way_out_of_the_photos_and_a_link() {
+    let usb = with_photos([("IMG_0001.HEIC", vec![1])].into()).await;
+    usb.phone()
+        .links
+        .push("/DCIM/100APPLE/IMG_0001.HEIC".into());
+    let session = session(&usb).await;
+
+    for path in [
+        "../IMG_0001.HEIC",
+        "100APPLE/../a.b",
+        "/etc/a.b",
+        "a",
+        "",
+        ".MISC/a.b",
+    ] {
+        let read = session.read_media(path, 0, 1).await;
+        let about = session.media_file(path).await;
+        assert_eq!(read.unwrap_err().code(), "device.refused", "{path}");
+        assert_eq!(about.unwrap_err().code(), "device.refused", "{path}");
+    }
+    let link = session.media_file("100APPLE/IMG_0001.HEIC").await;
+    assert_eq!(link.unwrap_err().code(), "device.refused");
+    assert_eq!(usb.phone().opened, [""; 0]);
+}
+
 // ---------------------------------------------------------------- the connection
 
 #[tokio::test]

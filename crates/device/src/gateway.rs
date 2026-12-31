@@ -22,6 +22,10 @@ impl UsbGateway {
             changing: Arc::default(),
         }
     }
+
+    pub(crate) fn config(&self) -> &UsbConfig {
+        &self.config
+    }
 }
 
 #[async_trait]

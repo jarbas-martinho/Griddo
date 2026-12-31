@@ -20,6 +20,8 @@ export const SETTINGS: Settings = {
   patience: { reads: 20, waitMs: 500 },
   cable: { address: '', detectionSeconds: 5, requestSeconds: 30, pairingSeconds: 60, appsSeconds: 60, removalSeconds: 120, writeReplySeconds: 5 },
   pictures: { longestSide: 1600, most: 10, fromIphone: true, lookSeconds: 2 },
+  photos: { pieceKb: 1024, largeVideoMb: 100, previewMb: 8, page: 60 },
+  health: { keepHistory: false, keepDays: 365, batch: 10 },
   contacts: { region: 'BR', areaCode: '', address: '', timeoutSeconds: 30, batch: 50, reads: 5, waitMs: 1000 },
   ai: { provider: 'one', models: {}, modelsForPeople: {}, addresses: {}, effort: 'medium', maxOutputTokens: 16000, timeoutSeconds: 300 },
 };
@@ -71,12 +73,13 @@ export function homeOf(change: Partial<Home> = {}, layout = layoutOf(['phone'], 
   return {
     device: { id: 'A', connection: 'usb', name: 'iPhone A', productType: 'iPhone17,1', iosVersion: '27.3' },
     grid: ABOUT.grid,
-    items: ids.map(app), library: [], now: viewOf(layout), draft: draftOf(layout), copy: COPY, aftermath: null, ...change,
+    items: ids.map(app), library: [], now: viewOf(layout), draft: draftOf(layout), copy: COPY, aftermath: null,
+    widgets: { widgets: [], doubts: [], canChange: false }, ...change,
   };
 }
 
 /** What an iPhone did by itself with new screens: nothing, unless a test says so. */
-export const aftermathOf = (change: Partial<Aftermath> = {}): Aftermath => ({ missing: [], unexpected: [], cameBack: [], adjusted: [], reset: [], ...change });
+export const aftermathOf = (change: Partial<Aftermath> = {}): Aftermath => ({ missing: [], unexpected: [], cameBack: [], adjusted: [], reset: [], widgets: [], ...change });
 
 /** What is asked for behind the scenes whenever an iPhone opens. */
 const QUIET: Answers = {
@@ -150,6 +153,17 @@ export class FakeService implements Bridge {
 
   openPasswordPage() {
     return Promise.resolve();
+  }
+
+  openClaudePage() {
+    return Promise.resolve();
+  }
+
+  /** The folder that the person picks, or `null` for one who gives up. */
+  folder: string | null = '/photos';
+
+  chooseExportFolder() {
+    return Promise.resolve(this.folder);
   }
 }
 

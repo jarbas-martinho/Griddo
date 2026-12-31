@@ -4,8 +4,26 @@ As versões seguem o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Próxima versão]
 
+### O que ela faz
+
+- **Widgets do Claude.** Em "Telas", "Criar com Claude" monta o texto do pedido, com modelos prontos, e a pessoa o cola na conversa dela. Depois que ela põe o widget no iPhone, o Griddo o encontra e o destaca, sem perder o que já estava no desenho.
+- **Widgets um por um.** Uma lista mostra todos, com os que estão em pilhas, e cada um pode ter um apelido, que fica só no computador. Depois de gravar, o Griddo diz o que aconteceu com cada um, e o que ele não consegue confirmar aparece assim.
+- **Fotos.** Uma seção nova lê as fotos e os vídeos quando a pessoa pede: filtros, arquivos idênticos, vídeos grandes, prints e prévias. Os originais escolhidos vão para uma pasta, e cada cópia é lida de volta e comparada. Nada é apagado nem gravado no iPhone.
+- **Saúde.** Outra seção mostra bateria, espaço e quanto cada app ocupa, e compara com a última vez. O histórico no computador começa desligado, e a pessoa pode apagá-lo.
+- **Ajustes novos** para as fotos e para a saúde.
+- **Pilha que perde um widget.** A conferência depois de gravar agora avisa também quando uma pilha de três ou mais perde um.
+- **Widget que mudou depois do sim.** Se um widget passa a mostrar outra coisa depois que a pessoa aprovou, a gravação para e pede outra revisão.
+
+### O que ainda não foi provado
+
+- Os widgets do Claude, as fotos e a saúde só foram testados com o iPhone simulado. O [planejamento](ROADMAP.md#widgets-fotos-e-saúde-o-que-falta-conferir) diz o que conferir em um de verdade.
+- Empilhar, reordenar, separar e duplicar widgets só funciona no iPhone inventado.
+- Ciclos, temperatura e capacidade da bateria aparecem como não validados em um iPhone real.
+
 ### Para quem desenvolve
 
+- **Partes novas:** `crates/media`, para as fotos, e em `crates/core` os arquivos `widget.rs`, `nickname.rs`, `stack.rs` e `health.rs`.
+- O teste da gravação que aceitava uma pilha menor depois do sim deu lugar a um que exige a recusa.
 - **Um site para apresentar o Griddo**, em `site`, em português e inglês, com uma demonstração que se arrasta, o vídeo, a parte de contatos e os instaladores de cada sistema. Fica no Cloudflare. Os textos, os endereços e a versão dos instaladores ficam em arquivos próprios.
 
 ## [0.2.0] - 2026-12-26

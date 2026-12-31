@@ -66,3 +66,21 @@ export async function openPasswordPage(): Promise<void> {
     throw asServiceError(problem);
   }
 }
+
+/** Opens the page where the person starts a chat with Claude. */
+export async function openClaudePage(): Promise<void> {
+  try {
+    await connected().openClaudePage();
+  } catch (problem) {
+    throw asServiceError(problem);
+  }
+}
+
+/** Lets the person pick the folder that gets the copies of the photos. */
+export async function chooseExportFolder(): Promise<string | null> {
+  try {
+    return await connected().chooseExportFolder();
+  } catch (problem) {
+    throw asServiceError(problem);
+  }
+}

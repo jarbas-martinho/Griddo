@@ -3,14 +3,19 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { preferredLanguage, translator, type Translator } from '../i18n';
 import type { ServiceError } from '../service';
 import type {
-  About, AiPreview, AiView, BackupLook, BackupsView, ChangeStep, CleanupApp, CompanyQuestion, Condition, ContactCopies, ContactFields, ContactsDoor, ContactsPlan,
-  ContactsStep, ContactsView, ContactsWritten, DetectedDevice, Home, ItemView, Layout, PlanView, ProposalView, RepeatedView, LastUse, ModelChoice, RemovalStep, Removed, ScreensView, Settings, UsageReading, UsedApp, Wishes, Written, WriteStep,
+  About, AiPreview, AiView, BackupLook, BackupsView, ChangeStep, CleanupApp, CompanyQuestion, Condition, ContactCopies, ContactFields, ContactsDoor,
+  ContactsPlan, ContactsStep, ContactsView, ContactsWritten, DetectedDevice, FoundWidgets, HealthHistory, HealthView, Home, ItemView, Language,
+  LastUse, Layout, MediaFormat, MediaId, MediaKind, ModelChoice, PhotosExported, PhotosStep, PhotosView, PlanView, ProposalView, RemovalStep, Removed,
+  RepeatedView, ScreensView, Settings, UsageReading, UsedApp, WidgetPlanView, Wishes, WriteStep, Written,
 } from '../service/types';
+import type { WidgetModelId } from '../widgets/models';
 
 export const STEPS = ['connect', 'copy', 'usage', 'clean', 'screens', 'write'] as const;
+/** These read the iPhone through the cable, whenever the person wants. */
+export const LOOKS = ['photos', 'health'] as const;
 export const EXTRA = ['copies', 'settings', 'help'] as const;
 /** The contacts do not go through the cable, so they are not a step of it. */
-export type StepId = (typeof STEPS)[number] | 'contacts' | (typeof EXTRA)[number];
+export type StepId = (typeof STEPS)[number] | 'contacts' | (typeof LOOKS)[number] | (typeof EXTRA)[number];
 
 /** How far the computer got with the iPhone on the cable. */
 export type Link =
@@ -223,6 +228,79 @@ export interface Contacts {
   copy: string | null;
 }
 
+/** What the person says about the widget that they want. */
+export interface WidgetAnswers {
+  goal: string;
+  size: string;
+  language: Language;
+  look: WidgetLook;
+  sample: string;
+  action: string;
+  /** What fills the blanks of the model, such as the name of the event. */
+  blanks: Record<string, string>;
+}
+export const WIDGET_LOOKS = ['auto', 'light', 'dark', 'contrast'] as const;
+export type WidgetLook = (typeof WIDGET_LOOKS)[number];
+
+/** The way from an idea to a widget made with Claude in its place. */
+export interface Maker {
+  /** `list` has the widgets of now, and `lab` what only the made-up iPhone takes. */
+  view: 'closed' | 'models' | 'form' | 'claude' | 'add' | 'found' | 'list' | 'lab';
+  model: WidgetModelId;
+  answers: WidgetAnswers;
+  /** The request in the words of the person, once they changed it by hand. */
+  written: string | null;
+  copied: boolean;
+  /** Whether the screens from before the new widget are known. */
+  marked: boolean;
+  busy: boolean;
+  found: Omit<FoundWidgets, 'home'> | null;
+  problem: ServiceError | null;
+  /** What a change inside the widgets would give, waiting for a yes. */
+  plan: WidgetPlanView | null;
+  result: Written | null;
+}
+
+export type PhotoTab = 'all' | 'repeated' | 'videos' | 'screenshots';
+export interface PhotoFilter {
+  kind: MediaKind | 'all';
+  format: MediaFormat | 'all';
+  /** From when and until when, such as `2026-10-05`, or nothing. */
+  from: string;
+  to: string;
+  /** The smallest one to show, in megabytes. */
+  least: number;
+}
+
+export interface Photos {
+  view: PhotosView | null;
+  /** What is being done with them. */
+  doing: 'analyzing' | 'comparing' | 'exporting' | null;
+  step: PhotosStep | null;
+  stopping: boolean;
+  problem: ServiceError | null;
+  tab: PhotoTab;
+  filter: PhotoFilter;
+  /** How many pages show. */
+  pages: number;
+  picked: ReadonlySet<MediaId>;
+  /** Small pictures, only while the app is open. `null` when there is none. */
+  previews: Record<MediaId, string | null>;
+  /** Whether what makes one thing with a photo goes along with it. */
+  withTheRest: boolean;
+  /** Whether a list of what was copied may stay in the folder. */
+  keepList: boolean;
+  result: PhotosExported | null;
+}
+
+export interface Health {
+  view: HealthView | null;
+  history: HealthHistory | null;
+  measuring: boolean;
+  stopping: boolean;
+  problem: ServiceError | null;
+}
+
 export interface Toast {
   id: number;
   text: string;
@@ -251,6 +329,8 @@ export interface OneIphone {
   suggestion: Suggestion;
   writing: Writing;
   copies: Copies;
+  photos: Photos;
+  health: Health;
 }
 
 export interface State extends OneIphone {
@@ -264,6 +344,7 @@ export interface State extends OneIphone {
   step: StepId;
   link: Link;
   contacts: Contacts;
+  maker: Maker;
   dialog: DialogId | null;
   toast: Toast | null;
   /** Read aloud by screen readers. */
@@ -280,6 +361,14 @@ export const SUGGESTION: Suggestion = { by: 'rules', words: '', state: 'idle', p
 export const WRITING: Writing = { job: 'apply', undoable: false, replaces: false, state: 'review', proposal: null, step: null, problem: null, result: null, arrived: null, before: null, list: false, grouped: false, written: false };
 const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null, saving: false };
 
+export const PHOTO_FILTER: PhotoFilter = { kind: 'all', format: 'all', from: '', to: '', least: 0 };
+export const PHOTOS: Photos = { view: null, doing: null, step: null, stopping: false, problem: null, tab: 'all', filter: PHOTO_FILTER, pages: 1, picked: new Set(), previews: {}, withTheRest: true, keepList: false, result: null };
+export const HEALTH: Health = { view: null, history: null, measuring: false, stopping: false, problem: null };
+export const MAKER: Maker = {
+  view: 'closed', model: 'morning', answers: { goal: '', size: 'medium', language: 'pt-BR', look: 'auto', sample: '', action: '', blanks: {} }, written: null, copied: false,
+  marked: false, busy: false, found: null, problem: null, plan: null, result: null,
+};
+
 export const CONTACTS: Contacts = {
   view: 'door', door: null, email: '', reading: false, step: null, problem: null, open: null, lost: [], tab: 'tips', filter: 'all', who: 'all', find: '', unfolded: [], chosen: [],
   ai: 'idle', question: null, editing: null, back: null, compared: null, planning: false, asked: null, job: null, running: false, change: null, stopping: false, written: null,
@@ -288,7 +377,7 @@ export const CONTACTS: Contacts = {
 
 export const noIphone = (ai: AiView): OneIphone => ({
   home: null, items: {}, condition: null, apps: null, measuring: false, wishes: { dock: [], daily: [], work: [] }, work: '', fullBackup: false,
-  board: BOARD, usage: USAGE, clean: CLEAN, suggestion: { ...SUGGESTION, by: ai.ready ? 'ai' : 'rules' }, writing: WRITING, copies: COPIES,
+  board: BOARD, usage: USAGE, clean: CLEAN, suggestion: { ...SUGGESTION, by: ai.ready ? 'ai' : 'rules' }, writing: WRITING, copies: COPIES, photos: PHOTOS, health: HEALTH,
 });
 
 let store: StoreApi<State> | undefined;
@@ -296,7 +385,7 @@ let store: StoreApi<State> | undefined;
 /** Starts the state. It happens once, or once for each test. */
 export function open(boot: Boot): void {
   store = createStore<State>(() => ({
-    ...boot, ...noIphone(boot.ai), models: null, passing: [], step: 'connect', link: { type: 'searching', problem: null }, contacts: CONTACTS, dialog: null, toast: null, spoken: '',
+    ...boot, ...noIphone(boot.ai), models: null, passing: [], step: 'connect', link: { type: 'searching', problem: null }, contacts: CONTACTS, maker: MAKER, dialog: null, toast: null, spoken: '',
   }));
 }
 
@@ -308,7 +397,7 @@ function opened(): StoreApi<State> {
 export const get = (): State => opened().getState();
 export const set = (change: Partial<State> | ((state: State) => Partial<State>)): void => opened().setState(change);
 
-type Part = 'board' | 'usage' | 'clean' | 'suggestion' | 'writing' | 'copies' | 'wishes' | 'contacts';
+type Part = 'board' | 'usage' | 'clean' | 'suggestion' | 'writing' | 'copies' | 'wishes' | 'contacts' | 'maker' | 'photos' | 'health';
 
 /** Changes some fields of one part of the state. */
 export function patch<P extends Part>(part: P, change: Partial<State[P]> | ((value: State[P]) => Partial<State[P]>)): void {

@@ -1,0 +1,32 @@
+[package]
+name = "griddo-media"
+description = "Looks at the photos and videos of an iPhone for Griddo, and copies the chosen ones to the computer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Generates the TypeScript types used by the interface.
+ts = ["dep:ts-rs", "griddo-core/ts"]
+
+[dependencies]
+griddo-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+ts-rs = { workspace = true, optional = true }
+
+[dev-dependencies]
+griddo-simulator.workspace = true
+plist.workspace = true
+pretty_assertions.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+
+[lints]
+workspace = true

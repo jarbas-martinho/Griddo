@@ -23,7 +23,7 @@ O `.exe` instala só para a conta atual. O programa para Linux é montado no Ubu
 **O que já foi testado:**
 
 - Com um iPhone real, no iOS 27.3 e no Windows 11: encontrar, ler, gravar e restaurar as telas. Uma pessoa também usou a janela instalada, que mostrou sozinha os prints novos.
-- Só no iPhone simulado: a remoção de apps e o primeiro "Confiar neste computador?".
+- Só no iPhone simulado: a remoção de apps, o primeiro "Confiar neste computador?", os widgets do Claude, as fotos e a saúde. O que falta conferir está no [roteiro do planejamento](ROADMAP.md#widgets-fotos-e-saúde-o-que-falta-conferir).
 - A janela, com o iPhone simulado: o caminho inteiro, do conectar ao restaurar, no Windows, no macOS e no Linux, sem uma pessoa ao teclado. No Linux, também em um Ubuntu 26.04 de uso real, com o programa tirado do `.deb` e em uma tela virtual X11. O Wayland ainda não foi testado.
 - O programa instalado, sem iPhone: abre no Windows Server 2025, no Ubuntu 22.04 e no macOS 26, em computadores do GitHub. O instalador para Intel foi aberto em um Mac com Apple Silicon, pela Rosetta.
 
@@ -51,7 +51,7 @@ Antes de abrir, compare o arquivo com a linha dele em `SHA256SUMS.txt`, que vem 
 
 No Linux, `XDG_DATA_HOME` muda o começo dos dois caminhos. No Windows e no Linux, o componente que desenha a janela também guarda arquivos na pasta de dados.
 
-A pasta de dados guarda os ajustes (`settings.json`) e as cópias das telas (`backups/`) e dos contatos (`contacts/`). O conteúdo de cada arquivo está em [DATA_DICTIONARY.md](DATA_DICTIONARY.md#onde-cada-coisa-fica).
+A pasta de dados guarda os ajustes (`settings.json`) as cópias das telas (`backups/`) e dos contatos (`contacts/`), os apelidos dos widgets (`widgets/`) e, se a pessoa ligar, o histórico da saúde (`health/`). O conteúdo de cada arquivo está em [DATA_DICTIONARY.md](DATA_DICTIONARY.md#onde-cada-coisa-fica).
 
 **Ao desinstalar no Windows**, o desinstalador do `.exe` oferece "Remover dados do programa". Essa opção apaga a pasta de dados, com todas as cópias das telas e dos contatos. Para guardar as cópias, deixe a opção desmarcada ou copie `backups` e `contacts` antes. As chaves de IA, a senha dos contatos e o registro de confiança não são apagados: veja [como apagar tudo](SECURITY.md#os-direitos-da-pessoa).
 

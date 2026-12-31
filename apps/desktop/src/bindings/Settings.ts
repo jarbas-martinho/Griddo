@@ -3,10 +3,12 @@ import type { AiSettings } from "./AiSettings";
 import type { CableSettings } from "./CableSettings";
 import type { CleanupPolicy } from "./CleanupPolicy";
 import type { ContactSettings } from "./ContactSettings";
+import type { HealthSettings } from "./HealthSettings";
 import type { Language } from "./Language";
 import type { OrganizeOptions } from "./OrganizeOptions";
 import type { OwnProtections } from "./OwnProtections";
 import type { Patience } from "./Patience";
+import type { PhotoSettings } from "./PhotoSettings";
 import type { PictureSettings } from "./PictureSettings";
 import type { Theme } from "./Theme";
 
@@ -21,4 +23,4 @@ language: Language | null, theme: Theme,
 /**
  * Whether to change the screens without movement, even when the system does not ask for it.
  */
-reduceMotion: boolean, organize: OrganizeOptions, cleanup: CleanupPolicy, protections: OwnProtections, patience: Patience, cable: CableSettings, pictures: PictureSettings, ai: AiSettings, contacts: ContactSettings, };
+reduceMotion: boolean, organize: OrganizeOptions, cleanup: CleanupPolicy, protections: OwnProtections, patience: Patience, cable: CableSettings, pictures: PictureSettings, photos: PhotoSettings, health: HealthSettings, ai: AiSettings, contacts: ContactSettings, };

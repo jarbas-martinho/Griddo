@@ -1,5 +1,7 @@
 //! What an iPhone does to its own screens.
 
+use std::collections::BTreeSet;
+
 use griddo_core::{draft::Draft, grid::GridSpec, order, raw::RawIconState, snapshot::Snapshot};
 use plist::{Dictionary, Value};
 
@@ -117,6 +119,76 @@ pub(crate) fn with_reset_widgets(screens: &RawIconState) -> RawIconState {
         }
         lists
     })
+}
+
+/// Drops the later one of two widgets with the same choice, even with one of them in a stack.
+/// Measured on a real iPhone.
+pub(crate) fn without_repeated_choices(screens: &RawIconState) -> RawIconState {
+    let mut seen = BTreeSet::new();
+    let mut is_new = |fields: &Dictionary, key| {
+        let choice = text(fields, key);
+        choice.is_none_or(|choice| seen.insert(choice.to_owned()))
+    };
+    rebuilt(screens, |mut lists| {
+        for list in &mut lists {
+            list.retain_mut(|value| {
+                let Some(fields) = value.as_dictionary_mut() else {
+                    return true;
+                };
+                if let Some(elements) = fields.get_mut("elements").and_then(Value::as_array_mut) {
+                    elements.retain(|element| {
+                        let fields = element.as_dictionary();
+                        fields.is_none_or(|fields| is_new(fields, "uniqueIdentifier"))
+                    });
+                    return !elements.is_empty();
+                }
+                !is_widget(fields) || is_new(fields, "userSelectedElementIdentifier")
+            });
+        }
+        lists
+    })
+}
+
+/// Drops the last member of the first stack.
+pub(crate) fn without_a_stack_member(screens: &RawIconState) -> RawIconState {
+    let screens = rebuilt(screens, |mut lists| {
+        if let Some(elements) = stacks(&mut lists).next() {
+            elements.pop();
+        }
+        lists
+    });
+    without_stacks_of_one(&screens)
+}
+
+pub(crate) fn with_stacks_turned_around(screens: &RawIconState) -> RawIconState {
+    rebuilt(screens, |mut lists| {
+        stacks(&mut lists).for_each(|elements| elements.reverse());
+        lists
+    })
+}
+
+/// The same screens without what was chosen in each widget, alone or in a stack.
+pub(crate) fn without_choices(screens: &RawIconState) -> RawIconState {
+    rebuilt(screens, |mut lists| {
+        for element in stacks(&mut lists).flatten() {
+            if let Some(fields) = element.as_dictionary_mut() {
+                fields.remove("uniqueIdentifier");
+            }
+        }
+        for value in lists.iter_mut().flatten() {
+            if let Some(fields) = value.as_dictionary_mut() {
+                fields.remove("userSelectedElementIdentifier");
+            }
+        }
+        lists
+    })
+}
+
+fn stacks(lists: &mut [Vec<Value>]) -> impl Iterator<Item = &mut Vec<Value>> {
+    let values = lists.iter_mut().flatten();
+    let fields = values.filter_map(Value::as_dictionary_mut);
+    let elements = fields.filter_map(|fields| fields.get_mut("elements")?.as_array_mut());
+    elements.filter(|elements| elements.len() > 1)
 }
 
 /// Takes the first widget, or stack, off the screens.

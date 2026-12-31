@@ -9,10 +9,12 @@ O Griddo organiza as telas de um iPhone pelo cabo USB e os contatos pela conta d
 - A cópia das telas, ou dos contatos, vem antes de gravar e de remover. Sem ela, nada segue. Nenhuma cópia é apagada ou sobrescrita.
 - As proteções da limpeza (`crates/core/data/protected.json`) não têm como ser desligadas. Um app protegido só sai se a pessoa o escolher depois do aviso.
 - A IA só sugere. A resposta dela passa por `repair()`, ou vira um palpite desmarcado nos contatos, e pela revisão da pessoa. Uma pergunta sobre contatos leva só nome, sobrenome e cargo, e nunca vai a um modelo de `keepers`.
+- As fotos do iPhone só se leem. Não existe pedido que grave ou apague em `/DCIM`, e nenhum entra. A exportação nunca escreve por cima de um arquivo do computador.
+- Pilhas e cópias de widgets ficam fora do desenho e só rodam onde `takes_widget_changes()` diz sim, que hoje é só o simulador. O que ninguém mediu em um iPhone aparece como não validado, e o tipo de um widget do Claude não se adivinha.
 - Nada de um iPhone real entra no repositório: telas, cópias, listas de apps, contatos, quantidades, identificadores. Exemplos são inventados.
 - Só `crates/contacts` cria `ApprovedCard`, depois da cópia e do sim da pessoa. `crates/contacts-icloud` nunca cria nem apaga um contato, e só grava por cima da versão que a pessoa viu.
 - Só rode `write-test` contra um servidor que imita o iCloud. Em uma conta de verdade, quem roda é a pessoa.
-- Nunca escreva no log chaves, o identificador do iPhone (UDID), nomes de apps ou o `detail` de uma falha. O limite `warn` para bibliotecas de fora em `apps/desktop/src-tauri/src/logs.rs` fica: em `debug`, a `idevice` escreve chaves.
+- Nunca escreva no log chaves, o identificador do iPhone (UDID), nomes de apps, nomes de fotos, a pasta da exportação, o que foi escolhido em um widget, o texto do pedido ao Claude ou o `detail` de uma falha. O limite `warn` para bibliotecas de fora em `apps/desktop/src-tauri/src/logs.rs` fica: em `debug`, a `idevice` escreve chaves.
 
 ## Comandos
 
@@ -54,6 +56,9 @@ A janela real sai de `npm run tauri -- dev`, em `apps/desktop`. Ela usa o iPhone
 |---|---|
 | Regra sobre telas, limpeza, gravação ou cópias | `crates/core/src` |
 | Assuntos, apps protegidos, nomes dos apps do iOS, provedores de IA | `crates/core/data`, `crates/ai/data` |
+| Widgets um por um, apelidos, pilhas em teste, saúde do iPhone | `widget.rs`, `nickname.rs`, `stack.rs`, `health.rs`, em `crates/core/src` |
+| Fotos: análise, idênticos, exportação | `crates/media/src` |
+| Pedidos dos widgets, das fotos e da saúde | `widgets.rs`, `photos.rs`, `health.rs`, em `crates/service/src` |
 | Conversa com o iPhone | `crates/device/src` |
 | Falhas e hábitos do iPhone e da conta de contatos, para os testes | `crates/simulator/src` |
 | Cartões de contato, campos, consertos, empresas nos nomes, repetidos, regras para gravar e cópias | `crates/contacts/src`, com os dados em `crates/contacts/data` |
@@ -64,6 +69,7 @@ A janela real sai de `npm run tauri -- dev`, em `apps/desktop`. Ela usa o iPhone
 | Ajuste novo | `crates/service/src/settings.rs`, com limites, e `apps/desktop/src/steps/settings.tsx` |
 | Estado e ações da interface | `apps/desktop/src/state` |
 | Etapas, tela de organizar, contatos, diálogos, peças | `steps`, `board`, `contacts`, `dialogs`, `parts`, em `apps/desktop/src` |
+| Modelos do pedido ao Claude | `apps/desktop/src/widgets/models.ts` |
 | Janela, comandos, log | `apps/desktop/src-tauri/src` |
 | Site que apresenta o Griddo | `site`: textos em `texts`, versão e endereços em `config.json` |
 | Testes de um crate, da interface e no navegador | `tests` do crate, ao lado do arquivo (`*.test.ts`), `apps/desktop/e2e` |

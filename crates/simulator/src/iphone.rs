@@ -50,6 +50,12 @@ pub enum Fault {
     ResetsWidgets,
     /// Leaves the first widget out of the screens on each write.
     LosesAWidget,
+    /// Drops the last widget of the first stack on each write.
+    LosesAStackMember,
+    /// Turns the order of the widgets of each stack around on each write.
+    SortsStacks,
+    /// Stops telling what the person chose in the widgets, on every read.
+    HidesChoices,
     /// Does not let this app be removed.
     RefusesRemoval(String),
     /// The cable is pulled when this app is about to be removed.
@@ -82,6 +88,8 @@ struct State {
     condition: Condition,
     faults: Vec<Fault>,
     writes: u32,
+    /// How many widgets were added with a finger.
+    added: u32,
     /// The pictures among the photos. The others come from apps and not from the screen.
     photos: Vec<Photo>,
     /// The ones that somebody tried to read before they were all there.
@@ -168,6 +176,7 @@ impl SimulatedIphone {
                 condition: Condition::default(),
                 faults: Vec::new(),
                 writes: 0,
+                added: 0,
                 photos: Vec::new(),
                 saved: BTreeSet::new(),
             })),
@@ -225,6 +234,22 @@ impl SimulatedIphone {
         if !is_part_of_ios(bundle_id) {
             state.apps.push(demo::installed(bundle_id, name));
         }
+    }
+
+    /// Adds a widget to the last screen, as the person does with a finger, or to a new one when it
+    /// does not fit there. The `choice` is what the person picked in it.
+    pub fn add_widget(&self, owner: &str, kind: &str, size: &str, choice: Option<&str>) {
+        let mut state = self.state();
+        state.added += 1;
+        let widget = demo::widget(&format!("{kind}/{}", state.added), owner, kind, size, choice);
+        state.screens = screens::with_icons_at_the_end(&state.screens, vec![widget], &self.grid);
+        state.screens = screens::as_listed(&state.screens, &self.grid);
+    }
+
+    /// Adds a widget that the person made in a chat with Claude. The kind is made up: no real one was
+    /// seen yet.
+    pub fn add_claude_widget(&self, size: &str, choice: &str) {
+        self.add_widget(demo::CLAUDE, "made-up.custom", size, Some(choice));
     }
 
     /// Takes a picture of the screen, as the person does with the buttons.
@@ -323,6 +348,7 @@ impl State {
             return;
         }
         let screens = screens::without_empty_places(&screens);
+        let screens = screens::without_repeated_choices(&screens);
         let mut screens = screens::without_stacks_of_one(&screens);
         if self.has(&Fault::RenewsWidgets) {
             screens = screens::with_new_widget_ids(&screens, self.writes);
@@ -332,6 +358,12 @@ impl State {
         }
         if self.has(&Fault::LosesAWidget) {
             screens = screens::without_the_first_widget(&screens);
+        }
+        if self.has(&Fault::LosesAStackMember) {
+            screens = screens::without_a_stack_member(&screens);
+        }
+        if self.has(&Fault::SortsStacks) {
+            screens = screens::with_stacks_turned_around(&screens);
         }
         if self.has(&Fault::MovesTheLastItem) {
             screens = screens::with_last_item_apart(&screens);
@@ -384,7 +416,14 @@ impl DeviceSession for SimulatedIphone {
                 state.pending = Some((screens, reads - 1));
             }
         }
+        if state.has(&Fault::HidesChoices) {
+            return Ok(screens::without_choices(&state.screens));
+        }
         Ok(state.screens.clone())
+    }
+
+    fn takes_widget_changes(&self) -> bool {
+        true
     }
 
     async fn write_icon_state(&self, write: ApprovedWrite) -> Result<(), DeviceError> {

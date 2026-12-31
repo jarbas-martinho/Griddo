@@ -98,6 +98,15 @@ pub(crate) struct Happening {
     faults: Option<Vec<Fault>>,
     /// How many screenshots the person takes now.
     screenshots: u32,
+    /// Widgets made with Claude that the person adds now.
+    widgets: Vec<AddedWidget>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AddedWidget {
+    size: String,
+    /// What is chosen in it, which tells it from the others.
+    choice: String,
 }
 
 impl Happening {
@@ -119,6 +128,9 @@ impl Happening {
         }
         for _ in 0..self.screenshots {
             iphone.take_screenshot();
+        }
+        for widget in self.widgets {
+            iphone.add_claude_widget(&widget.size, &widget.choice);
         }
     }
 }

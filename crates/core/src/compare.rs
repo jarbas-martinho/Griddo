@@ -9,6 +9,7 @@ use crate::{
     item::{Item, ItemId, ItemKind},
     layout::{Entry, Folder, FolderId, Layout},
     snapshot::Snapshot,
+    widget::parts,
 };
 
 /// Where something is, without its position there.
@@ -137,7 +138,7 @@ pub struct Outcome {
     pub differences: Vec<Change>,
     /// Items that were on the screens before and are not there now, by their old ids.
     ///
-    /// A stack with only one widget left counts too, although that widget is in its place.
+    /// A stack that lost one of its widgets counts too, although the rest of it is in its place.
     pub missing: Vec<ItemId>,
     /// Items that appeared, by their new ids.
     pub unexpected: Vec<ItemId>,
@@ -222,10 +223,12 @@ pub fn outcome(asked: &Layout, before: &Snapshot, after: &Snapshot) -> Outcome {
     }
 }
 
-/// Whether only one widget is left of a stack. It has the place and the id of the stack.
+/// Whether a stack has fewer widgets than it had. What is left has the place and the id of the
+/// stack, even when it is only one widget.
 pub(crate) fn came_apart(id: &ItemId, before: &Snapshot, after: &Snapshot) -> bool {
-    let is = |read: &Snapshot, kind| read.item(id).is_some_and(|item| item.kind() == kind);
-    is(before, ItemKind::WidgetStack) && is(after, ItemKind::Widget)
+    let count = |read: &Snapshot| read.item(id).map_or(0, |item| parts(item).len());
+    let left = count(after);
+    left > 0 && left < count(before)
 }
 
 /// What the iPhone did with the screens that it has just been sent, or `None` when it still has the

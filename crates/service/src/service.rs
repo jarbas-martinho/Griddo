@@ -23,6 +23,7 @@ use griddo_core::{
     grid::GridSpec,
     item::{Item, ItemId},
     layout::Layout,
+    nickname::NicknameStore,
     organize::{self, OrganizeOptions, Wishes},
     protect::Protections,
     removal::{self, RemovalError, RemovalPlan, RemovalStep},
@@ -95,7 +96,8 @@ pub struct Service {
     cable: Cable,
     /// The way to the iPhones. A real one takes care of one change at a time, so there is only one.
     way: Way,
-    copies: BackupStore,
+    pub(crate) copies: BackupStore,
+    pub(crate) nicknames: NicknameStore,
     settings_file: SettingsFile,
     settings: RwLock<Settings>,
     pub(crate) vault: Arc<dyn Vault>,
@@ -104,6 +106,8 @@ pub struct Service {
     work: Mutex<Option<Work>>,
     /// The connection of the work, for the icons to keep coming during a long request.
     iphone: RwLock<Option<Arc<dyn DeviceSession>>>,
+    /// The iPhone of the demonstration, for what the person would do on it with a finger.
+    demo: RwLock<Option<Arc<SimulatedIphone>>>,
     events: broadcast::Sender<Event>,
     pub(crate) given_up: Notify,
     /// Whether the person asked the removal going on to stop.
@@ -131,12 +135,14 @@ impl Service {
             way: Way::new((computer.cable)(&settings.cable)),
             cable: computer.cable,
             copies: BackupStore::new(computer.folder.join("backups")),
+            nicknames: NicknameStore::new(computer.folder.join("widgets")),
             settings: RwLock::new(settings),
             settings_file,
             vault: computer.vault,
             passing_keys: MemoryVault::default(),
             work: Mutex::new(None),
             iphone: RwLock::new(None),
+            demo: RwLock::new(None),
             events: broadcast::channel(EVENTS).0,
             given_up: Notify::new(),
             enough_removed: AtomicBool::new(false),
@@ -194,6 +200,15 @@ impl Service {
         iphone.clone().ok_or(ServiceError::NoIphone)
     }
 
+    pub(crate) fn demo(&self) -> Option<Arc<SimulatedIphone>> {
+        let demo = self.demo.read().unwrap_or_else(PoisonError::into_inner);
+        demo.clone()
+    }
+
+    fn set_demo(&self, demo: Option<Arc<SimulatedIphone>>) {
+        *self.demo.write().unwrap_or_else(PoisonError::into_inner) = demo;
+    }
+
     fn set_iphone(&self, iphone: Option<Arc<dyn DeviceSession>>) {
         *self.iphone.write().unwrap_or_else(PoisonError::into_inner) = iphone;
     }
@@ -216,6 +231,7 @@ impl Service {
         if let Some(old) = open.as_ref().filter(|old| old.device.id == work.device.id) {
             work.keep_from(old, self.folder_name())?;
         }
+        self.set_demo(None);
         Ok(self.show(&mut open, work))
     }
 
@@ -223,7 +239,9 @@ impl Service {
     pub async fn start_demo(&self) -> Result<Home, Failure> {
         let iphone = SimulatedIphone::demo(DEMO_DELAY).into_shared();
         let mut open = self.work.lock().await;
-        let mut work = Work::read(iphone, &self.copies, BackupReason::Opened, now()).await?;
+        let shared: Arc<dyn DeviceSession> = iphone.clone();
+        let mut work = Work::read(shared, &self.copies, BackupReason::Opened, now()).await?;
+        self.set_demo(Some(iphone));
         let today = now().date();
         let uses = SimulatedIphone::demo_last_used().into_iter();
         work.last_uses = uses
@@ -236,7 +254,8 @@ impl Service {
         Ok(self.show(&mut open, work))
     }
 
-    fn show(&self, open: &mut Option<Work>, work: Work) -> Home {
+    fn show(&self, open: &mut Option<Work>, mut work: Work) -> Home {
+        work.nicknames = self.nicknames.read(&work.device.id);
         self.set_iphone(Some(work.iphone.clone()));
         open.insert(work).home(self.language())
     }
@@ -245,6 +264,7 @@ impl Service {
     pub async fn disconnect(&self) -> Result<(), Failure> {
         *self.work.lock().await = None;
         self.set_iphone(None);
+        self.set_demo(None);
         Ok(())
     }
 
@@ -254,7 +274,11 @@ impl Service {
         self.read_again(&mut work, BackupReason::Opened).await
     }
 
-    async fn read_again(&self, work: &mut Work, reason: BackupReason) -> Result<Home, Failure> {
+    pub(crate) async fn read_again(
+        &self,
+        work: &mut Work,
+        reason: BackupReason,
+    ) -> Result<Home, Failure> {
         let mut new = Work::read(work.iphone.clone(), &self.copies, reason, now()).await?;
         new.keep_from(work, self.folder_name())?;
         *work = new;
@@ -432,7 +456,7 @@ impl Service {
         let language = self.language();
         Ok(Written {
             outcome,
-            aftermath: work.aftermath(&found, &report.before, language),
+            aftermath: work.aftermath(&found, &report.widgets, &report.before, language),
             differences: found.differences,
             backup: report.backup,
             home: work.home(language),

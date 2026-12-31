@@ -8,7 +8,9 @@ use griddo_core::{
     grid::{Cell, GridSpec, Span},
     item::{GridSize, ItemId, ItemKind},
     layout::Layout,
+    nickname::Doubt,
     removal::RemovedApp,
+    widget::{ClaudeWidget, WidgetContent, WidgetPosition, WidgetRef},
 };
 use serde::Serialize;
 use std::fmt;
@@ -32,6 +34,77 @@ pub struct Home {
     /// What the iPhone did by itself with the last screens that were sent, when nobody saw how that
     /// ended. `None` too when it still has the ones from before.
     pub aftermath: Option<Aftermath>,
+    pub widgets: WidgetsView,
+}
+
+/// The widgets, one by one, with those inside the stacks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct WidgetsView {
+    pub widgets: Vec<WidgetView>,
+    /// Names that may be of more than one widget now.
+    pub doubts: Vec<Doubt>,
+    /// Whether this iPhone takes stacks and copies made here.
+    pub can_change: bool,
+}
+
+/// One widget. What the person chose in it stays in Rust.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct WidgetView {
+    pub at: WidgetRef,
+    /// Name of its app.
+    pub app: String,
+    pub icon: Option<String>,
+    /// What kind of widget of Claude it is, when it is one.
+    pub claude: Option<ClaudeWidget>,
+    pub size: GridSize,
+    pub nickname: Option<String>,
+    /// Whether the iPhone tells what was chosen in it, so that it can be checked after a write.
+    pub has_choice: bool,
+}
+
+/// What came since the person went to add a widget.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct FoundWidgets {
+    pub home: Home,
+    pub new: Vec<WidgetRef>,
+    /// Widgets that were there and show something else now.
+    pub changed: Vec<WidgetRef>,
+}
+
+/// How a change inside the widgets would leave the screens.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct WidgetPlanView {
+    /// Goes back with the yes, to say what it is about.
+    pub fingerprint: String,
+    pub items: Vec<ItemView>,
+    pub after: ScreensView,
+}
+
+/// What became of a widget, or of a whole stack, after a write.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct WidgetCheckView {
+    /// `None` when it is not there any more.
+    pub id: Option<ItemId>,
+    /// The name that the person gave, or the one of its app.
+    pub name: String,
+    pub position: WidgetPosition,
+    pub content: WidgetContent,
+    /// How many widgets were in the stack. One for a widget that is alone.
+    pub had: usize,
+    pub has: usize,
+    pub reordered: bool,
+    /// Whether nothing is left for the person to look at on the iPhone.
+    pub confirmed: bool,
 }
 
 /// An app, by the id that gives its icon and by the name to show.
@@ -169,6 +242,7 @@ pub struct Aftermath {
     pub adjusted: Vec<usize>,
     /// Widgets that lost what the person had chosen in them, such as a city.
     pub reset: Vec<ItemId>,
+    pub widgets: Vec<WidgetCheckView>,
 }
 
 /// The copies of the screens of this iPhone, the newest first.

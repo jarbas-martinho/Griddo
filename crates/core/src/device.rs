@@ -321,6 +321,14 @@ pub trait DeviceSession: fmt::Debug + Send + Sync {
     /// Removes one app and all its data. There is no way back.
     async fn remove_app(&self, removal: ApprovedRemoval) -> Result<(), DeviceError>;
 
+    /// Whether changes inside the widgets may be written here: new stacks, other members, copies.
+    ///
+    /// Nobody measured yet what a real iPhone does with the choices of the person in them, so only
+    /// the simulated one says yes.
+    fn takes_widget_changes(&self) -> bool {
+        false
+    }
+
     /// Icon of an app or web clip as PNG, by the `displayIdentifier` of the item.
     async fn icon_png(&self, display_identifier: &str) -> Result<Vec<u8>, DeviceError>;
 

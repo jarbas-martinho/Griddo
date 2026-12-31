@@ -42,6 +42,7 @@ impl Way {
 pub(crate) struct Steady {
     id: DeviceId,
     way: Way,
+    takes_widget_changes: bool,
     now: Mutex<Connection>,
 }
 
@@ -64,8 +65,13 @@ impl Steady {
         way: Way,
         id: DeviceId,
     ) -> Result<Arc<dyn DeviceSession>, DeviceError> {
-        let now = Mutex::new(Connection::open(&way, &id).await?);
-        Ok(Arc::new(Self { id, way, now }))
+        let now = Connection::open(&way, &id).await?;
+        Ok(Arc::new(Self {
+            id,
+            way,
+            takes_widget_changes: now.iphone.takes_widget_changes(),
+            now: Mutex::new(now),
+        }))
     }
 
     async fn now(&self) -> Result<Arc<dyn DeviceSession>, DeviceError> {
@@ -134,6 +140,11 @@ impl DeviceSession for Steady {
 
     async fn remove_app(&self, removal: ApprovedRemoval) -> Result<(), DeviceError> {
         self.now().await?.remove_app(removal).await
+    }
+
+    /// Only a gateway in memory has an iPhone that takes them, and that one says so by itself.
+    fn takes_widget_changes(&self) -> bool {
+        self.takes_widget_changes
     }
 
     async fn icon_png(&self, display_identifier: &str) -> Result<Vec<u8>, DeviceError> {

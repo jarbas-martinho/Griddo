@@ -5,8 +5,8 @@ use std::{fmt, io};
 use griddo_ai::{AiError, OrganizeError};
 use griddo_contacts::{AccountError, ChangeError, copies::CopyError};
 use griddo_core::{
-    CoreError, backup::BackupError, device::DeviceError, edit::EditError, removal::RemovalError,
-    write::WriteError,
+    CoreError, backup::BackupError, device::DeviceError, edit::EditError,
+    nickname::NicknameError, removal::RemovalError, stack::WidgetChangeError, write::WriteError,
 };
 use serde::Serialize;
 use thiserror::Error;
@@ -38,6 +38,10 @@ impl Failure {
 pub(crate) enum ServiceError {
     #[error("no iPhone is open")]
     NoIphone,
+    #[error("there is nothing to compare the widgets with")]
+    NoWidgetsBefore,
+    #[error("the draft has to be written or undone first")]
+    DraftOpen,
     #[error("the person gave up waiting")]
     Cancelled,
     #[error("the address of the USB service is not like 127.0.0.1:27015")]
@@ -62,6 +66,8 @@ impl ServiceError {
     fn code(&self) -> &'static str {
         match self {
             Self::NoIphone => "service.noIphone",
+            Self::NoWidgetsBefore => "widget.noBefore",
+            Self::DraftOpen => "widget.draftOpen",
             Self::Cancelled => "ai.cancelled",
             Self::BadCableAddress => "settings.badCableAddress",
             Self::BadContactsAddress => "settings.badContactsAddress",
@@ -94,10 +100,12 @@ failures!(
     CoreError,
     DeviceError,
     EditError,
+    NicknameError,
     NoSuchContact,
     OrganizeError,
     RemovalError,
     ServiceError,
     VaultError,
+    WidgetChangeError,
     WriteError,
 );

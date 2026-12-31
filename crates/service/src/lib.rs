@@ -18,6 +18,7 @@ mod settings;
 mod steady;
 mod vault;
 mod view;
+mod widgets;
 mod work;
 
 pub use contact_view::{
@@ -34,5 +35,6 @@ pub use settings::{CableSettings, ContactSettings, PictureSettings, Settings, Th
 pub use vault::{MemoryVault, SystemVault, Vault, VaultError};
 pub use view::{
     About, Aftermath, AiPreview, AiSuggestion, AiView, AppName, BackupLook, BackupsView, DraftView,
-    Home, ItemView, PlanView, ProposalView, Removed, Restored, ScreensView, WriteOutcome, Written,
+    FoundWidgets, Home, ItemView, PlanView, ProposalView, Removed, Restored, ScreensView,
+    WidgetCheckView, WidgetPlanView, WidgetView, WidgetsView, WriteOutcome, Written,
 };

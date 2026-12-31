@@ -7,6 +7,7 @@ import type { DraftView } from "./DraftView";
 import type { GridSpec } from "./GridSpec";
 import type { ItemView } from "./ItemView";
 import type { ScreensView } from "./ScreensView";
+import type { WidgetsView } from "./WidgetsView";
 
 /**
  * The open iPhone.
@@ -32,4 +33,4 @@ copy: Backup | null,
  * What the iPhone did by itself with the last screens that were sent, when nobody saw how that
  * ended. `None` too when it still has the ones from before.
  */
-aftermath: Aftermath | null, };
+aftermath: Aftermath | null, widgets: WidgetsView, };

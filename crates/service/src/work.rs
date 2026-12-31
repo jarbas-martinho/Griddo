@@ -12,15 +12,21 @@ use griddo_core::{
     draft::Draft,
     item::{Item, ItemId},
     layout::Layout,
+    nickname::Nicknames,
     raw::RawIconState,
     removal::RemovalPlan,
     snapshot::Snapshot,
+    stack::WidgetPlan,
     topics::Language,
+    widget::{self, WidgetCheck, WidgetRef},
     write::{Proposal, WriteReport},
 };
 use time::OffsetDateTime;
 
-use crate::view::{Aftermath, AppName, DraftView, Home, ItemView, ScreensView};
+use crate::view::{
+    Aftermath, AppName, DraftView, Home, ItemView, ScreensView, WidgetCheckView, WidgetView,
+    WidgetsView,
+};
 
 /// Everything about the open iPhone: the connection, what was read and what is being prepared.
 #[derive(Debug)]
@@ -40,6 +46,11 @@ pub(crate) struct Work {
     /// show up later, or be there already.
     pub(crate) sent: Option<Draft>,
     pub(crate) plan: Option<RemovalPlan>,
+    /// A change inside the widgets that was shown for approval.
+    pub(crate) widget_plan: Option<WidgetPlan>,
+    pub(crate) nicknames: Nicknames,
+    /// The screens from before the person went to add a widget, to tell the new one.
+    pub(crate) before_widgets: Option<Snapshot>,
     /// The screenshots that are not to be read, which are the ones from before somebody started to look.
     old_screenshots: Option<BTreeSet<String>>,
 }
@@ -67,6 +78,9 @@ impl Work {
             proposal: None,
             sent: None,
             plan: None,
+            widget_plan: None,
+            nicknames: Nicknames::default(),
+            before_widgets: None,
             old_screenshots: None,
         };
         work.make_copy(&screens, copies, reason, now);
@@ -113,6 +127,8 @@ impl Work {
         self.last_uses.clone_from(&old.last_uses);
         self.sent.clone_from(&old.sent);
         self.old_screenshots.clone_from(&old.old_screenshots);
+        self.nicknames.clone_from(&old.nicknames);
+        self.before_widgets.clone_from(&old.before_widgets);
         let arrived = self.arrived();
         self.keep_draft(&old.draft, arrived.as_ref(), folder_name)
     }
@@ -198,6 +214,7 @@ impl Work {
     /// Tells the new draft, and takes back what was shown for approval.
     pub(crate) fn after_a_change(&mut self) -> DraftView {
         self.proposal = None;
+        self.widget_plan = None;
         self.draft_view()
     }
 
@@ -214,8 +231,31 @@ impl Work {
             copy: self.copy.clone(),
             aftermath: self.sent.as_ref().and_then(|sent| {
                 let found = self.arrived()?;
-                Some(self.aftermath(&found, sent.snapshot(), language))
+                let (before, now) = (sent.snapshot(), self.draft.snapshot());
+                let checks = widget::check(sent.layout(), before, now, self.draft.grid());
+                Some(self.aftermath(&found, &checks, before, language))
             }),
+            widgets: self.widgets(language),
+        }
+    }
+
+    /// Every widget of the screens and of the stacks, with the names that the person gave.
+    pub(crate) fn widgets(&self, language: Language) -> WidgetsView {
+        let read = self.draft.snapshot();
+        let named = self.nicknames.on(read);
+        let widgets = widget::widgets(read).into_iter().map(|widget| WidgetView {
+            app: read.names_of_apps(widget.owner.as_deref(), &self.apps, language),
+            icon: widget.owner,
+            claude: widget.claude,
+            size: widget.size,
+            has_choice: widget.has_choice,
+            nickname: named.sure.get(&widget.at).cloned(),
+            at: widget.at,
+        });
+        WidgetsView {
+            widgets: widgets.collect(),
+            doubts: named.doubts,
+            can_change: self.iphone.takes_widget_changes(),
         }
     }
 
@@ -223,6 +263,7 @@ impl Work {
     pub(crate) fn aftermath(
         &self,
         found: &Outcome,
+        checks: &[WidgetCheck],
         before: &Snapshot,
         language: Language,
     ) -> Aftermath {
@@ -234,12 +275,33 @@ impl Work {
             })
         };
         let missing = found.missing.iter().filter(|id| !was_removed(id));
+        let named = self.nicknames.on(before);
+        let checks = checks.iter().filter(|check| !was_removed(&&check.before));
+        let checks = checks.map(|check| {
+            let (item, member) = (check.before.clone(), None);
+            let nickname = named.sure.get(&WidgetRef { item, member });
+            let name = || {
+                let item = before.item(&check.before);
+                item.map(|item| before.name_of(item, &self.apps, language))
+            };
+            WidgetCheckView {
+                id: check.now.clone(),
+                name: nickname.cloned().or_else(name).unwrap_or_default(),
+                position: check.position,
+                content: check.content,
+                had: check.members.0,
+                has: check.members.1,
+                reordered: check.reordered,
+                confirmed: check.is_confirmed(),
+            }
+        });
         Aftermath {
             missing: self.names_of(missing, before, language),
             unexpected: found.unexpected.clone(),
             came_back: found.came_back.clone(),
             adjusted: found.adjusted.clone(),
             reset: found.reset.clone(),
+            widgets: checks.collect(),
         }
     }
 
@@ -308,7 +370,16 @@ impl Work {
     }
 
     fn item_view(&self, item: &Item, language: Language) -> ItemView {
-        let snapshot = self.draft.snapshot();
+        self.item_view_on(self.draft.snapshot(), item, language)
+    }
+
+    /// The same for something of other screens, such as the ones that a change would give.
+    pub(crate) fn item_view_on(
+        &self,
+        snapshot: &Snapshot,
+        item: &Item,
+        language: Language,
+    ) -> ItemView {
         let mut apps = self.apps.iter();
         let app = apps.find(|app| item.bundle_id() == Some(&app.bundle_id));
         let owner = item.owners().first().map(String::as_str);

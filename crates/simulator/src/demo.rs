@@ -61,6 +61,26 @@ enum Place {
     },
 }
 
+/// The app of Claude, which is among the ones of the demonstration.
+pub(crate) const CLAUDE: &str = "com.anthropic.claude";
+
+/// A widget with a name that no other one has, as long as the `name` is new.
+pub(crate) fn widget(
+    name: &str,
+    owner: &str,
+    kind: &str,
+    size: &str,
+    choice: Option<&str>,
+) -> Value {
+    let choice = choice.map(string);
+    let own = [
+        ("displayIdentifier", identifier(name)),
+        ("gridSize", string(size)),
+    ];
+    let fields = own.into_iter().chain(widget_of(owner, kind)).chain(custom());
+    dictionary(fields.chain(choice.map(|choice| ("userSelectedElementIdentifier", choice))))
+}
+
 pub(crate) struct Demo {
     pub(crate) info: DeviceInfo,
     pub(crate) condition: Condition,
@@ -168,19 +188,7 @@ impl Place {
                 of,
                 kind,
                 choice,
-            } => {
-                let choice = choice.as_deref().map(string);
-                dictionary(
-                    [
-                        ("displayIdentifier", identifier(kind)),
-                        ("gridSize", string(widget)),
-                    ]
-                    .into_iter()
-                    .chain(widget_of(&id_of(of), kind))
-                    .chain(custom())
-                    .chain(choice.map(|choice| ("userSelectedElementIdentifier", choice))),
-                )
-            }
+            } => self::widget(kind, &id_of(of), kind, widget, choice.as_deref()),
             Self::Stack { stack, of } => {
                 let element = |(owner, kind): &(String, String)| {
                     let own_id = ("uniqueIdentifier", identifier(&format!("{index}/{kind}")));

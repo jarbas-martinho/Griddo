@@ -37,6 +37,9 @@ Moving dozens of icons with one finger, one page at a time, is slow. Griddo puts
 - **A snapshot before every change.** Griddo saves your layout to a file, never overwrites an old one, and can bring any of them back.
 - **Reviewed, applied, checked.** You see every change first. After applying, Griddo reads the iPhone again and compares.
 - **Tidy up your iCloud contacts.** Complete phone numbers, fix the letters of names, and move a company out of the name and into its own field. Edit a whole contact, review everything, and go back if you change your mind. This part talks to iCloud, not to the cable, and is brand new: see [what is tested](#what-is-tested).
+- **Widgets made with Claude.** Griddo helps you write the request, finds the widget once you add it on the iPhone, and checks it after you apply. You paste the request into your own chat, and nothing is sent for you.
+- **Photos to your computer.** Find exact duplicates, large videos and screenshots, and export the originals with every copy checked. Nothing on the iPhone is deleted or changed.
+- **iPhone health.** Battery, storage and which apps grew since last time, with a history that stays off until you turn it on.
 - **Made for everyone.** English and Brazilian Portuguese, light and dark, reduced motion, high contrast and labels for screen readers.
 
 ### Get a layout in one click
@@ -102,6 +105,7 @@ Griddo changes a real device, so we say exactly how far each part has been prove
 | Getting new screenshots over the cable | The same iPhone and system, in the app window |
 | The app window, from connecting to restoring | Windows, Linux and macOS, by an automated script with a simulated iPhone. Also used by a person on Windows 11, with a real iPhone |
 | Removing apps and the first "Trust This Computer?" | Simulated iPhone only |
+| Claude widgets, photos and iPhone health | Simulated iPhone only |
 | iCloud contacts | Reading a whole account, and changing and restoring one made-up contact with every kind of field, by a person in the terminal with a real account. The screens, many contacts in a row and the search with AI only with a made-up account or imitating servers |
 | AI suggestions and screenshot reading | ChatGPT (OpenAI), by a person with their own key. The other providers only against servers that imitate them |
 

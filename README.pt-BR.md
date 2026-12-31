@@ -37,6 +37,9 @@ Mover dezenas de ícones com um dedo, uma tela por vez, é demorado. O Griddo p�
 - **Uma cópia antes de cada mudança.** O Griddo guarda as telas em um arquivo, nunca escreve por cima de uma cópia antiga e traz qualquer uma de volta.
 - **Revisado, gravado, conferido.** Você vê antes tudo o que muda. Depois de gravar, o Griddo lê o iPhone de novo e compara.
 - **Arrume os contatos do iCloud.** Complete os telefones, acerte as letras dos nomes e passe para o campo certo a empresa escrita no nome. Edite um contato inteiro, revise tudo e volte atrás se mudar de ideia. Esta parte fala com o iCloud, e não com o cabo, e é bem nova: veja [o que já foi testado](#o-que-já-foi-testado).
+- **Widgets feitos com o Claude.** O Griddo ajuda a escrever o pedido, encontra o widget depois que você o põe no iPhone e o confere depois de gravar. Quem cola o pedido na conversa é você, e nada é enviado no seu lugar.
+- **Fotos no computador.** Ache arquivos idênticos, vídeos grandes e prints, e exporte os originais com cada cópia conferida. Nada no iPhone é apagado nem mudado.
+- **Saúde do iPhone.** Bateria, espaço e quais apps cresceram desde a última vez, com um histórico que só existe se você ligar.
 - **Feito para todos.** Português do Brasil e inglês, claro e escuro, menos movimento, alto contraste e textos para leitores de tela.
 
 ### Um desenho novo em um clique
@@ -102,6 +105,7 @@ O Griddo mexe em um aparelho real, por isso dizemos até onde cada parte foi pro
 | Pegar os prints novos pelo cabo | O mesmo iPhone e o mesmo sistema, na janela do programa |
 | A janela do programa, do conectar ao restaurar | Windows, Linux e macOS, por um roteiro automático e com o iPhone simulado. Também usada por uma pessoa no Windows 11, com um iPhone real |
 | Remover apps e o primeiro "Confiar neste computador?" | Só no iPhone simulado |
+| Widgets do Claude, fotos e saúde do iPhone | Só no iPhone simulado |
 | Contatos do iCloud | Ler uma conta inteira e mudar e desfazer um contato inventado com um de cada campo, por uma pessoa no terminal, com uma conta real. As telas, muitos contatos seguidos e a busca com IA, só com uma conta inventada ou com servidores que imitam os de verdade |
 | Sugestão e leitura de prints por IA | ChatGPT (OpenAI), por uma pessoa com a própria chave. Os outros provedores, só com servidores que os imitam |
 

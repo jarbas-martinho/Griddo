@@ -45,3 +45,4 @@ pub use view::{
     FoundWidgets, Home, ItemView, PlanView, ProposalView, Removed, Restored, ScreensView,
     WidgetCheckView, WidgetPlanView, WidgetView, WidgetsView, WriteOutcome, Written,
 };
+pub use widgets::CLAUDE_PAGE;

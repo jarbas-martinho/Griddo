@@ -92,6 +92,34 @@ for (const { language, theme } of WINDOWS) {
     await look('a suggestion');
     await griddo.button('ai.use').click();
 
+    await griddo.button('wg.make').click();
+    await look('the models of widgets');
+    await griddo.sheet.getByRole('button', { name: griddo.t('wm.week') }).click();
+    await look('what the widget is like');
+    await griddo.button('wf.next').click();
+    await look('the request for Claude');
+    await griddo.button('wg.made').click();
+    await look('how to add a widget');
+    await desk.iphone({ widgets: [{ size: 'large', choice: 'week' }] });
+    await griddo.button('wg.added').click();
+    await griddo.titled('wg.foundT', { n: 1 });
+    await look('the new widget');
+    await griddo.button('wg.done').click();
+    await griddo.sheet.getByRole('button', { name: griddo.t('wg.see', { n: 0 }).slice(0, 5) }).click();
+    await look('the widgets');
+    await griddo.tools.getByRole('button', { name: griddo.t('g.undo') }).click();
+    await expect(griddo.tools.getByRole('button', { name: griddo.t('g.undo') })).toBeDisabled();
+    await griddo.button('wl.title').click();
+    await look('stacks');
+    await griddo.sheet.getByRole('button', { name: griddo.t('wl.copyA', { a: 'Tempo' }) }).click();
+    await griddo.titled('wl.planT');
+    await look('the preview of a stack');
+    await griddo.button('g.cancel').click();
+    await griddo.button('wl.back').click();
+    await griddo.button('wg.done').click();
+    await griddo.tools.getByRole('button', { name: griddo.t('g.redo') }).click();
+    await expect(griddo.tools.getByRole('button', { name: griddo.t('g.undo') })).toBeEnabled();
+
     await griddo.review();
     await look('the review');
     await griddo.button('w.list').click();
@@ -108,6 +136,28 @@ for (const { language, theme } of WINDOWS) {
     await griddo.go('copies');
     await expect(griddo.button('cp.cta')).toBeEnabled();
     await look('the copies');
+
+    await griddo.go('photos');
+    await look('before the photos are read');
+    await griddo.button('ph.go').click();
+    await griddo.button('ph.filters').click();
+    await look('the photos');
+    await griddo.button('ph.t.repeated').click();
+    await griddo.button('ph.look').click();
+    await griddo.button('ph.oneEach').click();
+    await griddo.button('ph.export', { n: 1 }).click();
+    await expect(griddo.sheet).toContainText(griddo.t('ph.checkedS'));
+    await look('the photos that were copied');
+    await griddo.go('health');
+    await look('before the first measurement');
+    await griddo.button('hl.go').click();
+    await expect(griddo.button('hl.again')).toBeVisible();
+    await griddo.button('hl.again').click();
+    await expect(griddo.button('hl.again')).toBeVisible();
+    await griddo.button('hl.advanced').click();
+    await griddo.button('hl.asTable').click();
+    await look('the health');
+
     await griddo.go('settings');
     await griddo.button('st.adv').click();
     await look('the settings');

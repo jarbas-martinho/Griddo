@@ -24,7 +24,7 @@ describe('the side column', () => {
   test('has the six steps in order and the other places', async () => {
     await show({ copy: null });
     const names = side().getAllByRole('button').map((button) => button.getAttribute('title')).filter(Boolean);
-    expect(names).toEqual(['Conectar', 'Cópia', 'Uso', 'Limpeza', 'Telas', 'Gravar', 'iPhone A, No cabo', 'Contatos', 'Restaurar', 'Ajustes', 'Ajuda']);
+    expect(names).toEqual(['Conectar', 'Cópia', 'Uso', 'Limpeza', 'Telas', 'Gravar', 'iPhone A, No cabo', 'Fotos', 'Saúde', 'Contatos', 'Restaurar', 'Ajustes', 'Ajuda']);
     expect(step(/Conectar/)).toHaveAttribute('aria-current', 'step');
   });
 

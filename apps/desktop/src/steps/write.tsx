@@ -20,6 +20,7 @@ import { go } from '../state/navigation';
 import { type Link, patch, useApp, useTexts } from '../state/store';
 import { aftermath, AT, cameBack, groupCameBack, isLooking, retry, STEPS, write } from '../state/write';
 import { NeedIphone } from './need-iphone';
+import { WidgetChecks } from './widget-checks';
 
 /** The largest icon of the small screens, and what is around them in the two halves of the stage. */
 const SMALL = { icon: 30, sides: 56, around: 150 };
@@ -231,10 +232,11 @@ function Reset() {
 function ByItself() {
   const { t } = useTexts();
   const some = useApp(({ writing }) => Boolean(writing.proposal?.widgets.length));
-  const { adjusted = [], reset = [] } = useApp(aftermath) ?? {};
+  const { adjusted = [], reset = [], widgets = [] } = useApp(aftermath) ?? {};
   return (
     <>
       <CameBack />
+      <WidgetChecks checks={widgets} />
       {adjusted.length > 0 && (
         <Note icon="squares-four" title={t('w.adjT')}>{t('w.adjS', { a: adjusted.map((screen) => t('g.screen', { n: screen + 1 })).join(', ') })}</Note>
       )}

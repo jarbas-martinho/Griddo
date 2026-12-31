@@ -8,6 +8,7 @@ import { keyOf, picked } from '../state/layout';
 import { closeToast } from '../state/messages';
 import { isFound } from '../state/search';
 import { get, patch, type State, useApp, useTexts } from '../state/store';
+import { nicknameOf } from '../state/widget-names';
 import { pressOn } from './drag';
 import { cellStyle, Face, isWidget } from './face';
 import { focusToward } from './focus';
@@ -93,17 +94,19 @@ export function BoardItem({ entry, cell, place, stop, named }: BoardItemProps) {
   const carried = useBoard(({ drag }) => drag?.keys.includes(key) ?? false);
   const into = useBoard(({ drag }) => drag?.target?.type === 'folder' && drag.target.key === key);
   const searching = useBoard(({ find }) => find.trim() !== '');
-  const found = useApp(({ items, board: { find } }) => isFound(entry, items, find));
+  const nickname = useApp((state) => (entry.type === 'item' ? nicknameOf(state, entry.id) : null));
+  const isNew = useApp(({ maker }) => maker.view === 'found' && Boolean(maker.found?.new.some(({ item: id }) => id === entry.id)));
+  const found = useApp(({ items, board: { find } }) => isFound(entry, items, find, nickname));
 
-  const name = entry.type === 'folder' ? entry.name : (item?.name ?? entry.id);
+  const name = entry.type === 'folder' ? entry.name : (nickname ?? item?.name ?? entry.id);
   const spoken = entry.type === 'folder' ? t('scr.folderA', { a: name, n: entry.pages.flat().length })
-    : isWidget(item) ? t(item?.kind === 'widgetStack' ? 'wd.stackName' : 'wd.name', { a: name })
+    : isWidget(item) ? (nickname ? t('wd.nickname', { a: nickname, b: item?.name ?? '' }) : t(item?.kind === 'widgetStack' ? 'wd.stackName' : 'wd.name', { a: name }))
       : item?.offloaded ? t('scr.cloudA', { a: name }) : name;
 
   return (
     <button
       type="button" data-item={key} data-flip={key} tabIndex={stop ? 0 : -1} style={cellStyle(cell)} title={named ? undefined : name}
-      className={cx('it', carried && 'is-hole', isPicked && 'is-sel', searching && (found ? 'is-hit' : 'is-dim'), into && 'is-into')}
+      className={cx('it', carried && 'is-hole', isPicked && 'is-sel', searching && (found ? 'is-hit' : 'is-dim'), into && 'is-into', isNew && 'is-new')}
       aria-label={place === 'dock' ? t('scr.posDock', { a: spoken }) : t('scr.pos', { a: spoken, n: place + 1 })} aria-pressed={isPicked}
       onPointerDown={(event) => { pressOn(event, key); }}
       onFocus={() => { patch('board', { focus: key }); }}
@@ -113,6 +116,7 @@ export function BoardItem({ entry, cell, place, stop, named }: BoardItemProps) {
     >
       <Face entry={entry} />
       <span className="lb" dir="auto">{item?.offloaded && <CloudMark />}{name}</span>
+      {isNew && <span className="new-tag">{t('wd.new')}</span>}
       {isPicked && <span className="sel-dot"><Icon name="check" size={11} /></span>}
     </button>
   );

@@ -17,6 +17,10 @@ use crate::{
     view::{FoundWidgets, Home, ScreensView, WidgetPlanView, WidgetsView, WriteOutcome, Written},
 };
 
+/// Where a person starts a chat with Claude. No official address opens an ordinary chat with its
+/// first message, and what the person asks for must not go in an address anyway.
+pub const CLAUDE_PAGE: &str = "https://claude.ai/new";
+
 impl Service {
     /// Remembers the screens as they are now, before the person goes to add a widget.
     pub async fn mark_widgets(&self) -> Result<Home, Failure> {

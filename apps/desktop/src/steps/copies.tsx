@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useBox } from '../board/box';
 import { isWidget } from '../board/face';
 import { smallFit } from '../board/fit';
@@ -7,6 +7,7 @@ import { Button } from '../parts/button';
 import { walk } from '../parts/choice';
 import { Icon } from '../parts/icon';
 import { Note, Sheet } from '../parts/panel';
+import { useSight } from '../parts/sight';
 import { openCopiesFolder, ServiceError } from '../service';
 import type { Backup, BackupLook, Home } from '../service/types';
 import { amountOf, importCopy, lookAt, openInDraft, pickCopy, restoreCopy, saveCopy } from '../state/copies';
@@ -16,8 +17,6 @@ import { NeedIphone } from './need-iphone';
 
 /** The largest icon of the small screens, what is around them, and the fewest screens that they are sized for. */
 const SMALL = { icon: 21, widest: 900, sides: 110, height: 250, screens: 5 };
-/** How far a card may be from the window to start looking into it. */
-const NEAR = '400px';
 /** How many names show before the rest is left out. */
 const SOME = 4;
 
@@ -29,20 +28,6 @@ function useNames(): (copy: Backup) => string {
   const { t } = useTexts();
   const first = useApp(({ copies }) => copies.view?.backups.at(-1)?.id);
   return ({ id, reason }) => t(id === first ? 'cp.orig' : `cp.r.${reason}`);
-}
-
-/** Whether an element has been near the window. */
-function useSight(): [boolean, (element: HTMLElement | null) => (() => void) | undefined] {
-  const [seen, setSeen] = useState(false);
-  const watch = useCallback((element: HTMLElement | null) => {
-    if (!element) return undefined;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some(({ isIntersecting }) => isIntersecting)) setSeen(true);
-    }, { rootMargin: NEAR });
-    observer.observe(element);
-    return () => { observer.disconnect(); };
-  }, []);
-  return [seen, watch];
 }
 
 interface CardProps { copy: Backup; name: string; original: boolean; picked: boolean; width: number; home: Home }

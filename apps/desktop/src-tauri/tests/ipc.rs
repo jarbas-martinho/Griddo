@@ -110,6 +110,9 @@ fn what_is_outside_the_capability_is_refused() {
         "plugin:event|emit",
         "plugin:path|resolve_directory",
         "plugin:app|version",
+        "plugin:dialog|open",
+        "plugin:dialog|save",
+        "plugin:fs|read_file",
         "eraseEverything",
     ] {
         refused(&window, HOME, command);

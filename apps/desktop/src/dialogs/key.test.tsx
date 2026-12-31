@@ -148,7 +148,7 @@ describe('a key', () => {
 
   test('has a page to get it from', async () => {
     const open = vi.fn(() => Promise.resolve());
-    connectBridge({ ask: (request) => service.ask(request), listen: () => () => undefined, openKeyPage: open, openCopiesFolder: open, openContactCopiesFolder: open, openPasswordPage: open });
+    connectBridge({ ask: (request) => service.ask(request), listen: () => () => undefined, openKeyPage: open, openCopiesFolder: open, openContactCopiesFolder: open, openPasswordPage: open, openClaudePage: open, chooseExportFolder: () => Promise.resolve(null) });
     render(<KeyDialog />);
     await press('Onde consigo uma chave?');
     expect(open).toHaveBeenCalledWith(AI.providers[0]);

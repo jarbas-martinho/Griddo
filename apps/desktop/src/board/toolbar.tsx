@@ -6,6 +6,7 @@ import { Icon } from '../parts/icon';
 import { canEdit, redo, shown, undo } from '../state/draft';
 import { isFound } from '../state/search';
 import { get, patch, useApp, useTexts } from '../state/store';
+import { nicknameOf } from '../state/widget-names';
 import { clamp } from './aim';
 import { capture, still } from './flip';
 import { focusOn, stopOfBoard } from './focus';
@@ -95,7 +96,7 @@ function Find() {
   const words = useApp(({ board }) => board.find);
   const found = useApp((state) => {
     const layout = shown(state)?.layout;
-    return layout ? [...layout.dock, ...layout.pages.flat()].filter((entry) => isFound(entry, state.items, words)).length : 0;
+    return layout ? [...layout.dock, ...layout.pages.flat()].filter((entry) => isFound(entry, state.items, words, entry.type === 'item' ? nicknameOf(state, entry.id) : null)).length : 0;
   });
   useEffect(() => { if (words.trim()) showFound(); }, [words]);
   return (

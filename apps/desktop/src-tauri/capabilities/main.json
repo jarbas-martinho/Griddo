@@ -5,6 +5,8 @@
   "windows": ["main"],
   "permissions": [
     "allow-call",
+    "allow-choose-export-folder",
+    "allow-open-claude-page",
     "allow-open-contact-copies-folder",
     "allow-open-copies-folder",
     "allow-open-key-page",

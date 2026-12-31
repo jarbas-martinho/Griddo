@@ -48,6 +48,10 @@ export function tauriBridge(): Bridge {
     async openPasswordPage() {
       await run('open_password_page');
     },
+    async openClaudePage() {
+      await run('open_claude_page');
+    },
+    chooseExportFolder: async () => (await run('choose_export_folder')) as string | null,
     onCloseRefused: (handler) => hear(CLOSE_REFUSED, () => handler()),
   };
 }

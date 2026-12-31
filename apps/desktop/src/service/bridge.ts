@@ -11,6 +11,10 @@ export interface Bridge {
   openContactCopiesFolder: () => Promise<void>;
   /** The page of the Apple Account, where a password only for Griddo is made. */
   openPasswordPage: () => Promise<void>;
+  /** Where a chat with Claude starts. Nothing goes along: the person pastes the request there. */
+  openClaudePage: () => Promise<void>;
+  /** Asks the person for the folder of the copies of the photos. Gives it, or `null` when they gave up. */
+  chooseExportFolder: () => Promise<string | null>;
   /**
    * Hears that the person tried to close the window and it stayed, because something is being changed.
    * Returns what stops it. A browser does not have it.

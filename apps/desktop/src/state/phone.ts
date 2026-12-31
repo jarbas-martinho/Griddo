@@ -27,6 +27,8 @@ export function see(home: Home): void {
   set((state) => ({
     ...(same ? { board: onlyThere(state.board, home) } : noIphone(state.ai)), home, items: byId(home.items), link: { type: 'open' },
     // What a copy would give depends on the apps of now.
+    // What was there before the new widget is about the other one too.
+    ...(!same && { maker: { ...state.maker, marked: false, found: null, plan: null, result: null } }),
     copies: same ? { ...state.copies, looks: {} } : noIphone(state.ai).copies,
   }));
   void learnMore(home, same);

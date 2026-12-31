@@ -23,7 +23,9 @@ import { ConnectStep } from './steps/connect';
 import { ContactsStep } from './steps/contacts';
 import { CopiesStep } from './steps/copies';
 import { CopyStep } from './steps/copy';
+import { HealthStep } from './steps/health';
 import { HelpStep } from './steps/help';
+import { PhotosStep } from './steps/photos';
 import { ScreensStep } from './steps/screens';
 import { SettingsStep } from './steps/settings';
 import { UsageStep } from './steps/usage';
@@ -31,7 +33,7 @@ import { WriteStep } from './steps/write';
 
 const VIEWS: Record<StepId, ReactNode> = {
   connect: <ConnectStep />, copy: <CopyStep />, usage: <UsageStep />, clean: <CleanStep />, screens: <ScreensStep />, write: <WriteStep />,
-  contacts: <ContactsStep />, copies: <CopiesStep />, settings: <SettingsStep />, help: <HelpStep />,
+  contacts: <ContactsStep />, photos: <PhotosStep />, health: <HealthStep />, copies: <CopiesStep />, settings: <SettingsStep />, help: <HelpStep />,
 };
 const DIALOGS: Record<DialogId, ReactNode> = {
   key: <KeyDialog />, clean: <CleanDialog />, sent: <SentDialog />, licenses: <LicensesDialog />,
@@ -63,8 +65,9 @@ const arrivedAt = ({ step, usage, suggestion, writing, contacts }: State): StepI
  * Who took it somewhere else in the meantime is told the title. Nothing changes for who has not done anything yet.
  */
 function useTitleFocus(step: StepId): void {
-  const now = useApp(({ link, usage, clean, suggestion, writing, contacts }) => [
+  const now = useApp(({ link, usage, clean, suggestion, writing, contacts, maker, photos, health }) => [
     link.type, usage.state, clean.state, clean.listed.length, suggestion.state, writing.state, contacts.view, contacts.reading, contacts.running, contacts.chosen.length,
+    maker.view, maker.plan?.fingerprint, photos.doing, photos.result?.folder, health.measuring,
   ].join());
   const arrived = useApp(arrivedAt);
   const before = useRef({ step, arrived });

@@ -3,12 +3,12 @@ import { cx } from '../parts/cx';
 import { Icon, type IconName } from '../parts/icon';
 import type { Translator } from '../i18n';
 import { go, isBusy, stepDone } from '../state/navigation';
-import { EXTRA, type State, type StepId, STEPS, useApp, useTexts } from '../state/store';
+import { EXTRA, LOOKS, type State, type StepId, STEPS, useApp, useTexts } from '../state/store';
 import { isLooking } from '../state/write';
 
 const ICON: Record<StepId, IconName> = {
   connect: 'usb', copy: 'archive', usage: 'clock', clean: 'broom', screens: 'squares-four', write: 'device-mobile',
-  contacts: 'address-book', copies: 'arrow-counter-clockwise', settings: 'gear-six', help: 'question',
+  contacts: 'address-book', photos: 'images', health: 'gauge', copies: 'arrow-counter-clockwise', settings: 'gear-six', help: 'question',
 };
 
 /** What the computer and the iPhone are doing with each other, in two or three words. */
@@ -98,6 +98,7 @@ export function Side() {
           <span className="dev-phone"><i /></span>
           <span><b>{phone}</b><i>{text}</i></span>
         </button>
+        <ul className="extra is-own" aria-label={t('nav.looks')}>{LOOKS.map((id) => <ExtraButton key={id} id={id} />)}</ul>
         {/* These come from an account, and not through the cable. */}
         <ul className="extra is-own" aria-label={t('nav.account')}><ExtraButton id="contacts" /></ul>
         <span className="grow" />

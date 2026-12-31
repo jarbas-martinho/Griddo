@@ -9,7 +9,11 @@ use std::{
 
 use griddo_service::{Failure, Request, Service};
 use serde_json::Value;
-use tauri::{AppHandle, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime, State};
+use tauri_plugin_dialog::DialogExt;
+use tokio::sync::oneshot;
+
+use crate::window;
 
 /// How the last search for iPhones ended: the code of the failure, or `None` when it went well. The
 /// page searches all the time, so the log only gets what is different from the time before.
@@ -83,6 +87,39 @@ pub(crate) async fn open_contact_copies_folder(
 pub(crate) async fn open_password_page() -> Result<(), Failure> {
     let page = griddo_service::PASSWORD_PAGE;
     tauri_plugin_opener::open_url(page, None::<&str>).map_err(not_opened)
+}
+
+/// Opens, in the browser of the person, the page where a chat with Claude starts. The page never
+/// says what goes along, so nothing about the iPhone can be in the address.
+#[tauri::command]
+pub(crate) async fn open_claude_page() -> Result<(), Failure> {
+    let page = griddo_service::CLAUDE_PAGE;
+    tauri_plugin_opener::open_url(page, None::<&str>).map_err(not_opened)
+}
+
+/// Asks, in a window of the system, for the folder that gets the copies of the photos. The page
+/// only learns what was chosen, and has no way to choose one by itself.
+#[tauri::command]
+pub(crate) async fn choose_export_folder<R: Runtime>(
+    app: AppHandle<R>,
+    service: State<'_, Arc<Service>>,
+) -> Result<Option<String>, Failure> {
+    let (tell, chosen) = oneshot::channel();
+    let mut question = app.dialog().file();
+    if let Some(page) = app.get_webview_window(window::LABEL) {
+        question = question.set_parent(&page);
+    }
+    question.pick_folder(move |folder| {
+        // Nobody waits for it when the app is closing.
+        let _ = tell.send(folder);
+    });
+    let Some(folder) = chosen.await.ok().flatten() else {
+        return Ok(None);
+    };
+    let folder = folder.into_path().map_err(not_opened)?;
+    let shown = folder.display().to_string();
+    service.set_export_folder(folder);
+    Ok(Some(shown))
 }
 
 fn not_opened(error: impl fmt::Display) -> Failure {

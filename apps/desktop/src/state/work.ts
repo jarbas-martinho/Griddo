@@ -1,12 +1,20 @@
 import { listen, onCloseRefused } from '../service';
 import { hearContacts } from './contacts';
+import { hearHealth } from './health';
 import { say, toast } from './messages';
 import { isBusy } from './navigation';
+import { hearPhotos } from './photos';
 import { get, patch, texts } from './store';
 import { AT, STEPS } from './write';
 
 /** Follows what the Rust side does during a write, a removal or a visit to the contacts, until the returned function is called. */
-export const listenToWork = (): (() => void) => listen(({ type, step }) => {
+export const listenToWork = (): (() => void) => listen((event) => {
+  if (event.type === 'health') {
+    hearHealth(event.view);
+    return;
+  }
+  const { type, step } = event;
+  if (type === 'photos') hearPhotos(step);
   if (type === 'write' && get().writing.state === 'running') {
     const before = get().writing.step?.type;
     patch('writing', { step });

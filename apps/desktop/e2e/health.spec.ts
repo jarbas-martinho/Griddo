@@ -29,7 +29,7 @@ test('tells how the iPhone is, what grew and what it does not know', async ({ de
     await expect(griddo.button('hl.forget')).toBeVisible();
     await griddo.button('hl.forget').click();
     await griddo.button('hl.erase').click();
-    await expect(griddo.button('hl.forget')).toBeHidden();
+    await expect(griddo.button('hl.erase')).toBeHidden();
     expect((await desk.call({ type: 'healthHistory' })).kept).toEqual([]);
   });
 

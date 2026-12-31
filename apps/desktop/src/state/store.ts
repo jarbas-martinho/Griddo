@@ -297,6 +297,7 @@ export interface Health {
   view: HealthView | null;
   history: HealthHistory | null;
   measuring: boolean;
+  stopping: boolean;
   problem: ServiceError | null;
 }
 
@@ -362,7 +363,7 @@ const COPIES: Copies = { view: null, picked: null, looks: {}, problem: null, sav
 
 export const PHOTO_FILTER: PhotoFilter = { kind: 'all', format: 'all', from: '', to: '', least: 0 };
 export const PHOTOS: Photos = { view: null, doing: null, step: null, stopping: false, problem: null, tab: 'all', filter: PHOTO_FILTER, pages: 1, picked: new Set(), previews: {}, withTheRest: true, keepList: false, result: null };
-export const HEALTH: Health = { view: null, history: null, measuring: false, problem: null };
+export const HEALTH: Health = { view: null, history: null, measuring: false, stopping: false, problem: null };
 export const MAKER: Maker = {
   view: 'closed', model: 'morning', answers: { goal: '', size: 'medium', language: 'pt-BR', look: 'auto', sample: '', action: '', blanks: {} }, written: null, copied: false,
   marked: false, busy: false, found: null, problem: null, plan: null, result: null,

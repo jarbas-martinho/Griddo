@@ -149,6 +149,8 @@ O resultado de uma gravação vem em `Written.outcome`:
 
 Uma análise ou uma exportação que para no meio não é uma falha: vem com `stoppedBy` e com o que ficou pronto.
 
+`stopPhotos` e `stopHealth` só valem para o trabalho que já começou. Se o pedido de parar chegar antes do de começar, ele não tem efeito: quem chama pede de novo quando vier um aviso de andamento.
+
 ### Saúde
 
 | Pedido | Parâmetros | Responde | O que faz |

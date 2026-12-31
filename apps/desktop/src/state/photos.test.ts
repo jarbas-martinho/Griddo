@@ -94,6 +94,9 @@ test('how far it is shows while it works, and it can be stopped', async () => {
   stopPhotos();
   expect(get().photos.stopping).toBe(true);
   expect(service.requests('stopPhotos')).toHaveLength(1);
+  // It goes on, so the first one was not heard.
+  service.tell({ type: 'photos', step: { type: 'analyzing', step: { type: 'looking', number: 2, total: 5, bytes: 20 } } });
+  expect(service.requests('stopPhotos')).toHaveLength(2);
   end({ ...VIEW, stoppedBy: 'photos.stopped' });
   await work;
   expect(get().photos).toMatchObject({ doing: null, step: null, view: { stoppedBy: 'photos.stopped' } });

@@ -39,12 +39,19 @@ export const findRepeated = (): Promise<void> => work('comparing', () => ask({ t
 export function stopPhotos(): void {
   if (!get().photos.doing) return;
   patch('photos', { stopping: true });
+  askToStop();
+}
+
+function askToStop(): void {
   ask({ type: 'stopPhotos' }).catch((problem: unknown) => { complain(problem as ServiceError); });
 }
 
 /** Hears how far the work with the photos is. */
 export function hearPhotos(step: PhotosStep): void {
-  if (get().photos.doing) patch('photos', { step });
+  if (!get().photos.doing) return;
+  patch('photos', { step });
+  // The request to stop can overtake the one that starts the work, and then nothing hears it.
+  if (get().photos.stopping) askToStop();
 }
 
 /** Asks for a folder, copies what is picked to it and tells what was read back. */

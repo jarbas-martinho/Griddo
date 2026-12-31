@@ -123,13 +123,15 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => <S
 function Kept({ kept: { key, count, last }, isThis }: { kept: KeptHistory; isThis: boolean }) {
   const { t, stamp } = useTexts();
   const [sure, setSure] = useState(false);
+  // What is being measured is saved when it ends, and would come back right after it was erased.
+  const measuring = useApp(({ health }) => health.measuring);
   return (
     <li>
       <b>{t(isThis ? 'hl.this' : 'hl.other')}</b>
       <span>{t('hl.count', { n: count })}{last && `, ${t('hl.last', { a: stamp(last) })}`}</span>
       {sure ? (
-        <div className="row"><Button size="sm" kind="danger-line" icon="trash" onClick={() => void forgetHealth(key)}>{t('hl.erase')}</Button><Button size="sm" kind="ghost" onClick={() => { setSure(false); }}>{t('g.cancel')}</Button></div>
-      ) : <Button size="sm" kind="ghost" icon="trash" onClick={() => { setSure(true); }}>{t('hl.forget')}</Button>}
+        <div className="row"><Button size="sm" kind="danger-line" icon="trash" disabled={measuring} onClick={() => void forgetHealth(key)}>{t('hl.erase')}</Button><Button size="sm" kind="ghost" onClick={() => { setSure(false); }}>{t('g.cancel')}</Button></div>
+      ) : <Button size="sm" kind="ghost" icon="trash" disabled={measuring} onClick={() => { setSure(true); }}>{t('hl.forget')}</Button>}
     </li>
   );
 }
@@ -150,7 +152,7 @@ function History() {
 
 export function HealthStep() {
   const { t, stamp, failure } = useTexts();
-  const { view, history, measuring, problem } = useApp(({ health }) => health);
+  const { view, history, measuring, stopping, problem } = useApp(({ health }) => health);
   const ready = useApp(({ link }) => link.type === 'open');
   const owner = useApp(({ home }) => home?.device.id);
   useEffect(() => { void openHealth(); }, [owner]);
@@ -169,7 +171,7 @@ export function HealthStep() {
         foot={(
           <>
             {measuring
-              ? <Button size="lg" icon="stop-circle" onClick={stopHealth}>{t('ph.stop')}</Button>
+              ? <Button size="lg" icon="stop-circle" disabled={stopping} onClick={stopHealth}>{t(stopping ? 'ph.stopping' : 'ph.stop')}</Button>
               : <Button size="lg" kind="ink" icon="gauge" disabled={!ready} onClick={() => void measureHealth()}>{t(view ? 'hl.again' : 'hl.go')}</Button>}
             <Button size="lg" kind="ghost" icon="broom" disabled={!ready} onClick={reviewInCleanup}>{t('hl.clean')}</Button>
           </>

@@ -6,6 +6,7 @@ import { FakeService, homeOf, installed, settle } from '../test/fake';
 import { arrive } from '../state/phone';
 import { chosen } from '../state/clean';
 import { get, set } from '../state/store';
+import { listenToWork } from '../state/work';
 import { HealthStep } from './health';
 
 const app = (name: string, change: Partial<AppHealth> = {}): AppHealth =>
@@ -70,6 +71,21 @@ test('the history is off until the person wants it, and erasing asks once more',
   expect(service.requests('forgetHealth')).toHaveLength(0);
   await press('Apagar de vez');
   expect(service.requests('forgetHealth')).toEqual([{ type: 'forgetHealth', key: 'k1' }]);
+});
+
+test('nothing is erased while it measures, and a request to stop that was not heard goes again', async () => {
+  const quiet = listenToWork();
+  let end: (view: HealthView) => void = () => undefined;
+  service.answers.measureHealth = () => new Promise<HealthView>((resolve) => { end = resolve; });
+  await press('Medir agora');
+  expect(screen.getByRole('button', { name: 'Apagar histórico' })).toBeDisabled();
+  await press('Parar');
+  expect(screen.getByRole('button', { name: 'Parando' })).toBeDisabled();
+  await act(async () => { service.tell({ type: 'health', view: VIEW }); await settle(); });
+  expect(service.requests('stopHealth')).toHaveLength(2);
+  await act(async () => { end({ ...VIEW, complete: false, stoppedBy: 'health.stopped' }); await settle(); });
+  expect(screen.getByRole('button', { name: 'Apagar histórico' })).toBeEnabled();
+  quiet();
 });
 
 test('the cleanup opens from here with nothing checked', async () => {

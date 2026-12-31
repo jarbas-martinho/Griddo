@@ -28,7 +28,7 @@ export async function measureHealth(): Promise<void> {
   const owner = get().home?.device.id;
   if (!owner || get().health.measuring) return;
   const here = () => get().home?.device.id === owner;
-  patch('health', { measuring: true, problem: null });
+  patch('health', { measuring: true, stopping: false, problem: null });
   try {
     const view = await ask({ type: 'measureHealth' });
     if (!here()) return;
@@ -38,16 +38,25 @@ export async function measureHealth(): Promise<void> {
   } catch (problem) {
     if (here()) patch('health', { problem: problem as ServiceError });
   } finally {
-    if (here()) patch('health', { measuring: false });
+    if (here()) patch('health', { measuring: false, stopping: false });
   }
 }
 
 export function stopHealth(): void {
+  if (!get().health.measuring) return;
+  patch('health', { stopping: true });
+  askToStop();
+}
+
+function askToStop(): void {
   ask({ type: 'stopHealth' }).catch((problem: unknown) => { complain(problem as ServiceError); });
 }
 
 export function hearHealth(view: HealthView): void {
-  if (get().health.measuring) patch('health', { view });
+  if (!get().health.measuring) return;
+  patch('health', { view });
+  // The request to stop can overtake the one that starts the measurement, and then nothing hears it.
+  if (get().health.stopping) askToStop();
 }
 
 /** Whether the measurements stay on the disk. What is there already only leaves when the person erases it. */
